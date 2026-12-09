@@ -51,7 +51,10 @@ export function locaisDe({ alma, casa, dadosDosApps }) {
     /** O Claude Code fora do Orca. */
     claudeForaDoOrca,
     agentesDoClaude: join(alma, "claude", "agents"),
-    /** As skills da alma, ligadas na pasta de skills de cada agente instalado (os perfis do Orca herdam a do Claude). */
+    /**
+     * As skills da alma, ligadas na pasta de skills de cada agente instalado. Os perfis do Orca herdam a do Claude, e o
+     * OpenCode já lê ~/.claude/skills: ligar também em ~/.config/opencode/skills duplicaria cada skill nele.
+     */
     skills: {
       daAlma: join(alma, "skills"),
       pastas: [
