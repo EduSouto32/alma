@@ -1,4 +1,4 @@
-# alma
+# Alma
 
 Um padrão único para todos os seus agentes de IA, em qualquer conta e em qualquer máquina.
 
