@@ -51,6 +51,11 @@ export function locaisDe({ alma, casa, dadosDosApps }) {
     /** O Claude Code fora do Orca. */
     claudeForaDoOrca,
     agentesDoClaude: join(alma, "claude", "agents"),
+    /** As skills da alma, ligadas na pasta de skills de cada agente que lê skills (os perfis do Orca herdam a do Claude). */
+    skills: {
+      daAlma: join(alma, "skills"),
+      pastas: [join(claudeForaDoOrca, "skills"), join(casa, ".codex", "skills")],
+    },
     /** Ganchos instalados aqui e levados a todo perfil do Orca. */
     pastaDeGanchos,
     script: join(alma, "padroes", "sincronizar.mjs"),

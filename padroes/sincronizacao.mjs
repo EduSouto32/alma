@@ -6,6 +6,7 @@ import { lerOuNada, sincronizarCopias } from "./copias.mjs";
 import { importacaoDe } from "./importacao.mjs";
 import { sincronizarOpencode } from "./opencode.mjs";
 import { sincronizarPerfis } from "./perfisDoClaude.mjs";
+import { sincronizarSkills } from "./skills.mjs";
 import { ehWorktree } from "./worktree.mjs";
 
 /**
@@ -26,6 +27,7 @@ export function sincronizar(locais) {
     ...(eu ? [eu] : []),
     ...sincronizarCopias(locais.destinos, padrao),
     ...sincronizarOpencode(locais.opencode, locais.alma, locais.casa),
+    ...sincronizarSkills(locais.skills),
     ...sincronizarPerfis({
       foraDoOrca: locais.claudeForaDoOrca,
       perfisDoOrca: locais.perfisDoOrca,
