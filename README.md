@@ -74,10 +74,6 @@ Agente novo na máquina: uma linha em `padroes/destinos.mjs`.
 
 Skill nova: uma pasta em `skills/` com o `SKILL.md`. Só entra aqui o que serve a qualquer projeto; o que é de um projeto fica no `.claude/skills` dele.
 
-## Créditos
-
-Parte do texto do `CLAUDE.md` vem do trabalho da Higher Mind, sob licença MIT. Veja [CREDITOS.md](CREDITOS.md).
-
 ## Licença
 
 MIT. Veja [LICENSE](LICENSE).

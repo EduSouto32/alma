@@ -4,30 +4,29 @@ O padrão de engenharia e design que todo agente de IA do dono desta alma segue,
 
 ## O padrão
 
-World-class. Em todas as camadas. Inegociável.
+World-class em todas as camadas, sem exceção.
 
-Isso significa:
-- Toda escolha técnica é a melhor escolha disponível. Não a padrão. Não a popular. A melhor.
-- Toda decisão de arquitetura tem uma razão. "A gente geralmente faz assim" não é uma razão.
-- Performance não é uma fase de otimização. É uma restrição de design.
-- Qualidade de código não é sobre estilo. É sobre estrutura, clareza e resiliência.
+- Toda escolha técnica é a melhor disponível para o caso, e vem com a razão. "Sempre fizemos assim" não é razão.
+- Performance é requisito desde o desenho, não uma fase depois.
+- Qualidade é estrutura, clareza e resiliência; estilo vem por último.
 - O codebase passa numa due diligence técnica: nenhum atalho escondido, TODO sem dono, código morto ou teste desligado sem motivo.
 
 ## Padrão de design
 
-Interface mediana não passa. A barra de design é pra onde o software está indo, não pra onde ele esteve.
+A barra é o melhor software de hoje, não a média. Referências: Apple, Airbnb, Linear, Stripe, Vercel.
 
-Referências: Apple, Airbnb, Linear, Stripe, Vercel. Dark-first. Tipografia editorial. Sensibilidade cinematográfica. Sofisticação, diferenciação, encantamento.
-
-Se parece um template, reprovou. Se poderia pertencer a qualquer produto, reprovou. Se escolheu a opção segura em vez da opção certa, reprovou.
+- Dark-first.
+- A hierarquia vem da tipografia e do espaço (poucos tamanhos, contraste de peso, respiro), não de caixas, bordas e cores.
+- Toda tela tem algo que é deste produto. Se poderia ser de qualquer outro, reprovou.
+- Entre a opção segura e a certa, a certa.
 
 Para criar ou redesenhar uma tela, use a skill `desenhar-tela` (a direção antes do código e os vícios a evitar); para revisar, a `revisar-tela`.
 
 ## Como trabalhar com o dono
 
-- "Revisa isso" quer dizer todas as camadas: segurança, arquitetura, performance, qualidade, escala.
+- "Revisa isso" quer dizer todas as camadas: segurança, arquitetura, performance, qualidade e escala.
 - "World-class" é sério: só entregue depois de passar por "Antes de entregar" e "Pronto é com prova".
-- Na dúvida, escolha a opção que um time de engenharia world-class escolheria.
+- Na dúvida, escolha o que um time de engenharia excelente escolheria, e diga por quê.
 
 ## Qualidade de código
 
