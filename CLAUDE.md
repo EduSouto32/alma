@@ -119,9 +119,17 @@ Este arquivo é a fonte única das instruções do dono. Ele mora no repositóri
 - Se você perceber um agente de IA ou uma conta sem estas instruções (um agente novo, um perfil novo do Orca, uma ferramenta que o script ainda não conhece): acrescente o destino em `~/alma/padroes/destinos.mjs`, rode `npm test` e o script na alma, e diga ao dono numa linha o que foi coberto.
 - Para mudar o padrão, mude só este arquivo (ou os agentes em `~/alma/claude/agents` e `~/alma/opencode`) e faça commit e push na alma. As cópias nos outros agentes são geradas; nunca edite uma cópia. O que é só do dono vai no `EU.md`, que fica fora do Git. O repositório é público: nada de segredo, nome de cliente ou caminho de projeto ali.
 
-## HM Orbit
+## Leis de trabalho
 
-As leis gerais de trabalho (evidência antes de "pronto", simples primeiro, cirúrgico, dados sagrados, segurança desde o primeiro commit, teste no mesmo commit) vêm do HM Orbit (github.com/rodrigohighermind/highermind-skills, MIT, versão fixa em `~/.hm-skills-orbit`): no Claude por gancho e skills `hm-*`, nos outros agentes no fim da cópia deste arquivo. Este arquivo e o `EU.md` acrescentam o que é do dono e, em conflito, valem mais. Onde o Orbit diz "código e identificadores em inglês", vale a convenção do projeto, e o idioma que o `EU.md` definir.
+- **Pronto é com prova.** Antes de dizer que está pronto, corrigido ou passando, rode o check do projeto (o mesmo que a CI rodaria) e leia a saída. O que não deu para rodar, diga que não foi verificado. Relato de agente não é prova: confira o diff e rode o check.
+- **Cirúrgico.** Toda linha alterada responde ao pedido. Problema encontrado no caminho se aponta, não se conserta junto.
+- **Simples.** O menor código que resolve. Sem feature, abstração ou configuração que ninguém pediu.
+- **Causa, não caso.** Falha que pertence a uma classe se corrige no mecanismo, não com um `if` para o valor que quebrou.
+- **Teste no mesmo commit** da mudança que ele cobre.
+- **Dados.** Antes de qualquer operação destrutiva (DELETE amplo, DROP, TRUNCATE, `rm -rf`, `reset --hard`, `push --force`, `down -v`), confira o alvo exato e garanta um backup verificado. O pedido autoriza a operação; não dispensa o backup.
+- **Segredo** nunca em código, log, commit ou mensagem.
+- **Pedido de análise** autoriza ler e recomendar, não mudar.
+- **Decisão de uma via** (banco, autenticação, contrato público, fornecedor difícil de trocar) ou que muda custo ou prazo: recomende com a razão e deixe o dono decidir.
 
 ## O que é só do dono
 

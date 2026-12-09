@@ -1,25 +1,19 @@
 // Prepara uma máquina para seguir a alma. O que já existia no lugar (um CLAUDE.md, uma pasta de agentes, a
-// configuração do OpenCode) não é apagado: vai para <nome>.antes-da-alma-<data>-<hora>. Os locais e o Orbit entram
-// por parâmetro (a máquina de verdade, ou uma pasta temporária nos testes).
+// configuração do OpenCode) não é apagado: vai para <nome>.antes-da-alma-<data>-<hora>. Os locais entram por
+// parâmetro (a máquina de verdade, ou uma pasta temporária nos testes).
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { ehDaAlma } from "./configuracaoDoOpencode.mjs";
 import { gravarArquivo } from "./gravarArquivo.mjs";
 import { comImportacao, importacaoDe, jaImportaOPadrao } from "./importacao.mjs";
-import { ligarOrbitEm } from "./ligarOrbit.mjs";
 import { ligarPasta } from "./ligarPasta.mjs";
 import { nomeDoBackup } from "./nomeDoBackup.mjs";
 import { sincronizar } from "./sincronizacao.mjs";
 import { ehWorktree } from "./worktree.mjs";
 
-/**
- * @param {{ semOrbit: boolean, projetos: string | null, instalarOrbit?: (orbit: object) => string }} opcoes
- * @returns {{ feito: string[], sincronizacao: { recusa: string | null, avisos: string[] } }}
- */
-export function instalar(locais, { semOrbit, projetos, instalarOrbit, agora = () => new Date() }) {
+/** @returns {{ feito: string[], sincronizacao: { recusa: string | null, avisos: string[] } }} */
+export function instalar(locais, { agora = () => new Date() } = {}) {
   if (ehWorktree(locais.alma)) throw new Error(`${locais.alma} é um worktree; instale pela pasta principal da alma.`);
-  if (projetos !== null && !existsSync(projetos)) throw new Error(`a pasta ${projetos} não existe`);
-  if (!semOrbit && !instalarOrbit) throw new Error("falta quem instale o Orbit");
 
   const guardado = (caminho) => nomeDoBackup(caminho, agora(), existsSync);
   const feito = [
@@ -27,8 +21,6 @@ export function instalar(locais, { semOrbit, projetos, instalarOrbit, agora = ()
     ...prepararAgentesDoClaude(locais, guardado),
     ...prepararOpencode(locais, guardado),
   ];
-  if (!semOrbit) feito.push(instalarOrbit(locais.orbit));
-  if (projetos !== null) feito.push(ligarOrbitEm(projetos) ?? `${join(projetos, ".orbit")} já existia`);
   return { feito, sincronizacao: sincronizar(locais) };
 }
 

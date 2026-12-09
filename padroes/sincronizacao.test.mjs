@@ -65,14 +65,3 @@ test("com o CLAUDE.md vazio, recusa sem tocar em nada", () => {
   assert.match(sincronizar(locais).recusa, /vazio ou curto/);
   assert.equal(readFileSync(join(locais.casa, ".codex", "AGENTS.md"), "utf8"), "# Minhas regras\n");
 });
-
-test("o Orbit instalado fora da versão fixada vira aviso; na versão certa, silêncio", () => {
-  const locais = maquina("orbit-versao");
-  mkdirSync(join(locais.alma, "orbit"), { recursive: true });
-  writeFileSync(locais.orbit.versao, "65d72b8c65dffee861b2cc0c094bda291bb37877\n");
-  mkdirSync(join(locais.orbit.pasta, ".git"), { recursive: true });
-  writeFileSync(join(locais.orbit.pasta, ".git", "HEAD"), "ref: refs/heads/main\n");
-  assert.ok(sincronizar(locais).avisos.some((a) => a.includes("HM Orbit instalado no branch main")));
-  writeFileSync(join(locais.orbit.pasta, ".git", "HEAD"), "65d72b8c65dffee861b2cc0c094bda291bb37877\n");
-  assert.ok(!sincronizar(locais).avisos.some((a) => a.includes("HM Orbit")));
-});

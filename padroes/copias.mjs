@@ -12,11 +12,11 @@ export const lerOuNada = (caminho) => (existsSync(caminho) ? readFileSync(caminh
  * Uma falha num agente (arquivo só de leitura, antivírus) vira aviso e não impede os outros.
  * @returns {string[]} o que mudou ou precisa de atenção, uma frase por item
  */
-export function sincronizarCopias(destinos, fonte, regrasDoOrbit = null, agora = new Date()) {
+export function sincronizarCopias(destinos, fonte, agora = new Date()) {
   const avisos = [];
   for (const destino of destinos) {
     try {
-      const feito = sincronizarCopia(destino, fonte, regrasDoOrbit, agora);
+      const feito = sincronizarCopia(destino, fonte, agora);
       if (feito) avisos.push(feito);
     } catch (erro) {
       avisos.push(`${destino.agente}: falhou em ${join(destino.pasta, destino.arquivo)}: ${erro.message}`);
@@ -25,12 +25,12 @@ export function sincronizarCopias(destinos, fonte, regrasDoOrbit = null, agora =
   return avisos;
 }
 
-function sincronizarCopia({ agente, pasta, arquivo }, fonte, regrasDoOrbit, agora) {
+function sincronizarCopia({ agente, pasta, arquivo }, fonte, agora) {
   if (!existsSync(pasta)) return null;
 
   const caminho = join(pasta, arquivo);
   const atual = lerOuNada(caminho);
-  const desejado = montarCopia(fonte, agente, regrasDoOrbit);
+  const desejado = montarCopia(fonte, agente);
   if (atual === desejado) return null;
 
   if (!podeSobrescrever(atual, fonte)) {

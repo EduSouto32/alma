@@ -6,8 +6,8 @@
   "small_model": "nvidia/z-ai/glm-5.3-flash",
   "share": "disabled",
   // As mesmas instruções globais do Claude e do Codex, lidas direto da alma (sem cópia): o padrão, o que é só do dono
-  // (EU.md, que a sincronização cria antes desta configuração) e as leis do HM Orbit.
-  "instructions": ["{{ALMA}}/CLAUDE.md", "{{ALMA}}/EU.md", "{{CASA}}/.claude/hooks/hm-orbit/ORBIT.md"],
+  // (EU.md, que a sincronização cria antes desta configuração).
+  "instructions": ["{{ALMA}}/CLAUDE.md", "{{ALMA}}/EU.md"],
   "permission": {
     "webfetch": "deny",
     "external_directory": "deny",

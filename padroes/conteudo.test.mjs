@@ -11,18 +11,6 @@ test("a cópia traz a marca, o nome do agente e o CLAUDE.md inteiro", () => {
   assert.ok(copia.endsWith(FONTE));
 });
 
-test("com o Orbit instalado, as leis dele vêm depois do CLAUDE.md, sem BOM", () => {
-  const leis = "# HM Orbit\n\n1. Evidência antes de afirmação.\n";
-  const copia = montarCopia(FONTE, "Codex", `﻿${leis}`);
-  assert.ok(copia.indexOf("## Quem eu sou") < copia.indexOf("# HM Orbit"));
-  assert.ok(copia.endsWith(leis));
-  assert.ok(!copia.includes("﻿"));
-});
-
-test("sem o Orbit, a cópia termina no CLAUDE.md", () => {
-  assert.equal(montarCopia(FONTE, "Codex", null), montarCopia(FONTE, "Codex"));
-});
-
 test("a cópia não carrega o BOM da fonte", () => {
   assert.ok(!montarCopia(`\uFEFF${FONTE}`, "Codex").includes("\uFEFF"));
 });

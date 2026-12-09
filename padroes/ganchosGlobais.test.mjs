@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { comGanchosGlobais, ganchosGlobaisDe } from "./ganchosGlobais.mjs";
 
 const PASTA = "C:\\Users\\User\\.claude\\hooks";
-const GUARD = { type: "command", command: 'python3 "C:\\Users\\User\\.claude\\hooks\\hm-orbit\\guard_destructive.py"', timeout: 5, onFailure: "block" };
-const INICIO = { type: "command", command: 'python3 "C:\\Users\\User\\.claude\\hooks\\hm-orbit\\session_start.py"', timeout: 5 };
+const GUARD = { type: "command", command: 'python3 "C:\\Users\\User\\.claude\\hooks\\um-guarda\\guard_destructive.py"', timeout: 5, onFailure: "block" };
+const INICIO = { type: "command", command: 'python3 "C:\\Users\\User\\.claude\\hooks\\um-guarda\\session_start.py"', timeout: 5 };
 const DO_ORCA = { type: "command", command: "C:\\WINDOWS\\System32\\cmd.exe", args: ["/c", "orca-agent-hook.exe"] };
 
 const ORIGEM = {
@@ -48,8 +48,8 @@ test("troca a versão antiga do mesmo gancho pela da origem", () => {
 
 test("o gancho global que saiu da origem sai do perfil, e os do Orca ficam", () => {
   const perfil = comGanchosGlobais({ hooks: { SessionStart: [{ hooks: [DO_ORCA] }] } }, ganchosGlobaisDe(ORIGEM, PASTA), PASTA).settings;
-  const semOrbit = { hooks: { SessionStart: [{ hooks: [DO_ORCA] }] } };
-  const { settings, mudou } = comGanchosGlobais(perfil, ganchosGlobaisDe(semOrbit, PASTA), PASTA);
+  const semGuarda = { hooks: { SessionStart: [{ hooks: [DO_ORCA] }] } };
+  const { settings, mudou } = comGanchosGlobais(perfil, ganchosGlobaisDe(semGuarda, PASTA), PASTA);
   assert.equal(mudou, true);
   assert.deepEqual(settings.hooks, { SessionStart: [{ hooks: [DO_ORCA] }] });
 });

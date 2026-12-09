@@ -39,10 +39,10 @@ test("primeira execução: o perfil importa o padrão, tem os agentes e o gancho
 });
 
 test("o gancho global que saiu do Claude de fora do Orca sai também do perfil", () => {
-  const guarda = (pasta) => ({ type: "command", command: `python3 "${join(pasta, "hm-orbit", "guard.py")}"`, onFailure: "block" });
-  const { opcoes, perfil, pastaDeGanchos } = maquina("orbit-removido");
-  const comOrbit = { hooks: { PreToolUse: [{ matcher: "Bash", hooks: [guarda(pastaDeGanchos)] }] } };
-  writeFileSync(join(opcoes.foraDoOrca, "settings.json"), JSON.stringify(comOrbit));
+  const guarda = (pasta) => ({ type: "command", command: `python3 "${join(pasta, "um-guarda", "guard.py")}"`, onFailure: "block" });
+  const { opcoes, perfil, pastaDeGanchos } = maquina("gancho-removido");
+  const comGuarda = { hooks: { PreToolUse: [{ matcher: "Bash", hooks: [guarda(pastaDeGanchos)] }] } };
+  writeFileSync(join(opcoes.foraDoOrca, "settings.json"), JSON.stringify(comGuarda));
   sincronizarPerfis(opcoes);
   assert.ok(lerSettings(perfil).hooks.PreToolUse);
 

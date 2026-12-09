@@ -55,8 +55,7 @@ function garantirGanchosGlobais(pasta, globais, pastaDeGanchos) {
 /** @returns {string[]} o que mudou, uma frase por item */
 export function sincronizarPerfis({ foraDoOrca, perfisDoOrca, agentesGlobais, script, pastaDeGanchos, importacao }) {
   const mudancas = [];
-  // Os ganchos de ~/.claude/hooks (ex.: HM Orbit) são registrados pelo instalador deles no settings de fora do Orca;
-  // daqui vão para cada perfil.
+  // Os ganchos de ~/.claude/hooks ficam registrados no settings de fora do Orca; daqui vão para cada perfil.
   const globais = pastaDeGanchos ? ganchosGlobaisDe(lerJson(join(foraDoOrca, "settings.json")), pastaDeGanchos) : [];
   for (const pasta of pastasDoClaude(foraDoOrca, perfisDoOrca)) {
     const ehForaDoOrca = pasta === foraDoOrca;

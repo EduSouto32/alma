@@ -1,4 +1,4 @@
-// Ganchos instalados no Claude de fora do Orca (os que rodam scripts de ~/.claude/hooks, como os do HM Orbit) valem
+// Ganchos instalados no Claude de fora do Orca (os que rodam scripts de ~/.claude/hooks) valem
 // em toda conta: cada perfil do Orca tem o próprio settings.json e não os herda sozinho. Funções puras.
 
 const textoDo = (gancho) => [gancho?.command, ...(gancho?.args ?? [])].join(" ").replaceAll("\\", "/").toLowerCase();
@@ -26,7 +26,7 @@ const mesmo = (a, b) => textoDo(a) === textoDo(b);
 /**
  * Devolve o settings do perfil com os ganchos globais da origem, sem tocar nos dos outros (os do Orca ficam).
  * Um gancho global que já está lá com outro formato (timeout, matcher) é trocado pela versão da origem; um que saiu
- * da origem (ex.: o Orbit foi removido) sai do perfil, senão ele chamaria um script que não existe mais.
+ * da origem sai do perfil, senão ele chamaria um script que não existe mais.
  * @returns {{ settings: object, mudou: boolean }}
  */
 export function comGanchosGlobais(settings, globais, pastaDeGanchos) {

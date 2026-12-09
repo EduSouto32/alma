@@ -15,7 +15,6 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
 | `claude/agents/` | Agentes do Claude Code: `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku), `revisor` (Sonnet, só aponta). |
 | `opencode/` | Configuração do OpenCode (modelo da NVIDIA, nenhum agente com terminal, leitura de segredos e busca por conteúdo negadas) e os agentes dele. |
 | `padroes/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
-| `orbit/` | A versão fixada do [HM Orbit](https://github.com/rodrigohighermind/highermind-skills) e o instalador dele com a correção para Windows. |
 | `instalar.mjs` | Prepara uma máquina nova. |
 
 ## Como fica numa máquina
@@ -28,7 +27,7 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
    │     SessionStart roda padroes/sincronizar.mjs
    │
    ├─ Codex, Gemini/Antigravity, Copilot, Qwen, Cursor, Windsurf (os instalados)
-   │     cópia gerada do CLAUDE.md com o EU.md + as leis do HM Orbit no fim
+   │     cópia gerada do CLAUDE.md com o EU.md
    │
    └─ OpenCode
          opencode.jsonc gerado do modelo     agents/ ─► ~/alma/opencode/agents
@@ -38,14 +37,14 @@ O Claude importa os arquivos direto. Os outros agentes não têm como importar, 
 
 ## Usar a sua própria alma
 
-Precisa de Node 22+, Git e, para o HM Orbit, Python 3.
+Precisa de Node 22+ e Git.
 
 1. Faça um fork deste repositório e clone o seu fork em `~/alma`:
 
    ```bash
    git clone https://github.com/<voce>/alma.git ~/alma
    cd ~/alma
-   node instalar.mjs --projetos ~/Projetos    # a pasta onde ficam os seus projetos (opcional)
+   node instalar.mjs
    ```
 
 2. Escreva no `~/alma/EU.md` quem você é, como trabalha e o idioma que quer. Ele fica fora do Git (o repositório é público) e, em conflito, vale mais que o `CLAUDE.md`.
@@ -55,11 +54,9 @@ O instalador:
 
 1. faz o `~/.claude/CLAUDE.md` importar a alma;
 2. liga `~/.claude/agents` e `~/.config/opencode/agents` às pastas da alma;
-3. baixa o HM Orbit na versão de `orbit/versao` e instala as skills e os hooks dele;
-4. com `--projetos`, liga o kernel do Orbit em todo projeto abaixo da pasta;
-5. roda a sincronização, que cria o `EU.md` e dali em diante roda sozinha a cada sessão do Claude.
+3. roda a sincronização, que cria o `EU.md` e dali em diante roda sozinha a cada sessão do Claude.
 
-Nada que já existia é apagado: o que estava no caminho vai para `<nome>.antes-da-alma-<data>-<hora>`, com um contador se esse nome já existir. Rodar de novo não estraga nada: um `~/.claude/CLAUDE.md` que já importa a alma só tem a importação acertada, e o que você escreveu nele fica. `--sem-orbit` pula o passo 3.
+Nada que já existia é apagado: o que estava no caminho vai para `<nome>.antes-da-alma-<data>-<hora>`, com um contador se esse nome já existir. Rodar de novo não estraga nada: um `~/.claude/CLAUDE.md` que já importa a alma só tem a importação acertada, e o que você escreveu nele fica.
 
 Instale e sincronize sempre da pasta principal do clone, nunca de um worktree: toda conta passaria a apontar para uma pasta que some quando o worktree é apagado. Os dois scripts se recusam a rodar num worktree.
 
@@ -73,11 +70,9 @@ Edite `CLAUDE.md` (ou um agente), rode `npm test`, faça commit e push. Nas outr
 
 Agente novo na máquina: uma linha em `padroes/destinos.mjs`.
 
-Atualizar o HM Orbit: troque o commit em `orbit/versao` (depois de ler o que mudou) e rode `node instalar.mjs` de novo. Se o Orbit instalado sair da versão fixada (um `git pull` nele, por exemplo), a sincronização avisa no começo da sessão.
-
 ## Créditos
 
-O HM Orbit e parte do texto do `CLAUDE.md` vêm do trabalho da Higher Mind, sob licença MIT. Veja [CREDITOS.md](CREDITOS.md).
+Parte do texto do `CLAUDE.md` vem do trabalho da Higher Mind, sob licença MIT. Veja [CREDITOS.md](CREDITOS.md).
 
 ## Licença
 
