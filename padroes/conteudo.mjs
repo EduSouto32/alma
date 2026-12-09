@@ -1,7 +1,9 @@
 // O texto de cada cópia: o CLAUDE.md inteiro, com um aviso no topo e, se instaladas, as leis do HM Orbit no fim
-// (os outros agentes não têm o gancho que injeta essas leis no Claude). Função pura.
+// (os outros agentes não têm o gancho que injeta essas leis no Claude). Funções puras.
+import { assinaturaDe } from "./assinatura.mjs";
 
-export const MARCA = "<!-- padroes:gerado -->";
+/** O começo da primeira linha de toda cópia gerada; depois dele vem a assinatura do conteúdo. */
+export const MARCA = "<!-- padroes:gerado";
 
 const semBom = (texto) => texto.replace(/^﻿/, "");
 
@@ -11,7 +13,6 @@ const semBom = (texto) => texto.replace(/^﻿/, "");
  */
 export function montarCopia(fonte, agente, regrasDoOrbit = null) {
   const aviso = [
-    MARCA,
     `<!-- Cópia para ${agente}, gerada a partir do CLAUDE.md do repositório alma por padroes/sincronizar.mjs.`,
     "     Não edite aqui: edite o CLAUDE.md da alma, e a próxima sessão do Claude atualiza esta cópia. -->",
     "",
@@ -20,9 +21,9 @@ export function montarCopia(fonte, agente, regrasDoOrbit = null) {
     "",
   ].join("\n");
   const copia = `${aviso}\n${semBom(fonte)}`;
-  if (regrasDoOrbit === null) return copia;
   const origem = "<!-- Leis do HM Orbit (MIT, github.com/rodrigohighermind/highermind-skills), copiadas de ~/.claude/hooks/hm-orbit/ORBIT.md. -->";
-  return `${copia.trimEnd()}\n\n---\n\n${origem}\n\n${semBom(regrasDoOrbit)}`;
+  const corpo = regrasDoOrbit === null ? copia : `${copia.trimEnd()}\n\n---\n\n${origem}\n\n${semBom(regrasDoOrbit)}`;
+  return `${MARCA} ${assinaturaDe(corpo)} -->\n${corpo}`;
 }
 
 /** A linha do CLAUDE.md que importa o que é só da pessoa. O Claude resolve sozinho; nas cópias, ela vira o texto. */

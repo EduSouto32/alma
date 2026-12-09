@@ -1,0 +1,30 @@
+# Os testes da alma no Windows, no Linux e no Mac: o "qualquer máquina" do README conferido a cada push e PR.
+name: testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Só lê o repositório: um PR de fork não ganha permissão de escrita nem segredo nenhum.
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [windows-latest, ubuntu-latest, macos-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 10
+    steps:
+      # Actions fixadas por commit, não por tag: uma tag pode ser movida para outro código.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test

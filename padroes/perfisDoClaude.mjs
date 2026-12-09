@@ -1,10 +1,11 @@
 // Cada conta do Claude (a de fora do Orca e cada perfil do Orca) importa o padrão da alma, tem os agentes da alma
 // e roda esta sincronização ao começar uma sessão.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { comGanchoDeInicio } from "./ganchoDeInicio.mjs";
 import { comGanchosGlobais, ganchosGlobaisDe } from "./ganchosGlobais.mjs";
 import { comImportacao } from "./importacao.mjs";
+import { gravarArquivo } from "./gravarArquivo.mjs";
 import { ligarPasta } from "./ligarPasta.mjs";
 
 /** As pastas de configuração do Claude que existem (o Claude instalado): a de fora do Orca e a `home` de cada perfil do Orca. */
@@ -19,13 +20,13 @@ export function pastasDoClaude(foraDoOrca, perfisDoOrca) {
 }
 
 const lerJson = (caminho) => (existsSync(caminho) ? JSON.parse(readFileSync(caminho, "utf8")) : {});
-const gravarJson = (caminho, valor) => writeFileSync(caminho, `${JSON.stringify(valor, null, 2)}\n`, "utf8");
+const gravarJson = (caminho, valor) => gravarArquivo(caminho, `${JSON.stringify(valor, null, 2)}\n`);
 
 function garantirImportacao(pasta, importacao) {
   const caminho = join(pasta, "CLAUDE.md");
   const { texto, mudou } = comImportacao(existsSync(caminho) ? readFileSync(caminho, "utf8") : null, importacao);
   if (!mudou) return null;
-  writeFileSync(caminho, texto, "utf8");
+  gravarArquivo(caminho, texto);
   return `importação do padrão em ${caminho}`;
 }
 

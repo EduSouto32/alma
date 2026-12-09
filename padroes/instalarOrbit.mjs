@@ -1,7 +1,6 @@
 // Instala o HM Orbit na versão que a alma fixou (orbit/versao), em ~/.hm-skills-orbit.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
 const REPOSITORIO = "https://github.com/rodrigohighermind/highermind-skills.git";
 
@@ -15,10 +14,10 @@ export function rodarComando(comando, argumentos) {
 /**
  * Baixa (ou atualiza) o Orbit, fixa a versão e roda o instalador dele pelo nosso, que corrige o Windows.
  * A versão é conferida antes de qualquer comando: só um commit inteiro, nunca um branch ou tag que muda.
+ * @param {{ pasta: string, versao: string, instalador: string }} orbit os locais do Orbit (destinos.mjs)
  */
-export function instalarOrbit(alma, casa, rodar = rodarComando, plataforma = process.platform) {
-  const pasta = join(casa, ".hm-skills-orbit");
-  const versao = readFileSync(join(alma, "orbit", "versao"), "utf8").trim();
+export function instalarOrbit({ pasta, versao: arquivoDaVersao, instalador }, rodar = rodarComando, plataforma = process.platform) {
+  const versao = readFileSync(arquivoDaVersao, "utf8").trim();
   if (!/^[0-9a-f]{40}$/.test(versao)) throw new Error(`orbit/versao não é um commit inteiro: "${versao}"`);
 
   if (existsSync(pasta)) rodar("git", ["-C", pasta, "fetch", "--quiet", "origin"]);
@@ -26,6 +25,6 @@ export function instalarOrbit(alma, casa, rodar = rodarComando, plataforma = pro
   rodar("git", ["-C", pasta, "-c", "advice.detachedHead=false", "checkout", "--quiet", versao]);
 
   const python = plataforma === "win32" ? "python" : "python3";
-  rodar(python, [join(alma, "orbit", "instalar-orbit.py"), "--apply"]);
+  rodar(python, [instalador, "--apply"]);
   return `HM Orbit ${versao.slice(0, 7)} instalado`;
 }

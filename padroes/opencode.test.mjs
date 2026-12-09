@@ -56,3 +56,14 @@ test("o OpenCode não instalado é ignorado", () => {
   const { alma, casa, opencode } = maquina("sem-opencode");
   assert.deepEqual(sincronizarOpencode({ ...opencode, pasta: join(raiz, "nao-existe") }, alma, casa), []);
 });
+
+test("uma configuração gerada que alguém editou depois é atualizada, e a edição vai para um backup", () => {
+  const { alma, casa, opencode } = maquina("editada");
+  sincronizarOpencode(opencode, alma, casa);
+  const editada = readFileSync(opencode.configuracao, "utf8").replace('"instructions"', '"model": "meu", "instructions"');
+  writeFileSync(opencode.configuracao, editada);
+  const [aviso] = sincronizarOpencode(opencode, alma, casa, new Date("2026-12-09T15:30:12Z"));
+  assert.match(aviso, /editado à mão/);
+  assert.equal(readFileSync(`${opencode.configuracao}.antes-da-alma-2026-12-09-153012`, "utf8"), editada);
+  assert.equal(readFileSync(opencode.configuracao, "utf8"), montarConfiguracaoDoOpencode(MODELO, alma, casa));
+});

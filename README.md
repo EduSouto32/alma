@@ -34,7 +34,7 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
          opencode.jsonc gerado do modelo     agents/ ─► ~/alma/opencode/agents
 ```
 
-O Claude importa os arquivos direto. Os outros agentes não têm como importar, então recebem uma cópia marcada como gerada, refeita sempre que a fonte muda. Um arquivo de instruções escrito à mão nunca é sobrescrito: o script avisa e deixa. Uma cópia antiga do padrão feita à mão (sem a marca) é atualizada, mas antes vai inteira para `<nome>.antes-da-alma-<data>-<hora>`, porque pode ter um trecho acrescentado. Com o `CLAUDE.md` vazio ou curto demais (arquivo truncado, merge pela metade), nada é sincronizado.
+O Claude importa os arquivos direto. Os outros agentes não têm como importar, então recebem uma cópia marcada como gerada, refeita sempre que a fonte muda. Um arquivo de instruções escrito à mão nunca é sobrescrito: o script avisa e deixa. Cada cópia gerada leva na primeira linha a assinatura (hash) do próprio conteúdo. Uma cópia que alguém editou depois de gerada, ou uma cópia antiga do padrão feita à mão (sem a marca), é atualizada, mas antes vai inteira para `<nome>.antes-da-alma-<data>-<hora>`, porque pode ter um trecho escrito à mão. Vale o mesmo para a configuração do OpenCode. Toda gravação passa por um arquivo temporário, então um arquivo nunca fica pela metade. Com o `CLAUDE.md` vazio ou curto demais (arquivo truncado, merge pela metade), nada é sincronizado.
 
 ## Usar a sua própria alma
 
@@ -63,7 +63,7 @@ Nada que já existia é apagado: o que estava no caminho vai para `<nome>.antes-
 
 Instale e sincronize sempre da pasta principal do clone, nunca de um worktree: toda conta passaria a apontar para uma pasta que some quando o worktree é apagado. Os dois scripts se recusam a rodar num worktree.
 
-Os perfis de conta do Orca são procurados na pasta de dados dos apps de cada sistema (`%APPDATA%` no Windows, `~/Library/Application Support` no Mac, `~/.config` no Linux). Só o Windows foi usado de verdade; no Mac e no Linux, os caminhos seguem a regra do Electron, ainda sem uso real.
+Os perfis de conta do Orca são procurados na pasta de dados dos apps de cada sistema (`%APPDATA%` no Windows, `~/Library/Application Support` no Mac, `~/.config` no Linux). Os testes rodam no Windows, no Linux e no Mac a cada push (GitHub Actions). No dia a dia, só o Windows foi usado de verdade.
 
 Chaves de API ficam fora daqui. O OpenCode lê a da NVIDIA de `NVIDIA_API_KEY` no ambiente.
 
@@ -73,7 +73,7 @@ Edite `CLAUDE.md` (ou um agente), rode `npm test`, faça commit e push. Nas outr
 
 Agente novo na máquina: uma linha em `padroes/destinos.mjs`.
 
-Atualizar o HM Orbit: troque o commit em `orbit/versao` (depois de ler o que mudou) e rode `node instalar.mjs` de novo.
+Atualizar o HM Orbit: troque o commit em `orbit/versao` (depois de ler o que mudou) e rode `node instalar.mjs` de novo. Se o Orbit instalado sair da versão fixada (um `git pull` nele, por exemplo), a sincronização avisa no começo da sessão.
 
 ## Créditos
 

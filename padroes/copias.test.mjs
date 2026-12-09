@@ -64,3 +64,19 @@ test("a falha num agente vira aviso e não impede os seguintes", () => {
   assert.ok(avisos[0].startsWith("quebrado: falhou"));
   assert.equal(ler(seguinte), montarCopia(FONTE, "seguinte"));
 });
+
+test("uma cópia gerada que alguém editou depois é atualizada, mas a edição vai para um backup e o aviso diz isso", () => {
+  const editada = `${montarCopia("versão antiga", "editada")}\n## Regra que alguém escreveu na cópia\n`;
+  const destino = agente("editada", editada);
+  const [aviso] = sincronizarCopias([destino], FONTE, null, AGORA);
+  assert.equal(ler(destino), montarCopia(FONTE, "editada"));
+  assert.equal(readFileSync(join(destino.pasta, backups(destino)[0]), "utf8"), editada);
+  assert.match(aviso, /editada à mão/);
+});
+
+test("uma cópia de uma versão antiga da alma (marca sem assinatura) é atualizada sem backup", () => {
+  const antiga = agente("marca-antiga", "<!-- padroes:gerado -->\nconteúdo antigo\n");
+  sincronizarCopias([antiga], FONTE, null, AGORA);
+  assert.equal(ler(antiga), montarCopia(FONTE, "marca-antiga"));
+  assert.deepEqual(backups(antiga), []);
+});

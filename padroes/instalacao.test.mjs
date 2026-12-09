@@ -65,8 +65,8 @@ test("com o Orbit, chama o instalador dele e liga o kernel na pasta dos projetos
   const projetos = join(locais.raiz, "projetos");
   mkdirSync(projetos);
   const chamadas = [];
-  const { feito } = instalar(locais, { semOrbit: false, projetos, agora: MESMO_SEGUNDO, instalarOrbit: (alma) => (chamadas.push(alma), "Orbit ok") });
-  assert.deepEqual(chamadas, [locais.alma]);
+  const { feito } = instalar(locais, { semOrbit: false, projetos, agora: MESMO_SEGUNDO, instalarOrbit: (orbit) => (chamadas.push(orbit), "Orbit ok") });
+  assert.deepEqual(chamadas, [locais.orbit]);
   assert.ok(feito.includes("Orbit ok"));
   assert.ok(existsSync(join(projetos, ".orbit")));
 });

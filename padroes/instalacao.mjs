@@ -1,9 +1,10 @@
 // Prepara uma máquina para seguir a alma. O que já existia no lugar (um CLAUDE.md, uma pasta de agentes, a
 // configuração do OpenCode) não é apagado: vai para <nome>.antes-da-alma-<data>-<hora>. Os locais e o Orbit entram
 // por parâmetro (a máquina de verdade, ou uma pasta temporária nos testes).
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { ehDaAlma } from "./configuracaoDoOpencode.mjs";
+import { gravarArquivo } from "./gravarArquivo.mjs";
 import { comImportacao, importacaoDe, jaImportaOPadrao } from "./importacao.mjs";
 import { ligarOrbitEm } from "./ligarOrbit.mjs";
 import { ligarPasta } from "./ligarPasta.mjs";
@@ -12,7 +13,7 @@ import { sincronizar } from "./sincronizacao.mjs";
 import { ehWorktree } from "./worktree.mjs";
 
 /**
- * @param {{ semOrbit: boolean, projetos: string | null, instalarOrbit?: (alma: string, casa: string) => string }} opcoes
+ * @param {{ semOrbit: boolean, projetos: string | null, instalarOrbit?: (orbit: object) => string }} opcoes
  * @returns {{ feito: string[], sincronizacao: { recusa: string | null, avisos: string[] } }}
  */
 export function instalar(locais, { semOrbit, projetos, instalarOrbit, agora = () => new Date() }) {
@@ -26,7 +27,7 @@ export function instalar(locais, { semOrbit, projetos, instalarOrbit, agora = ()
     ...prepararAgentesDoClaude(locais, guardado),
     ...prepararOpencode(locais, guardado),
   ];
-  if (!semOrbit) feito.push(instalarOrbit(locais.alma, locais.casa));
+  if (!semOrbit) feito.push(instalarOrbit(locais.orbit));
   if (projetos !== null) feito.push(ligarOrbitEm(projetos) ?? `${join(projetos, ".orbit")} já existia`);
   return { feito, sincronizacao: sincronizar(locais) };
 }
@@ -49,12 +50,12 @@ function prepararClaudeMd({ claudeForaDoOrca, fonte, casa }, guardado) {
   if (atual !== null && jaImportaOPadrao(atual, importacao)) {
     const { texto, mudou } = comImportacao(atual, importacao);
     if (!mudou) return [];
-    writeFileSync(caminho, texto, "utf8");
+    gravarArquivo(caminho, texto);
     return [`${caminho} importa ${fonte}`];
   }
   const feito = atual === null ? [] : [guardar(caminho, guardado)];
   mkdirSync(claudeForaDoOrca, { recursive: true });
-  writeFileSync(caminho, `${importacao}\n`, "utf8");
+  gravarArquivo(caminho, `${importacao}\n`);
   return [...feito, `${caminho} importa ${fonte}`];
 }
 

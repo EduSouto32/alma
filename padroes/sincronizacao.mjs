@@ -1,11 +1,13 @@
 // A sincronização inteira sobre um conjunto de locais: leva o padrão da alma a todo agente e a toda conta do Claude.
 // Os locais entram por parâmetro (a máquina de verdade, ou uma pasta temporária nos testes).
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { comEu, fonteSuficiente } from "./conteudo.mjs";
 import { lerOuNada, sincronizarCopias } from "./copias.mjs";
 import { importacaoDe } from "./importacao.mjs";
 import { sincronizarOpencode } from "./opencode.mjs";
 import { sincronizarPerfis } from "./perfisDoClaude.mjs";
+import { avisoDaVersaoDoOrbit } from "./versaoDoOrbit.mjs";
 import { ehWorktree } from "./worktree.mjs";
 
 /**
@@ -22,8 +24,10 @@ export function sincronizar(locais) {
 
   const eu = garantirEu(locais);
   const padrao = comEu(fonte, lerOuNada(locais.eu));
+  const versaoDoOrbit = avisoDaVersaoDoOrbit(lerOuNada(locais.orbit.versao), lerOuNada(join(locais.orbit.pasta, ".git", "HEAD")));
   const avisos = [
     ...(eu ? [eu] : []),
+    ...(versaoDoOrbit ? [versaoDoOrbit] : []),
     ...sincronizarCopias(locais.destinos, padrao, lerOuNada(locais.regrasDoOrbit)),
     ...sincronizarOpencode(locais.opencode, locais.alma, locais.casa),
     ...sincronizarPerfis({

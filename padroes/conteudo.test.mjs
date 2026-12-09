@@ -54,16 +54,6 @@ test("uma fonte com menos de 200 caracteres de texto não serve; com 200, serve"
   assert.equal(fonteSuficiente(`# CLAUDE.md\n${"a".repeat(200)}`), true);
 });
 
-test("uma fonte vazia não serve para sincronizar", () => {
-  assert.equal(fonteSuficiente(""), false);
-  assert.equal(fonteSuficiente("﻿# CLAUDE.md\n\n  \n"), false);
-});
-
-test("uma fonte com menos de 200 caracteres de texto não serve; com 200, serve", () => {
-  assert.equal(fonteSuficiente(`# CLAUDE.md\n${"a".repeat(199)}`), false);
-  assert.equal(fonteSuficiente(`# CLAUDE.md\n${"a".repeat(200)}`), true);
-});
-
 test("nas cópias, a linha que importa o EU.md vira o texto dele, sem BOM", () => {
   const fonte = "# Padrão\n\nRegras.\n\n@EU.md\n";
   assert.equal(comEu(fonte, "﻿# Quem eu sou\n\nSou dev.\n\n"), "# Padrão\n\nRegras.\n\n# Quem eu sou\n\nSou dev.\n");

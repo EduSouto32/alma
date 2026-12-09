@@ -53,6 +53,12 @@ export function locaisDe({ alma, casa, dadosDosApps }) {
     agentesDoClaude: join(alma, "claude", "agents"),
     /** Ganchos instalados aqui (ex.: HM Orbit) e levados a todo perfil do Orca. */
     pastaDeGanchos,
+    /** O HM Orbit: onde ele é instalado, a versão que a alma fixa e o instalador com a correção para Windows. */
+    orbit: {
+      pasta: join(casa, ".hm-skills-orbit"),
+      versao: join(alma, "orbit", "versao"),
+      instalador: join(alma, "orbit", "instalar-orbit.py"),
+    },
     /** As leis do HM Orbit: o Claude recebe por gancho; os outros agentes, no fim da cópia. */
     regrasDoOrbit: join(pastaDeGanchos, "hm-orbit", "ORBIT.md"),
     script: join(alma, "padroes", "sincronizar.mjs"),
