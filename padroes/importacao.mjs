@@ -11,6 +11,11 @@ export function importacaoDe(fonte, casa) {
 // Uma importação antiga do padrão, de antes da alma (`@~/.claude/CLAUDE.md`) ou de outra pasta da alma.
 const IMPORTACAO_ANTIGA = /^@\S*(?:\.claude|alma)\/CLAUDE\.md[ \t]*$/m;
 
+/** O CLAUDE.md já importa o padrão (nesta pasta da alma ou numa antiga)? */
+export function jaImportaOPadrao(texto, importacao) {
+  return texto.split(/\r?\n/).some((linha) => linha.trim() === importacao) || IMPORTACAO_ANTIGA.test(texto);
+}
+
 /**
  * O CLAUDE.md de uma conta com a importação do padrão: troca uma importação antiga ou acrescenta no topo,
  * sem mexer no resto (o que a pessoa escreveu só para aquela conta fica).

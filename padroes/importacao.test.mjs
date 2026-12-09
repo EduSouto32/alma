@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { comImportacao, importacaoDe } from "./importacao.mjs";
+import { comImportacao, importacaoDe, jaImportaOPadrao } from "./importacao.mjs";
 
 const CASA = join("C:", "Users", "Ana");
 
@@ -30,4 +30,14 @@ test("um CLAUDE.md escrito à mão ganha a importação no topo e fica inteiro",
 
 test("não muda nada quando a importação já está lá, mesmo com CRLF", () => {
   assert.equal(comImportacao("@~/alma/CLAUDE.md\r\n", "@~/alma/CLAUDE.md").mudou, false);
+});
+
+test("reconhece um CLAUDE.md que já importa o padrão, pela importação atual ou por uma antiga", () => {
+  assert.equal(jaImportaOPadrao("@~/alma/CLAUDE.md\n\nSó desta conta.\n", "@~/alma/CLAUDE.md"), true);
+  assert.equal(jaImportaOPadrao("@~/.claude/CLAUDE.md\n", "@D:/repos/alma/CLAUDE.md"), true);
+});
+
+test("um CLAUDE.md sem importação do padrão (o de antes da alma) não é reconhecido", () => {
+  assert.equal(jaImportaOPadrao("# CLAUDE.md\n\n## Quem eu sou\n", "@~/alma/CLAUDE.md"), false);
+  assert.equal(jaImportaOPadrao("", "@~/alma/CLAUDE.md"), false);
 });

@@ -10,9 +10,12 @@
   "permission": {
     "webfetch": "deny",
     "external_directory": "deny",
-    // Sem terminal: por ele daria para ler um segredo por fora da regra de leitura. Só testador e implementador
-    // rodam os comandos de build e teste da lista deles.
+    // Sem terminal para nenhum agente: até `npm test` lê um segredo (um teste com readFileSync(".env") ou um script
+    // trocado no package.json) e manda a saída para fora. Os agentes escrevem; quem roda build e testes é o Claude.
     "bash": "deny",
+    // A busca por conteúdo tem permissão própria e não passa pela lista de leitura abaixo: acharia um segredo por dentro
+    // do arquivo. Para achar código, `glob` (nomes) e `read` (que respeita a lista) bastam.
+    "grep": "deny",
     "read": {
       "*": "allow",
       "*.env": "deny",
@@ -30,8 +33,38 @@
       "*.keystore": "deny",
       "*.age": "deny",
       "*.kdbx": "deny",
+      "*.ppk": "deny",
+      "*.gpg": "deny",
       "**/id_rsa*": "deny",
+      "**/id_dsa*": "deny",
+      "**/id_ecdsa*": "deny",
       "**/id_ed25519*": "deny",
+      "**/.ssh/**": "deny",
+      "**/.netrc": "deny",
+      "**/_netrc": "deny",
+      "**/.pgpass": "deny",
+      "**/.pypirc": "deny",
+      "**/.aws/**": "deny",
+      "**/.azure/**": "deny",
+      "**/.docker/config.json": "deny",
+      "**/.kube/**": "deny",
+      "**/kubeconfig*": "deny",
+      "*.tfvars": "deny",
+      "*.tfvars.json": "deny",
+      "*.tfstate": "deny",
+      "*.tfstate.*": "deny",
+      "**/local.settings.json": "deny",
+      // Dumps e bancos locais podem ter dados de cliente. Um projeto com migrações em .sql libera a pasta delas no
+      // opencode.json dele.
+      "*.sql": "deny",
+      "*.dump": "deny",
+      "*.bak": "deny",
+      "*.backup": "deny",
+      "*.sqlite": "deny",
+      "*.sqlite3": "deny",
+      "*.db": "deny",
+      "*.mdf": "deny",
+      "*.ldf": "deny",
       "**/appsettings*.json": "deny",
       "**/secrets*": "deny",
       "**/segredos*": "deny",

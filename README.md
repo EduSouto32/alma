@@ -10,7 +10,7 @@ Eu uso vários agentes: Claude em mais de uma conta, Codex, Gemini, Copilot e Op
 |---|---|
 | `CLAUDE.md` | O padrão: quem decide o quê, qualidade de código (uma responsabilidade por arquivo, CQRS, front por feature, testes em `__tests__/`), fluxo com agentes. |
 | `claude/agents/` | Agentes do Claude Code: `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku), `revisor` (Sonnet, só aponta). |
-| `opencode/` | Configuração do OpenCode (modelo da NVIDIA, sem terminal, leitura de segredos negada) e os agentes dele. |
+| `opencode/` | Configuração do OpenCode (modelo da NVIDIA, nenhum agente com terminal, leitura de segredos e busca por conteúdo negadas) e os agentes dele. |
 | `padroes/` | A sincronização: gera as cópias, liga as contas do Claude e roda a cada sessão. |
 | `orbit/` | A versão fixada do [HM Orbit](https://github.com/rodrigohighermind/highermind-skills) e o instalador dele com a correção para Windows. |
 | `instalar.mjs` | Prepara uma máquina nova. |
@@ -31,9 +31,11 @@ Eu uso vários agentes: Claude em mais de uma conta, Codex, Gemini, Copilot e Op
          opencode.jsonc gerado do modelo     agents/ ─► ~/alma/opencode/agents
 ```
 
-O Claude importa o arquivo direto. Os outros agentes não têm como importar, então recebem uma cópia marcada como gerada, refeita sempre que a fonte muda. Um arquivo de instruções escrito à mão nunca é sobrescrito: o script avisa e deixa.
+O Claude importa o arquivo direto. Os outros agentes não têm como importar, então recebem uma cópia marcada como gerada, refeita sempre que a fonte muda. Um arquivo de instruções escrito à mão nunca é sobrescrito: o script avisa e deixa. Uma cópia antiga do padrão feita à mão (sem a marca) é atualizada, mas antes vai inteira para `<nome>.antes-da-alma-<data>-<hora>`, porque pode ter um trecho acrescentado. Com o `CLAUDE.md` vazio ou curto demais (arquivo truncado, merge pela metade), nada é sincronizado.
 
 ## Instalar numa máquina
+
+Por enquanto, só Windows: os perfis de conta do Orca são procurados em `%APPDATA%`. No Mac e no Linux, as cópias e o OpenCode funcionam, mas os perfis do Orca ficam de fora.
 
 Precisa de Node 22+, Git e, para o HM Orbit, Python 3.
 
@@ -51,7 +53,9 @@ O instalador:
 4. com `--projetos`, liga o kernel do Orbit em todo projeto abaixo da pasta;
 5. roda a sincronização, que dali em diante roda sozinha a cada sessão do Claude.
 
-Nada que já existia é apagado: o que estava no caminho vai para `<nome>.antes-da-alma-<data>`. Rodar de novo não estraga nada. `--sem-orbit` pula o passo 3.
+Nada que já existia é apagado: o que estava no caminho vai para `<nome>.antes-da-alma-<data>-<hora>`, com um contador se esse nome já existir. Rodar de novo não estraga nada: um `~/.claude/CLAUDE.md` que já importa a alma só tem a importação acertada, e o que você escreveu nele fica. `--sem-orbit` pula o passo 3.
+
+Instale e sincronize sempre da pasta principal do clone, nunca de um worktree: toda conta passaria a apontar para uma pasta que some quando o worktree é apagado. Os dois scripts se recusam a rodar num worktree.
 
 Chaves de API ficam fora daqui. O OpenCode lê a da NVIDIA de `NVIDIA_API_KEY` no ambiente.
 

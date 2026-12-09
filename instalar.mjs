@@ -5,30 +5,41 @@
 //   node instalar.mjs --sem-orbit              sem o HM Orbit
 //
 // O que já existia no lugar (um CLAUDE.md, uma pasta de agentes, a configuração do OpenCode) não é apagado:
-// vai para <nome>.antes-da-alma-<data>. Depois disso, a sincronização roda sozinha a cada sessão do Claude.
+// vai para <nome>.antes-da-alma-<data>-<hora>. Depois disso, a sincronização roda sozinha a cada sessão do Claude.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ehDaAlma } from "./padroes/configuracaoDoOpencode.mjs";
 import { AGENTES_DO_CLAUDE, ALMA, CASA, CLAUDE_FORA_DO_ORCA, ESTE_SCRIPT, FONTE, OPENCODE } from "./padroes/destinos.mjs";
-import { importacaoDe } from "./padroes/importacao.mjs";
+import { comImportacao, importacaoDe, jaImportaOPadrao } from "./padroes/importacao.mjs";
 import { ligarPasta } from "./padroes/ligarPasta.mjs";
+import { nomeDoBackup } from "./padroes/nomeDoBackup.mjs";
 import { instalarOrbit, ligarOrbitEm } from "./padroes/orbit.mjs";
+import { ehWorktree } from "./padroes/worktree.mjs";
 
-const carimbo = new Date().toISOString().slice(0, 10);
-const guardado = (caminho) => `${caminho}.antes-da-alma-${carimbo}`;
+const guardado = (caminho) => nomeDoBackup(caminho, new Date(), existsSync);
 
 function guardar(caminho) {
-  renameSync(caminho, guardado(caminho));
-  return `guardado ${caminho} em ${guardado(caminho)}`;
+  const destino = guardado(caminho);
+  renameSync(caminho, destino);
+  return `guardado ${caminho} em ${destino}`;
 }
 
-/** O CLAUDE.md do Claude fora do Orca passa a ser só a importação da alma; o que estava nele é guardado. */
+/**
+ * O CLAUDE.md do Claude fora do Orca importa a alma. O de antes da alma (sem importação, em geral o padrão antigo
+ * inteiro) é guardado e trocado pela importação; o de quem já usa a alma só ganha a importação certa, como na
+ * sincronização, e o que a pessoa escreveu nele fica.
+ */
 function prepararClaudeMd() {
   const caminho = join(CLAUDE_FORA_DO_ORCA, "CLAUDE.md");
   const importacao = importacaoDe(FONTE, CASA);
-  const atual = existsSync(caminho) ? readFileSync(caminho, "utf8").trim() : null;
-  if (atual === importacao) return [];
+  const atual = existsSync(caminho) ? readFileSync(caminho, "utf8") : null;
+  if (atual !== null && jaImportaOPadrao(atual, importacao)) {
+    const { texto, mudou } = comImportacao(atual, importacao);
+    if (!mudou) return [];
+    writeFileSync(caminho, texto, "utf8");
+    return [`${caminho} importa ${FONTE}`];
+  }
   const feito = atual === null ? [] : [guardar(caminho)];
   mkdirSync(CLAUDE_FORA_DO_ORCA, { recursive: true });
   writeFileSync(caminho, `${importacao}\n`, "utf8");
@@ -66,6 +77,7 @@ function lerArgumentos(argv) {
 }
 
 try {
+  if (ehWorktree(ALMA)) throw new Error(`${ALMA} é um worktree; instale pela pasta principal da alma.`);
   const { semOrbit, projetos } = lerArgumentos(process.argv.slice(2));
   if (projetos !== null && !existsSync(projetos)) throw new Error(`a pasta ${projetos} não existe`);
 
@@ -74,7 +86,8 @@ try {
   if (projetos !== null) feito.push(ligarOrbitEm(projetos) ?? `${join(projetos, ".orbit")} já existia`);
   const sincronizado = sincronizar();
 
-  console.log(`\nAlma instalada a partir de ${dirname(FONTE)}:\n- ${feito.join("\n- ")}`);
+  const lista = feito.filter(Boolean);
+  console.log(lista.length > 0 ? `\nAlma instalada a partir de ${dirname(FONTE)}:\n- ${lista.join("\n- ")}` : `\nA alma já estava instalada a partir de ${dirname(FONTE)}.`);
   if (sincronizado) console.log(`\n${sincronizado}`);
 } catch (erro) {
   console.error(`\nA instalação parou: ${erro.message}`);

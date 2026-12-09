@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MARCA, montarCopia, podeSobrescrever } from "./conteudo.mjs";
+import { MARCA, fonteSuficiente, montarCopia, podeSobrescrever } from "./conteudo.mjs";
 
 const FONTE = "# CLAUDE.md\n\n## Quem eu sou\n\nSou fundador e CTO. Construo porque não consigo não construir.\n";
 
@@ -42,4 +42,24 @@ test("sobrescreve uma cópia manual antiga do CLAUDE.md, mesmo com outro título
 
 test("preserva um arquivo escrito à mão com outro conteúdo", () => {
   assert.equal(podeSobrescrever("# Minhas regras do Gemini\n\nUse sempre tabs.\n", FONTE), false);
+});
+
+test("uma fonte vazia não serve para sincronizar", () => {
+  assert.equal(fonteSuficiente(""), false);
+  assert.equal(fonteSuficiente("\uFEFF# CLAUDE.md\n\n  \n"), false);
+});
+
+test("uma fonte com menos de 200 caracteres de texto não serve; com 200, serve", () => {
+  assert.equal(fonteSuficiente(`# CLAUDE.md\n${"a".repeat(199)}`), false);
+  assert.equal(fonteSuficiente(`# CLAUDE.md\n${"a".repeat(200)}`), true);
+});
+
+test("uma fonte vazia não serve para sincronizar", () => {
+  assert.equal(fonteSuficiente(""), false);
+  assert.equal(fonteSuficiente("﻿# CLAUDE.md\n\n  \n"), false);
+});
+
+test("uma fonte com menos de 200 caracteres de texto não serve; com 200, serve", () => {
+  assert.equal(fonteSuficiente(`# CLAUDE.md\n${"a".repeat(199)}`), false);
+  assert.equal(fonteSuficiente(`# CLAUDE.md\n${"a".repeat(200)}`), true);
 });

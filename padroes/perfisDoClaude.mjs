@@ -43,13 +43,12 @@ function garantirGancho(pasta, script) {
   return `sincronização ao iniciar a sessão em ${caminho}`;
 }
 
-function garantirGanchosGlobais(pasta, globais) {
-  if (globais.length === 0) return null;
+function garantirGanchosGlobais(pasta, globais, pastaDeGanchos) {
   const caminho = join(pasta, "settings.json");
-  const { settings, mudou } = comGanchosGlobais(lerJson(caminho), globais);
+  const { settings, mudou } = comGanchosGlobais(lerJson(caminho), globais, pastaDeGanchos);
   if (!mudou) return null;
   gravarJson(caminho, settings);
-  return `ganchos globais (${[...new Set(globais.map((g) => g.evento))].join(", ")}) em ${caminho}`;
+  return `ganchos globais atualizados em ${caminho}`;
 }
 
 /** @returns {string[]} o que mudou, uma frase por item */
@@ -64,7 +63,7 @@ export function sincronizarPerfis({ foraDoOrca, perfisDoOrca, agentesGlobais, sc
       () => garantirImportacao(pasta, importacao),
       () => garantirAgentes(pasta, agentesGlobais),
       () => garantirGancho(pasta, script),
-      () => (ehForaDoOrca ? null : garantirGanchosGlobais(pasta, globais)),
+      () => (ehForaDoOrca || !pastaDeGanchos ? null : garantirGanchosGlobais(pasta, globais, pastaDeGanchos)),
     ]) {
       try {
         const feito = passo();
