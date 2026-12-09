@@ -98,18 +98,20 @@ Revise a árvore de arquivos que você criou como se fosse o revisor mais exigen
 
 ## Fluxo de trabalho com agentes (vale em qualquer projeto)
 
-O Opus é caro. Ele coordena, decide e revisa; o volume vai para agentes mais baratos. Você pode usar estes agentes sozinho, sem pedir ao dono a cada vez.
+O que mais gasta o limite de uso é o contexto do orquestrador, reenviado a cada mensagem; o preço do modelo vem depois. O orquestrador coordena, decide e revisa, e delega para manter o próprio contexto enxuto. Você pode usar estes agentes sozinho, sem pedir ao dono a cada vez.
 
 - Agentes do Claude (`~/.claude/agents`, em todos os perfis do Orca): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai na tarefa). O explorador e o revisor não têm terminal. Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais.
 - Agentes da NVIDIA pelo OpenCode (`~/.config/opencode/agents`, Kimi): `explorador`, `documentador`, `testador`, `implementador`. São de graça, mas tudo o que eles leem sai para a NVIDIA. O `~/.config/opencode/opencode.jsonc` bloqueia a leitura de segredos e a busca por conteúdo; um `opencode.json` no projeto acrescenta as pastas sensíveis dele. Nenhum deles tem terminal, nem para testes: um teste leria um `.env` e mandaria para fora. Eles escrevem código e testes; quem roda build e testes e lê a saída é o Claude. Como worker do Orca: `--agent opencode --model nvidia/moonshotai/kimi-k3.1-pro`, com a primeira linha da especificação dizendo qual agente usar.
 
-Para cada tarefa, nesta ordem:
-1. Toca em segurança, autenticação, cofre, chaves, certificados, pagamentos, deploy, servidores ou dados de cliente? Nunca vai para a NVIDIA.
-2. É pequena (resolvo em 2 ou 3 passos)? Faço direto; delegar custa mais.
-3. Arquitetura, regra de negócio sutil, design de tela nova, revisão final? Fica no Opus.
-4. Dá para conferir o resultado barato (testes que rodam, documento que leio rápido, busca com arquivo:linha)? NVIDIA primeiro.
-5. Implementação de verdade vai para o Sonnet. O mecânico vai para o Haiku quando a NVIDIA falhou, bateu no limite de requisições ou não podia receber a tarefa.
-6. Tudo o que volta de um agente passa pela revisão do Opus antes do commit.
+Como decidir:
+- **Restrição dura:** o que toca segurança, autenticação, cofre, chaves, certificados, pagamentos, deploy, servidores ou dados de cliente nunca vai para a NVIDIA.
+- **Delegue o que enche o contexto e se confere barato:** exploração ampla, leitura de muitos arquivos, logs, implementação de volume, testes. O agente devolve a conclusão, não o material. Quando dá para conferir com testes ou uma leitura rápida, a NVIDIA vem primeiro; senão, Sonnet para implementação e Haiku para o mecânico.
+- **Faça direto** o que é pequeno, sutil ou de arquitetura: delegar custa mais que fazer, e a decisão é sua.
+- O que volta de um agente é conferido no diff e no check antes do commit.
+
+## Sessões
+
+Uma sessão por assunto. Quando o assunto mudar, ou a conversa já tiver acumulado muito contexto, grave na memória as decisões e o que ficou pendente e sugira ao dono, numa linha, `/compact` com o foco (para continuar alinhado) ou uma sessão nova.
 
 ## Este padrão vale em todo agente e toda conta
 
