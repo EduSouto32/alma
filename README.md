@@ -10,9 +10,9 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
 
 | Pasta | O que é |
 |---|---|
-| `CLAUDE.md` | O padrão: qualidade de código (uma responsabilidade por arquivo, CQRS, front por feature, testes em `__tests__/`), design, fluxo com agentes. |
+| `CLAUDE.md` | O padrão: qualidade de código (uma responsabilidade por arquivo, CQRS, front por feature, testes em `__tests__/`), design, fluxo com agentes, uma sessão por assunto e as leis de trabalho (pronto é com prova, cirúrgico, backup antes do destrutivo). |
 | `EU.exemplo.md` | O modelo do `EU.md`: quem você é, como trabalha, o idioma. A sincronização cria o seu `EU.md` a partir dele, fora do Git. |
-| `skills/` | Skills genéricas (caso de uso de backend, feature de frontend, revisão de tela), ligadas no Claude, Codex, Gemini/Antigravity e Copilot (o OpenCode lê as do Claude). O que é de um projeto fica no projeto. |
+| `skills/` | Skills genéricas (caso de uso de backend, feature de frontend, desenho de tela com os vícios a evitar, revisão de tela), ligadas no Claude, Codex, Gemini/Antigravity e Copilot (o OpenCode lê as do Claude). O que é de um projeto fica no projeto. |
 | `claude/agents/` | Agentes do Claude Code: `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku), `revisor` (Sonnet, só aponta). |
 | `opencode/` | Configuração do OpenCode (modelo da NVIDIA, nenhum agente com terminal, leitura de segredos e busca por conteúdo negadas) e os agentes dele. |
 | `padroes/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
