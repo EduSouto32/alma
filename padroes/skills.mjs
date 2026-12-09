@@ -1,12 +1,13 @@
 // Cada skill da alma (uma pasta em <alma>/skills) fica ligada na pasta de skills de cada agente instalado que lê skills.
-import { existsSync, lstatSync, readdirSync, readlinkSync, unlinkSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, unlinkSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
 import { ligarPasta } from "./ligarPasta.mjs";
 
 /**
  * Liga as skills da alma e desliga as que saíram dela. Uma pasta de verdade com o mesmo nome é da pessoa: fica, e vira
  * aviso. Uma falha numa pasta de agente vira aviso e não impede as outras.
- * @param {{ daAlma: string, pastas: string[] }} skills a pasta das skills na alma e a pasta de skills de cada agente
+ * @param {{ daAlma: string, pastas: string[] }} skills a pasta das skills na alma e a pasta de skills de cada agente; o
+ *   agente está instalado quando a pasta dele (a de cima) existe, e a de skills é criada se faltar
  * @returns {string[]} o que mudou ou precisa de atenção, uma frase por item
  */
 export function sincronizarSkills({ daAlma, pastas }) {
@@ -14,8 +15,10 @@ export function sincronizarSkills({ daAlma, pastas }) {
     ? readdirSync(daAlma, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
     : [];
   const avisos = [];
-  for (const pasta of pastas.filter((p) => existsSync(p))) {
+  for (const pasta of pastas.filter((p) => existsSync(dirname(p)))) {
     try {
+      if (nomes.length > 0) mkdirSync(pasta, { recursive: true });
+      if (!existsSync(pasta)) continue;
       for (const nome of nomes) {
         const link = join(pasta, nome);
         const feito = ligarPasta(link, join(daAlma, nome));

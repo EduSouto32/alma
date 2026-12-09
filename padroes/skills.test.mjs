@@ -30,6 +30,13 @@ test("liga cada skill da alma no agente instalado, ignora o que não está insta
   assert.deepEqual(sincronizarSkills({ daAlma, pastas: [instalado, ausente] }), []);
 });
 
+test("agente instalado sem a pasta de skills: ela é criada e as skills ligadas", () => {
+  const { daAlma, ausente } = cenario("sem-pasta", ["revisar-tela"]);
+  mkdirSync(join(ausente, ".."), { recursive: true });
+  sincronizarSkills({ daAlma, pastas: [ausente] });
+  assert.ok(lstatSync(join(ausente, "revisar-tela")).isSymbolicLink());
+});
+
 test("uma pasta de verdade com o nome de uma skill da alma é da pessoa: fica, e vira aviso", () => {
   const { daAlma, instalado } = cenario("pessoal", ["revisar-tela"]);
   mkdirSync(join(instalado, "revisar-tela"));
