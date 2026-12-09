@@ -1,0 +1,44 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Padrão de todos os projetos: Kimi na NVIDIA. Tudo o que o OpenCode lê vai para fora, então segredo nunca é lido.
+  // Um opencode.json no projeto acrescenta o que for sensível só nele (pastas de cofre, identidade, deploy...).
+  "model": "nvidia/moonshotai/kimi-k3.1-pro",
+  "small_model": "nvidia/z-ai/glm-5.3-flash",
+  "share": "disabled",
+  // As mesmas instruções globais do Claude e do Codex, lidas direto da alma (sem cópia), e as leis do HM Orbit.
+  "instructions": ["{{ALMA}}/CLAUDE.md", "{{CASA}}/.claude/hooks/hm-orbit/ORBIT.md"],
+  "permission": {
+    "webfetch": "deny",
+    "external_directory": "deny",
+    // Sem terminal: por ele daria para ler um segredo por fora da regra de leitura. Só testador e implementador
+    // rodam os comandos de build e teste da lista deles.
+    "bash": "deny",
+    "read": {
+      "*": "allow",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "**/.env": "deny",
+      "**/.env.*": "deny",
+      "*.local": "deny",
+      "*.pem": "deny",
+      "*.key": "deny",
+      "*.pfx": "deny",
+      "*.p12": "deny",
+      "*.crt": "deny",
+      "*.cer": "deny",
+      "*.jks": "deny",
+      "*.keystore": "deny",
+      "*.age": "deny",
+      "*.kdbx": "deny",
+      "**/id_rsa*": "deny",
+      "**/id_ed25519*": "deny",
+      "**/appsettings*.json": "deny",
+      "**/secrets*": "deny",
+      "**/segredos*": "deny",
+      "**/credentials*": "deny",
+      "**/credenciais*": "deny",
+      "**/.npmrc": "deny",
+      "**/.git-credentials": "deny"
+    }
+  }
+}

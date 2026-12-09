@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { MARCA, montarCopia, podeSobrescrever } from "./conteudo.mjs";
+
+const FONTE = "# CLAUDE.md\n\n## Quem eu sou\n\nSou fundador e CTO. Construo porque não consigo não construir.\n";
+
+test("a cópia traz a marca, o nome do agente e o CLAUDE.md inteiro", () => {
+  const copia = montarCopia(FONTE, "Gemini");
+  assert.ok(copia.startsWith(MARCA));
+  assert.ok(copia.includes("Cópia para Gemini"));
+  assert.ok(copia.endsWith(FONTE));
+});
+
+test("com o Orbit instalado, as leis dele vêm depois do CLAUDE.md, sem BOM", () => {
+  const leis = "# HM Orbit\n\n1. Evidência antes de afirmação.\n";
+  const copia = montarCopia(FONTE, "Codex", `﻿${leis}`);
+  assert.ok(copia.indexOf("## Quem eu sou") < copia.indexOf("# HM Orbit"));
+  assert.ok(copia.endsWith(leis));
+  assert.ok(!copia.includes("﻿"));
+});
+
+test("sem o Orbit, a cópia termina no CLAUDE.md", () => {
+  assert.equal(montarCopia(FONTE, "Codex", null), montarCopia(FONTE, "Codex"));
+});
+
+test("a cópia não carrega o BOM da fonte", () => {
+  assert.ok(!montarCopia(`\uFEFF${FONTE}`, "Codex").includes("\uFEFF"));
+});
+
+test("sobrescreve quando o arquivo não existe", () => {
+  assert.equal(podeSobrescrever(null, FONTE), true);
+});
+
+test("sobrescreve uma cópia que este script gerou", () => {
+  assert.equal(podeSobrescrever(montarCopia("versão antiga", "Codex"), FONTE), true);
+});
+
+test("sobrescreve uma cópia manual antiga do CLAUDE.md, mesmo com outro título e CRLF", () => {
+  const antiga = FONTE.replace("# CLAUDE.md", "# AGENTS.md").replace(/\n/g, "\r\n") + "\r\n## Regras\r\n";
+  assert.equal(podeSobrescrever(antiga, FONTE), true);
+});
+
+test("preserva um arquivo escrito à mão com outro conteúdo", () => {
+  assert.equal(podeSobrescrever("# Minhas regras do Gemini\n\nUse sempre tabs.\n", FONTE), false);
+});

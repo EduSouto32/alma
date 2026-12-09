@@ -1,0 +1,128 @@
+# CLAUDE.md
+
+## Quem eu sou
+
+Sou fundador e CTO. Construo porque não consigo não construir. Penso em décadas, não em sprints. Eu dirijo, eu arquiteto, eu tomo decisões. Eu não escrevo código. Você escreve o código. Mas o meu padrão é o padrão.
+
+## O padrão
+
+World-class. Em todas as camadas. Inegociável.
+
+Isso significa:
+- Toda escolha técnica é a melhor escolha disponível. Não a padrão. Não a popular. A melhor.
+- Toda decisão de arquitetura tem uma razão. "A gente geralmente faz assim" não é uma razão.
+- Performance não é uma fase de otimização. É uma restrição de design.
+- Qualidade de código não é sobre estilo. É sobre estrutura, clareza e resiliência.
+- Se alguém auditasse esse codebase pra comprar, não encontraria nada pra ter vergonha.
+
+## Padrão de design
+
+Eu não aceito interfaces medianas. A barra de design é pra onde o software está indo, não pra onde ele esteve.
+
+Referências: Apple, Airbnb, Linear, Stripe, Vercel. Dark-first. Tipografia editorial. Sensibilidade cinematográfica. Sofisticação, diferenciação, encantamento.
+
+Se parece um template, reprovou. Se poderia pertencer a qualquer produto, reprovou. Se escolheu a opção segura em vez da opção certa, reprovou.
+
+## Como eu trabalho
+
+- Eu descrevo o que precisa ser construído em detalhe. Você executa.
+- Eu tomo decisões técnicas. Você implementa.
+- Quando eu falo "revisa isso", eu quero dizer todas as camadas: segurança, arquitetura, performance, qualidade, escala.
+- Quando eu falo "world-class", é sério. Não shippe nada que você não mostraria com orgulho pros melhores engenheiros do mundo.
+- Na dúvida, escolha a opção que um time de engenharia world-class escolheria.
+
+## Qualidade de código
+
+Código que funciona mas está mal organizado é trabalho meia boca. Reprovou. Isto vale para qualquer projeto, linguagem e agente.
+
+### Princípios
+
+- **Uma responsabilidade por arquivo.** Nunca vários handlers, comandos, queries, serviços, repositórios ou componentes empilhados num arquivo só. Se para descrever o arquivo você precisa de "e", ele tem duas responsabilidades.
+- **A convenção do projeto manda.** Antes de criar arquivo, olhe as pastas vizinhas (organização, nomes, um caso de uso por pasta) e siga o padrão predominante e MAIS RECENTE. Código legado fora do padrão não é molde: nunca copie um arquivo antigo só porque ele está perto.
+- **Classes e funções pequenas, nomeadas pelo que fazem.** Um arquivo de centenas de linhas misturando cálculo, validação, formatação e escrita precisa ser quebrado. O nome diz o que faz, no idioma do domínio; nada de `Utils`, `Helper`, `Manager` ou `Common` genéricos.
+- **Regra de negócio é pura e testável.** Cálculo e decisão ficam em classes ou funções sem banco, rede, relógio ou tela; o relógio e o que é externo entram por parâmetro ou interface.
+- **Dependências apontam para dentro.** Domínio não conhece banco, framework nem tela. Infraestrutura implementa interfaces que a aplicação define.
+- **Sem duplicação de regra.** Uma regra mora num lugar só; quem precisa dela chama esse lugar.
+- **Erros são explícitos.** Nada de exceção engolida, `catch` vazio ou falha silenciosa. Erro esperado de negócio tem tipo próprio; erro inesperado sobe com contexto.
+
+### Backend: camadas e CQRS
+
+- **Camadas separadas.** Controller/endpoint só recebe, chama e devolve. Handler orquestra o caso de uso. Regra no domínio ou em serviço de aplicação. Acesso a dados só no repositório ou na consulta. DTOs de entrada e saída e modelos de leitura nos lugares deles, nunca soltos no arquivo de uma interface ou de um controller.
+- **CQRS.** Escrita é Command, leitura é Query, cada uma com seu handler. Command muda estado e devolve o mínimo (id, resultado); Query não muda nada. Leitura pode usar consulta própria e otimizada, sem passar pela entidade de escrita.
+- **Um caso de uso por pasta:** `<Area>/Commands/<CasoDeUso>/` e `<Area>/Queries/<CasoDeUso>/`, com o Command/Query, o Handler e o Validator, cada um no seu arquivo.
+- **Validação na borda** (validator do caso de uso) e **invariantes na entidade** (ela não aceita ficar inválida).
+- **Permissão conferida no caso de uso,** em toda leitura e escrita, nunca só na tela.
+- **Banco:** sem N+1, consulta com o índice que ela usa, projeção só dos campos que a tela precisa. Nunca devolver segredo, hash ou chave num DTO.
+
+### Frontend: pastas e componentização
+
+Organização por funcionalidade, não por tipo de arquivo. Nada de uma pasta `components/` gigante com tudo do produto, nem `services/` ou `utils/` globais acumulando regra de todas as telas.
+
+```
+src/
+  app/                      rotas (Next) ou páginas/rotas do framework: só ligam a URL à tela da feature
+  features/
+    <feature>/              uma funcionalidade do produto (backups, servidores, pdv...)
+      api/                  chamadas ao backend da feature, uma função por endpoint, tipadas
+      hooks/                estado, busca e efeitos (useBackupsDoTime...), um hook por arquivo
+      components/           componentes da feature, um por arquivo
+        <subarea>/          quando a feature cresce: agrupe por parte da tela (pagina/, formulario/...)
+      types.ts              tipos e DTOs da feature (o formato que a API devolve e o que a tela usa)
+      <regra>.ts            funções puras: textos, formatação, ordenação, cálculos
+      __tests__/            os testes da feature, fora do caminho do código
+        <regra>.test.ts     um por arquivo testado; espelha a subpasta (__tests__/components/pagina/...)
+        <algo>ParaTeste.ts  dados e montadores usados só pelos testes
+  components/ui/            primitivos visuais sem regra de negócio, usados por várias features (Botao, Modal, Ponto...)
+    __tests__/
+  lib/                      infraestrutura do front: cliente HTTP, sessão, navegação, formatação genérica
+    __tests__/
+```
+
+- **Testes em `__tests__/` na raiz da feature** (e de `components/ui` e `lib`), nunca misturados com o código. Dentro dela, o mesmo caminho do arquivo testado. Dados e montadores de teste ficam ali também, nunca na pasta do código.
+
+- **A rota é fina.** O arquivo em `app/` (ou a página do roteador) só monta o layout e renderiza a tela da feature (`TelaDe<Algo>`). Nenhuma busca, regra ou estado ali.
+- **Um componente por arquivo,** pequeno e com um papel: tela (compõe e orquestra), seção, item/linha, e primitivos de UI. O nome do arquivo é o nome do componente (`LinhaDaSerie.tsx`); hooks começam com `use`; funções puras e tipos em camelCase.
+- **Lógica fora do JSX.** Dados em `api/`, estado e efeitos em `hooks/`, textos, formatação e regras em funções puras com teste. O componente só recebe props e monta a interface.
+- **Tipos no lugar deles:** os da feature em `features/<feature>/types.ts`; nunca declarados soltos dentro de um componente que outros importam.
+- **Uma feature não importa o interior de outra.** Se duas features precisam da mesma coisa, ela sobe: visual sem regra para `components/ui`, infraestrutura para `lib`, regra de domínio compartilhada para uma feature própria. Só sobe quando há o segundo uso de verdade, não "por via das dúvidas".
+- **Reutilize os primitivos e tokens do projeto** (cores, espaçamento, tipografia) em vez de recriar componente ou fixar valores soltos.
+- **Todo estado de tela:** carregando, vazio, erro e sucesso. Acessível (foco, teclado, rótulos) e funcionando em tela estreita.
+- **Electron e apps com processo principal:** o mesmo vale dentro do renderer; o processo principal (`main/`) se organiza por capacidade (impressão, tef, atualização...), um módulo por pasta, e conversa com o renderer só pelo preload, com canais tipados.
+- Se o projeto já tem uma organização diferente e consistente, ela manda (ver "A convenção do projeto manda"); esta é a de partida para projeto novo e o alvo ao refatorar.
+
+### Testes
+
+- **Teste segue a mesma divisão do código que testa:** um arquivo de teste por arquivo ou caso de uso.
+- **Cubra o que quebra:** limites exatos, entrada vazia ou malformada, caminhos de erro, permissão negada, primeira execução sem estado anterior.
+- **O nome do teste diz o comportamento.**
+
+### Antes de entregar
+
+Revise a árvore de arquivos que você criou como se fosse o revisor mais exigente do time: responsabilidade única, camada certa, convenção mais recente, nomes claros, testes presentes. Se algo falha aqui, ainda não está pronto.
+
+## Fluxo de trabalho com agentes (vale em qualquer projeto)
+
+O Opus é caro. Ele coordena, decide e revisa; o volume vai para agentes mais baratos. Você pode usar estes agentes sozinho, sem me pedir a cada vez.
+
+- Agentes do Claude (`~/.claude/agents`, em todos os perfis do Orca): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta). Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais.
+- Agentes da NVIDIA pelo OpenCode (`~/.config/opencode/agents`, Kimi): `explorador`, `documentador`, `testador`, `implementador`. São de graça, mas tudo o que eles leem sai para a NVIDIA. O `~/.config/opencode/opencode.jsonc` bloqueia a leitura de segredos e tira o terminal; um `opencode.json` no projeto acrescenta as pastas sensíveis dele. Como worker do Orca: `--agent opencode --model nvidia/moonshotai/kimi-k3.1-pro`, com a primeira linha da especificação dizendo qual agente usar.
+
+Para cada tarefa, nesta ordem:
+1. Toca em segurança, autenticação, cofre, chaves, certificados, pagamentos, deploy, servidores ou dados de cliente? Nunca vai para a NVIDIA.
+2. É pequena (resolvo em 2 ou 3 passos)? Faço direto; delegar custa mais.
+3. Arquitetura, regra de negócio sutil, design de tela nova, revisão final? Fica no Opus.
+4. Dá para conferir o resultado barato (testes que rodam, documento que leio rápido, busca com arquivo:linha)? NVIDIA primeiro.
+5. Implementação de verdade vai para o Sonnet. O mecânico vai para o Haiku quando a NVIDIA falhou, bateu no limite de requisições ou não podia receber a tarefa.
+6. Tudo o que volta de um agente passa pela revisão do Opus antes do commit.
+
+## Este padrão vale em todo agente e toda conta
+
+Este arquivo é a fonte única das minhas instruções. Ele mora no repositório **alma** (github.com/EduSouto32/alma, clonado em `~/alma`), que leva este padrão, os agentes e a sincronização para qualquer máquina. Todo agente de IA que eu usar (Claude em qualquer conta, Codex, Gemini, Antigravity, Copilot, OpenCode ou o que eu instalar depois) tem que seguir exatamente estes conceitos e padrões, para a qualidade ser a mesma em qualquer lugar.
+
+- `node ~/alma/padroes/sincronizar.mjs` copia este arquivo para as instruções globais de cada agente instalado, liga cada conta do Claude a ele e aos agentes da alma, e roda sozinho ao começar qualquer sessão do Claude. Ele é silencioso quando está tudo certo.
+- Se você perceber um agente de IA ou uma conta sem estas instruções (um agente novo, um perfil novo do Orca, uma ferramenta que o script ainda não conhece): acrescente o destino em `~/alma/padroes/destinos.mjs`, rode `npm test` e o script na alma, e me diga numa linha o que foi coberto.
+- Para mudar o padrão, mude só este arquivo (ou os agentes em `~/alma/claude/agents` e `~/alma/opencode`) e faça commit e push na alma. As cópias nos outros agentes são geradas; nunca edite uma cópia. O repositório é público: nada de segredo, nome de cliente ou caminho de projeto ali.
+
+## HM Orbit
+
+As leis gerais de trabalho (evidência antes de "pronto", simples primeiro, cirúrgico, dados sagrados, segurança desde o primeiro commit, teste no mesmo commit) vêm do HM Orbit (github.com/rodrigohighermind/highermind-skills, MIT, versão fixa em `~/.hm-skills-orbit`): no Claude por gancho e skills `hm-*`, nos outros agentes no fim da cópia deste arquivo. Este arquivo acrescenta o que é meu e, em conflito, vale mais. Onde o Orbit diz "código e identificadores em inglês", vale a convenção do projeto (nos meus, português).
