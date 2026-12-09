@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MARCA, comEu, fonteSuficiente, montarCopia, podeSobrescrever } from "./conteudo.mjs";
 
-const FONTE = "# CLAUDE.md\n\n## Quem eu sou\n\nSou fundador e CTO. Construo porque não consigo não construir.\n";
+const FONTE = "# CLAUDE.md\n\n## Quem eu sou\n\nSou dev backend e quero código, não explicação longa.\n";
 
 test("a cópia traz a marca, o nome do agente e o CLAUDE.md inteiro", () => {
   const copia = montarCopia(FONTE, "Gemini");
