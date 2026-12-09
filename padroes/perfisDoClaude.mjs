@@ -7,7 +7,7 @@ import { comGanchosGlobais, ganchosGlobaisDe } from "./ganchosGlobais.mjs";
 import { comImportacao } from "./importacao.mjs";
 import { ligarPasta } from "./ligarPasta.mjs";
 
-/** As pastas de configuração do Claude: a de fora do Orca e a `home` de cada perfil do Orca. */
+/** As pastas de configuração do Claude que existem (o Claude instalado): a de fora do Orca e a `home` de cada perfil do Orca. */
 export function pastasDoClaude(foraDoOrca, perfisDoOrca) {
   const perfis = existsSync(perfisDoOrca)
     ? readdirSync(perfisDoOrca, { withFileTypes: true })
@@ -15,7 +15,7 @@ export function pastasDoClaude(foraDoOrca, perfisDoOrca) {
         .map((d) => join(perfisDoOrca, d.name, "home"))
         .filter(existsSync)
     : [];
-  return [foraDoOrca, ...perfis];
+  return [foraDoOrca, ...perfis].filter((pasta) => existsSync(pasta));
 }
 
 const lerJson = (caminho) => (existsSync(caminho) ? JSON.parse(readFileSync(caminho, "utf8")) : {});

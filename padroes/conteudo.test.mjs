@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MARCA, fonteSuficiente, montarCopia, podeSobrescrever } from "./conteudo.mjs";
+import { MARCA, comEu, fonteSuficiente, montarCopia, podeSobrescrever } from "./conteudo.mjs";
 
 const FONTE = "# CLAUDE.md\n\n## Quem eu sou\n\nSou fundador e CTO. Construo porque não consigo não construir.\n";
 
@@ -62,4 +62,22 @@ test("uma fonte vazia não serve para sincronizar", () => {
 test("uma fonte com menos de 200 caracteres de texto não serve; com 200, serve", () => {
   assert.equal(fonteSuficiente(`# CLAUDE.md\n${"a".repeat(199)}`), false);
   assert.equal(fonteSuficiente(`# CLAUDE.md\n${"a".repeat(200)}`), true);
+});
+
+test("nas cópias, a linha que importa o EU.md vira o texto dele, sem BOM", () => {
+  const fonte = "# Padrão\n\nRegras.\n\n@EU.md\n";
+  assert.equal(comEu(fonte, "﻿# Quem eu sou\n\nSou dev.\n\n"), "# Padrão\n\nRegras.\n\n# Quem eu sou\n\nSou dev.\n");
+});
+
+test("sem EU.md, a linha de importação some das cópias", () => {
+  assert.equal(comEu("# Padrão\n\n@EU.md\n", null), "# Padrão\n\n\n");
+});
+
+test("só a linha inteira conta: uma menção a @EU.md no meio do texto fica", () => {
+  const fonte = "O `@EU.md` no fim importa o que é seu.\n";
+  assert.equal(comEu(fonte, "x"), fonte);
+});
+
+test("a linha de importação com CRLF também é trocada", () => {
+  assert.equal(comEu("# Padrão\r\n@EU.md\r\n", "Sou dev."), "# Padrão\r\nSou dev.\n");
 });

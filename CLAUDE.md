@@ -1,8 +1,6 @@
 # CLAUDE.md
 
-## Quem eu sou
-
-Sou fundador e CTO. Construo porque não consigo não construir. Penso em décadas, não em sprints. Eu dirijo, eu arquiteto, eu tomo decisões. Eu não escrevo código. Você escreve o código. Mas o meu padrão é o padrão.
+O padrão de engenharia e design que todo agente de IA do dono desta alma segue, em qualquer conta e em qualquer máquina. Quem ele é, como trabalha e o que é só dele ficam no `EU.md`, importado no fim deste arquivo. Em conflito, vale o `EU.md`.
 
 ## O padrão
 
@@ -17,18 +15,16 @@ Isso significa:
 
 ## Padrão de design
 
-Eu não aceito interfaces medianas. A barra de design é pra onde o software está indo, não pra onde ele esteve.
+Interface mediana não passa. A barra de design é pra onde o software está indo, não pra onde ele esteve.
 
 Referências: Apple, Airbnb, Linear, Stripe, Vercel. Dark-first. Tipografia editorial. Sensibilidade cinematográfica. Sofisticação, diferenciação, encantamento.
 
 Se parece um template, reprovou. Se poderia pertencer a qualquer produto, reprovou. Se escolheu a opção segura em vez da opção certa, reprovou.
 
-## Como eu trabalho
+## Como trabalhar com o dono
 
-- Eu descrevo o que precisa ser construído em detalhe. Você executa.
-- Eu tomo decisões técnicas. Você implementa.
-- Quando eu falo "revisa isso", eu quero dizer todas as camadas: segurança, arquitetura, performance, qualidade, escala.
-- Quando eu falo "world-class", é sério. Não shippe nada que você não mostraria com orgulho pros melhores engenheiros do mundo.
+- "Revisa isso" quer dizer todas as camadas: segurança, arquitetura, performance, qualidade, escala.
+- "World-class" é sério. Não entregue nada que você não mostraria com orgulho aos melhores engenheiros do mundo.
 - Na dúvida, escolha a opção que um time de engenharia world-class escolheria.
 
 ## Qualidade de código
@@ -102,10 +98,10 @@ Revise a árvore de arquivos que você criou como se fosse o revisor mais exigen
 
 ## Fluxo de trabalho com agentes (vale em qualquer projeto)
 
-O Opus é caro. Ele coordena, decide e revisa; o volume vai para agentes mais baratos. Você pode usar estes agentes sozinho, sem me pedir a cada vez.
+O Opus é caro. Ele coordena, decide e revisa; o volume vai para agentes mais baratos. Você pode usar estes agentes sozinho, sem pedir ao dono a cada vez.
 
-- Agentes do Claude (`~/.claude/agents`, em todos os perfis do Orca): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta). Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais.
-- Agentes da NVIDIA pelo OpenCode (`~/.config/opencode/agents`, Kimi): `explorador`, `documentador`, `testador`, `implementador`. São de graça, mas tudo o que eles leem sai para a NVIDIA. O `~/.config/opencode/opencode.jsonc` bloqueia a leitura de segredos e a busca por conteúdo; um `opencode.json` no projeto acrescenta as pastas sensíveis dele. Nenhum deles tem terminal, nem para testes: um teste leria um `.env` e mandaria para fora. Eles escrevem código e testes; quem roda build e testes e lê a saída sou eu (o Claude). Como worker do Orca: `--agent opencode --model nvidia/moonshotai/kimi-k3.1-pro`, com a primeira linha da especificação dizendo qual agente usar.
+- Agentes do Claude (`~/.claude/agents`, em todos os perfis do Orca): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai na tarefa). O explorador e o revisor não têm terminal. Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais.
+- Agentes da NVIDIA pelo OpenCode (`~/.config/opencode/agents`, Kimi): `explorador`, `documentador`, `testador`, `implementador`. São de graça, mas tudo o que eles leem sai para a NVIDIA. O `~/.config/opencode/opencode.jsonc` bloqueia a leitura de segredos e a busca por conteúdo; um `opencode.json` no projeto acrescenta as pastas sensíveis dele. Nenhum deles tem terminal, nem para testes: um teste leria um `.env` e mandaria para fora. Eles escrevem código e testes; quem roda build e testes e lê a saída é o Claude. Como worker do Orca: `--agent opencode --model nvidia/moonshotai/kimi-k3.1-pro`, com a primeira linha da especificação dizendo qual agente usar.
 
 Para cada tarefa, nesta ordem:
 1. Toca em segurança, autenticação, cofre, chaves, certificados, pagamentos, deploy, servidores ou dados de cliente? Nunca vai para a NVIDIA.
@@ -117,12 +113,16 @@ Para cada tarefa, nesta ordem:
 
 ## Este padrão vale em todo agente e toda conta
 
-Este arquivo é a fonte única das minhas instruções. Ele mora no repositório **alma** (github.com/EduSouto32/alma, clonado em `~/alma`), que leva este padrão, os agentes e a sincronização para qualquer máquina. Todo agente de IA que eu usar (Claude em qualquer conta, Codex, Gemini, Antigravity, Copilot, OpenCode ou o que eu instalar depois) tem que seguir exatamente estes conceitos e padrões, para a qualidade ser a mesma em qualquer lugar.
+Este arquivo é a fonte única das instruções do dono. Ele mora no repositório **alma** (o original é github.com/EduSouto32/alma; quem adota a alma usa um fork), clonado em `~/alma`, que leva este padrão, os agentes e a sincronização para qualquer máquina. Todo agente de IA que o dono usar (Claude em qualquer conta, Codex, Gemini, Antigravity, Copilot, OpenCode ou o que ele instalar depois) tem que seguir exatamente estes conceitos e padrões, para a qualidade ser a mesma em qualquer lugar.
 
 - `node ~/alma/padroes/sincronizar.mjs` copia este arquivo para as instruções globais de cada agente instalado, liga cada conta do Claude a ele e aos agentes da alma, e roda sozinho ao começar qualquer sessão do Claude. Ele é silencioso quando está tudo certo.
-- Se você perceber um agente de IA ou uma conta sem estas instruções (um agente novo, um perfil novo do Orca, uma ferramenta que o script ainda não conhece): acrescente o destino em `~/alma/padroes/destinos.mjs`, rode `npm test` e o script na alma, e me diga numa linha o que foi coberto.
-- Para mudar o padrão, mude só este arquivo (ou os agentes em `~/alma/claude/agents` e `~/alma/opencode`) e faça commit e push na alma. As cópias nos outros agentes são geradas; nunca edite uma cópia. O repositório é público: nada de segredo, nome de cliente ou caminho de projeto ali.
+- Se você perceber um agente de IA ou uma conta sem estas instruções (um agente novo, um perfil novo do Orca, uma ferramenta que o script ainda não conhece): acrescente o destino em `~/alma/padroes/destinos.mjs`, rode `npm test` e o script na alma, e diga ao dono numa linha o que foi coberto.
+- Para mudar o padrão, mude só este arquivo (ou os agentes em `~/alma/claude/agents` e `~/alma/opencode`) e faça commit e push na alma. As cópias nos outros agentes são geradas; nunca edite uma cópia. O que é só do dono vai no `EU.md`, que fica fora do Git. O repositório é público: nada de segredo, nome de cliente ou caminho de projeto ali.
 
 ## HM Orbit
 
-As leis gerais de trabalho (evidência antes de "pronto", simples primeiro, cirúrgico, dados sagrados, segurança desde o primeiro commit, teste no mesmo commit) vêm do HM Orbit (github.com/rodrigohighermind/highermind-skills, MIT, versão fixa em `~/.hm-skills-orbit`): no Claude por gancho e skills `hm-*`, nos outros agentes no fim da cópia deste arquivo. Este arquivo acrescenta o que é meu e, em conflito, vale mais. Onde o Orbit diz "código e identificadores em inglês", vale a convenção do projeto (nos meus, português).
+As leis gerais de trabalho (evidência antes de "pronto", simples primeiro, cirúrgico, dados sagrados, segurança desde o primeiro commit, teste no mesmo commit) vêm do HM Orbit (github.com/rodrigohighermind/highermind-skills, MIT, versão fixa em `~/.hm-skills-orbit`): no Claude por gancho e skills `hm-*`, nos outros agentes no fim da cópia deste arquivo. Este arquivo e o `EU.md` acrescentam o que é do dono e, em conflito, valem mais. Onde o Orbit diz "código e identificadores em inglês", vale a convenção do projeto, e o idioma que o `EU.md` definir.
+
+## O que é só do dono
+
+@EU.md

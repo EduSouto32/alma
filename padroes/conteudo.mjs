@@ -25,6 +25,18 @@ export function montarCopia(fonte, agente, regrasDoOrbit = null) {
   return `${copia.trimEnd()}\n\n---\n\n${origem}\n\n${semBom(regrasDoOrbit)}`;
 }
 
+/** A linha do CLAUDE.md que importa o que é só da pessoa. O Claude resolve sozinho; nas cópias, ela vira o texto. */
+export const IMPORTACAO_DO_EU = "@EU.md";
+
+/**
+ * O CLAUDE.md com o EU.md no lugar da linha que o importa, para os agentes que não sabem importar.
+ * @param {string} fonte  @param {string | null} eu o EU.md, ou null quando ele não existe (a linha some)
+ */
+export function comEu(fonte, eu) {
+  const linha = new RegExp(`^${IMPORTACAO_DO_EU.replace(".", "\\.")}[ \\t]*\\r?$`, "m");
+  return fonte.replace(linha, () => (eu === null ? "" : semBom(eu).trim()));
+}
+
 /**
  * Pode sobrescrever? Só um arquivo que não existe, que este script gerou, ou que é uma cópia antiga do próprio
  * CLAUDE.md. Um arquivo escrito à mão com outro conteúdo é preservado. Quem sobrescreve uma cópia antiga sem a marca

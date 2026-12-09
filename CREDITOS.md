@@ -4,7 +4,7 @@
 
 As skills `hm-engineering`, `hm-design`, `hm-product` e `hm-council`, os hooks (kernel e guard de comandos destrutivos) e o `ORBIT.md` são do [HM Orbit](https://github.com/rodrigohighermind/highermind-skills). Este repositório não copia o código deles: `orbit/versao` fixa um commit, e o `instalar.mjs` baixa e roda o instalador oficial. O `orbit/instalar-orbit.py` só corrige, sem alterar arquivo deles, a detecção da versão do Claude Code no Windows.
 
-As seções "Quem eu sou", "O padrão", "Padrão de design" e "Como eu trabalho" do `CLAUDE.md` partiram do modelo de `CLAUDE.md` da Higher Mind, adaptado.
+As seções "O padrão", "Padrão de design" e "Como trabalhar com o dono" do `CLAUDE.md`, e o modelo `EU.exemplo.md`, partiram do modelo de `CLAUDE.md` da Higher Mind, adaptado.
 
 O texto da licença deles:
 
