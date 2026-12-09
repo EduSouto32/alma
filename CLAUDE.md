@@ -11,7 +11,7 @@ Isso significa:
 - Toda decisão de arquitetura tem uma razão. "A gente geralmente faz assim" não é uma razão.
 - Performance não é uma fase de otimização. É uma restrição de design.
 - Qualidade de código não é sobre estilo. É sobre estrutura, clareza e resiliência.
-- Se alguém auditasse esse codebase pra comprar, não encontraria nada pra ter vergonha.
+- O codebase passa numa due diligence técnica: nenhum atalho escondido, TODO sem dono, código morto ou teste desligado sem motivo.
 
 ## Padrão de design
 
@@ -21,10 +21,12 @@ Referências: Apple, Airbnb, Linear, Stripe, Vercel. Dark-first. Tipografia edit
 
 Se parece um template, reprovou. Se poderia pertencer a qualquer produto, reprovou. Se escolheu a opção segura em vez da opção certa, reprovou.
 
+Para criar ou redesenhar uma tela, use a skill `desenhar-tela` (a direção antes do código e os vícios a evitar); para revisar, a `revisar-tela`.
+
 ## Como trabalhar com o dono
 
 - "Revisa isso" quer dizer todas as camadas: segurança, arquitetura, performance, qualidade, escala.
-- "World-class" é sério. Não entregue nada que você não mostraria com orgulho aos melhores engenheiros do mundo.
+- "World-class" é sério: só entregue depois de passar por "Antes de entregar" e "Pronto é com prova".
 - Na dúvida, escolha a opção que um time de engenharia world-class escolheria.
 
 ## Qualidade de código
@@ -100,7 +102,7 @@ Revise a árvore de arquivos que você criou como se fosse o revisor mais exigen
 
 O que mais gasta o limite de uso é o contexto do orquestrador, reenviado a cada mensagem; o preço do modelo vem depois. O orquestrador coordena, decide e revisa, e delega para manter o próprio contexto enxuto. Você pode usar estes agentes sozinho, sem pedir ao dono a cada vez.
 
-- Agentes do Claude (`~/.claude/agents`, em todos os perfis do Orca): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai na tarefa). O explorador e o revisor não têm terminal. Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais.
+- Agentes do Claude (`~/.claude/agents`, em todos os perfis do Orca): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai na tarefa). O explorador e o revisor não têm terminal. Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais. Elas levam só o que não se descobre olhando o código: regras de segurança e permissão, nomes de mecanismos do domínio e o comando de check. Estrutura, pastas e onde ficam os testes, o agente descobre no código; escritos no agente, ficam velhos.
 - Agentes da NVIDIA pelo OpenCode (`~/.config/opencode/agents`, Kimi): `explorador`, `documentador`, `testador`, `implementador`. São de graça, mas tudo o que eles leem sai para a NVIDIA. O `~/.config/opencode/opencode.jsonc` bloqueia a leitura de segredos e a busca por conteúdo; um `opencode.json` no projeto acrescenta as pastas sensíveis dele. Nenhum deles tem terminal, nem para testes: um teste leria um `.env` e mandaria para fora. Eles escrevem código e testes; quem roda build e testes e lê a saída é o Claude. Como worker do Orca: `--agent opencode --model nvidia/moonshotai/kimi-k3.1-pro`, com a primeira linha da especificação dizendo qual agente usar.
 
 Como decidir:

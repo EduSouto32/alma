@@ -15,7 +15,7 @@ Se o dono citou uma referência, compare lado a lado: o mesmo estado e a mesma l
 
 ## 2. O que olhar
 
-- **Primeira impressão:** parece template? Poderia ser de qualquer produto? O que a tela tem de próprio?
+- **Primeira impressão:** parece template? Poderia ser de qualquer produto? O que a tela tem de próprio? Repete algum item da lista de vícios da skill `desenhar-tela`?
 - **Hierarquia:** uma coisa principal por tela; o olho sabe onde começar; o secundário recua.
 - **Tipografia:** escala com poucos tamanhos, pesos com função, altura de linha confortável, números tabulares em tabela e valor.
 - **Espaço:** só os tokens de espaçamento do projeto; ritmo consistente; alinhamento a uma grade.
