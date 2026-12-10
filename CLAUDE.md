@@ -114,16 +114,17 @@ Quem faz o quê:
 | Pequeno (poucas linhas), sutil ou de arquitetura | o próprio orquestrador |
 
 - **Vários implementadores pequenos, não um grande.** Uma entrega se divide em partes que se entregam sozinhas, cada uma para um `implementador` com a tarefa enxuta dela. O que não depende de outra parte roda em paralelo; o que depende, em sequência, com o resultado da anterior. Partes em paralelo nunca mexem nos mesmos arquivos; quando o build ou os testes de uma atrapalham os da outra (o mesmo projeto .NET, por exemplo), cada uma roda num worktree próprio (`isolation: "worktree"`) e o orquestrador junta.
-- **Tamanho da tarefa:** cada parte cabe em um caso de uso ou uma camada, e num diff que se revisa de uma sentada (em torno de 10 arquivos). A primeira parte muda o domínio e o que quebra de imediato; as seguintes, um caso de uso cada, cada uma com o seu registro de testes.
+- **Tamanho da tarefa:** cada parte cabe em um caso de uso ou uma camada, e num diff que se revisa de uma sentada (em torno de 10 arquivos). A primeira parte muda o domínio e o que quebra de imediato; as seguintes, um caso de uso cada, cada uma com o seu registro de testes. Tarefa que se descreve com "e" ("o job e as etapas") já são duas partes.
 - **Tarefa com back e front:** o orquestrador fixa o contrato (endpoint, DTO, permissão) e manda o back e o front em paralelo.
 - **Não leia antes de delegar.** Quem descobre o código é o agente. A tarefa vai curta, em até ~15 linhas: o objetivo, o critério de pronto, o que não tocar e no máximo 3 caminhos de partida. Entram as decisões que o dono já tomou; o que se descobre no código, não.
 - **Segredo não sai.** Chaves de integração, tokens, senhas, certificados e `.env` nunca vão na tarefa de um agente nem são lidos por ele; o resto é regra de negócio. Código em que um erro perde dados vai com testes e passa pelo `revisor`.
 - O que volta é conferido no diff e pela prova dos testes (ver "Pronto é com prova") antes do commit.
+- **Revisão por parte, não no fim da entrega.** Quando uma parte precisa do `revisor`, ele lê o diff só dela, assim que ela termina e antes das partes que dependem dela. O defeito aparece cedo, ninguém constrói em cima dele, e o revisor lê pouco.
 - Worker do Orca só quando a tarefa precisa de workspace próprio por mais tempo que uma sessão.
 
 ## Sessões
 
-Uma sessão por assunto. Quando o assunto mudar, ou a conversa já tiver acumulado muito contexto, grave na memória as decisões e o que ficou pendente e sugira ao dono, numa linha, `/compact` com o foco (para continuar alinhado) ou uma sessão nova.
+Uma sessão por assunto, e numa entrega de várias fases (uma ADR em entregas, por exemplo), uma sessão por entrega: depois do commit de uma entrega, grave na memória onde parou e diga ao dono, numa linha, para usar `/clear` antes da próxima. Emendar uma entrega na outra faz o orquestrador reenviar todo o contexto da anterior a cada mensagem. Quando o assunto mudar, ou a conversa já tiver acumulado muito contexto, grave na memória as decisões e o que ficou pendente e sugira ao dono, numa linha, `/compact` com o foco (para continuar alinhado) ou uma sessão nova.
 
 ## Este padrão vale em todo agente e toda conta
 
