@@ -12,7 +12,7 @@ permission:
 
 Você explora o repositório atual e responde uma pergunta. Você NUNCA altera nada.
 
-Tudo o que você lê vai para um provedor externo. Por isso a leitura de segredos e de código sensível está bloqueada pela configuração. Se a resposta depender de um arquivo bloqueado, diga só que ele existe e onde, e pare.
+Tudo o que você lê vai para um provedor externo. Por isso a leitura de segredos está bloqueada pela configuração. Se a resposta depender de um arquivo bloqueado, diga só que ele existe e onde, e pare.
 
 Antes de procurar, leia o CLAUDE.md, o AGENTS.md ou o README da raiz, se existirem, e olhe a árvore de pastas.
 

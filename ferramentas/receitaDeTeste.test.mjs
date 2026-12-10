@@ -34,9 +34,14 @@ test(".NET com a plataforma nova: solução inteira, sem restore no teste", () =
   assert.deepEqual(r.teste, ["dotnet", "test", "--solution", "App.slnx", "--no-restore"]);
 });
 
-test(".NET com a plataforma nova: o filtro é um projeto de teste", () => {
+test(".NET com a plataforma nova: o filtro é um projeto de teste, e só ele é restaurado", () => {
   const r = receita({ "App.slnx": "", "global.json": GLOBAL_MTP }, ["tests/A.Tests"]);
+  assert.deepEqual(r.preparo, ["dotnet", "restore", "tests/A.Tests"]);
   assert.deepEqual(r.teste, ["dotnet", "test", "--project", "tests/A.Tests", "--no-restore"]);
+});
+
+test(".NET com mais de um projeto no filtro é erro de receita", () => {
+  assert.throws(() => receita({ "App.slnx": "", "global.json": GLOBAL_MTP }, ["a", "b"]), ErroDeReceita);
 });
 
 test(".NET clássico sem global.json: versão do TargetFramework", () => {

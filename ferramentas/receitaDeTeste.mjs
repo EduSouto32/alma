@@ -37,15 +37,18 @@ function receitaDotnet(solucao, globalJson, projeto, filtro) {
   const versao =
     global.sdk?.version?.match(/^(\d+\.\d+)/)?.[1] ?? projeto?.match(/<TargetFrameworks?>net(\d+\.\d+)/)?.[1];
   if (!versao) throw new ErroDeReceita("não achei a versão do .NET (global.json ou TargetFramework)");
+  if (filtro.length > 1) throw new ErroDeReceita("no .NET, o filtro é um projeto de teste só");
   const plataformaNova = global.test?.runner === "Microsoft.Testing.Platform";
-  const alvo = filtro.length ? filtro : [solucao];
+  // Com um projeto de teste, só ele e as dependências dele são restaurados: a solução inteira pode ter projetos que não
+  // vieram para o container (um arquivo de segredo bloqueado, por exemplo).
+  const alvo = filtro[0] ?? solucao;
   const teste = plataformaNova
-    ? ["dotnet", "test", filtro.length ? "--project" : "--solution", ...alvo, "--no-restore"]
-    : ["dotnet", "test", ...alvo, "--no-restore"];
+    ? ["dotnet", "test", filtro.length ? "--project" : "--solution", alvo, "--no-restore"]
+    : ["dotnet", "test", alvo, "--no-restore"];
   return {
     pilha: "dotnet",
     imagem: `mcr.microsoft.com/dotnet/sdk:${versao}`,
-    preparo: ["dotnet", "restore", solucao],
+    preparo: ["dotnet", "restore", alvo],
     teste,
     ambiente: { NUGET_PACKAGES: "/cache/nuget", DOTNET_CLI_TELEMETRY_OPTOUT: "1", DOTNET_NOLOGO: "1" },
     caches: { nuget: "/cache/nuget" },

@@ -1,7 +1,8 @@
 {
   "$schema": "https://opencode.ai/config.json",
   // Padrão de todos os projetos: Kimi na NVIDIA. Tudo o que o OpenCode lê vai para fora, então segredo nunca é lido.
-  // Um opencode.json no projeto acrescenta o que for sensível só nele (pastas de cofre, identidade, deploy...).
+  // Um opencode.json no projeto acrescenta onde ficam os segredos dele (arquivos de chave, configurações com valores).
+  // Código não é segredo: regra de negócio, inclusive a de segurança, pode ser lida.
   "model": "nvidia/moonshotai/kimi-k3.1-pro",
   "small_model": "nvidia/z-ai/glm-5.3-flash",
   "share": "disabled",
