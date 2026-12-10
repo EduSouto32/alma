@@ -119,6 +119,7 @@ Quem faz o quê:
 | Pequeno (poucas linhas), sutil ou de arquitetura | o próprio orquestrador |
 
 - **Restrição dura:** o que toca segurança, autenticação, cofre, chaves, certificados, pagamentos, deploy, servidores ou dados de cliente nunca vai para a NVIDIA.
+- **Tarefa com back e front:** o orquestrador fixa o contrato (endpoint, DTO, permissão) e manda as partes em paralelo, cada uma para quem a tabela diz.
 - **Não leia antes de delegar.** Quem descobre o código é o agente. A tarefa vai curta, em até ~15 linhas: o objetivo, o critério de pronto, o que não tocar e no máximo 3 caminhos de partida. Entram as decisões que o dono já tomou; o que se descobre no código, não.
 - O que volta é conferido no diff e pela prova dos testes (ver "Pronto é com prova") antes do commit.
 - Worker do Orca (`--agent opencode --model nvidia/moonshotai/kimi-k3.1-pro`) só quando a tarefa precisa de workspace próprio ou de rodar em paralelo com outras.
