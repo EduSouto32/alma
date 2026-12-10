@@ -38,13 +38,15 @@ export function locaisDe({ alma, casa, dadosDosApps }) {
       { agente: "Cursor", pasta: join(casa, ".cursor"), arquivo: "AGENTS.md" },
       { agente: "Windsurf", pasta: join(casa, ".codeium", "windsurf", "memories"), arquivo: "global_rules.md" },
     ],
-    /** O OpenCode: configuração gerada a partir do modelo da alma, e os agentes ligados à pasta da alma. */
+    /** O OpenCode: configuração e ferramentas geradas dos modelos da alma, e os agentes ligados à pasta da alma. */
     opencode: {
       pasta: join(casa, ".config", "opencode"),
       configuracao: join(casa, ".config", "opencode", "opencode.jsonc"),
       modelo: join(alma, "opencode", "opencode.jsonc"),
       agentes: join(casa, ".config", "opencode", "agents"),
       agentesDaAlma: join(alma, "opencode", "agents"),
+      ferramentas: join(casa, ".config", "opencode", "tools"),
+      ferramentasDaAlma: join(alma, "opencode", "tools"),
     },
     /** Perfis de conta do Claude no Orca: cada um tem a própria pasta de configuração. */
     perfisDoOrca: join(dadosDosApps, "orca", "claude-profiles"),

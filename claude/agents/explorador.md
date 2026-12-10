@@ -1,6 +1,6 @@
 ---
 name: explorador
-description: Acha onde e como algo funciona no projeto atual e devolve só a conclusão. Use antes de especificar ou mudar qualquer coisa, para não ler arquivos inteiros no modelo caro. Só leitura.
+description: Acha onde e como algo funciona no projeto atual e devolve só a conclusão. Use antes de especificar ou mudar qualquer coisa, para não ler arquivos inteiros no modelo caro. Só leitura. Prefira-o ao general-purpose para perguntas sobre o código; em código não sensível, o explorador da NVIDIA (ferramentas/nvidia.mjs da alma) vem antes, de graça.
 tools: Read, Grep, Glob
 model: haiku
 ---

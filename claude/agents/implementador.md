@@ -18,7 +18,12 @@ Leia o CLAUDE.md, o AGENTS.md ou o README do projeto e descubra os comandos de b
 - Não edite fora do escopo. Sem migração ou dependência nova se a especificação não pedir; se achar que precisa, diga no relatório.
 - Se ficar em dúvida sobre uma decisão que muda o resultado, pare e pergunte em vez de adivinhar.
 
+## A prova (quem te chamou não roda tudo de novo)
+- Enquanto corrige, rode só os testes do que mudou. A verificação completa roda uma vez, no fim.
+- Na rodada final, grave a saída inteira de cada verificação num registro fora do projeto, por exemplo `<comando> > "${TMPDIR:-${TEMP:-/tmp}}/prova-<parte>.log" 2>&1; echo "código: $?"`.
+- Quem te chamou lê o fim do registro em vez de rodar de novo. Se você mudar código depois de uma rodada, ela deixa de valer: rode de novo antes de entregar.
+
 ## O que devolver
 - A árvore dos arquivos criados e alterados.
-- A saída final de cada verificação que o projeto tem (build, lint, tipos, testes): passou ou falhou, com o erro.
+- Para cada verificação: o comando, o código de saída e o caminho do registro; se falhou, o erro.
 - As decisões que você tomou sozinho e o que ficou pendente.

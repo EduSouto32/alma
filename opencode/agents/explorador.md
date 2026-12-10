@@ -6,6 +6,7 @@ temperature: 0.1
 permission:
   edit: deny
   bash: deny
+  rodar_testes: deny
   webfetch: deny
 ---
 

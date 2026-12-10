@@ -8,6 +8,7 @@ permission:
     "*": deny
     "**/*.md": allow
   bash: deny
+  rodar_testes: deny
   webfetch: deny
 ---
 

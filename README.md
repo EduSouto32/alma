@@ -14,7 +14,8 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
 | `EU.exemplo.md` | O modelo do `EU.md`: quem você é, como trabalha, o idioma. A sincronização cria o seu `EU.md` a partir dele, fora do Git. |
 | `skills/` | Skills genéricas (caso de uso de backend, feature de frontend, desenho de tela com os vícios a evitar, revisão de tela), ligadas no Claude, Codex, Gemini/Antigravity e Copilot (o OpenCode lê as do Claude). O que é de um projeto fica no projeto. |
 | `claude/agents/` | Agentes do Claude Code: `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku), `revisor` (Sonnet, só aponta). |
-| `opencode/` | Configuração do OpenCode (modelo da NVIDIA, nenhum agente com terminal, leitura de segredos e busca por conteúdo negadas) e os agentes dele. |
+| `opencode/` | Configuração do OpenCode (modelo da NVIDIA, nenhum agente com terminal, leitura de segredos e busca por conteúdo negadas), os agentes dele e a ferramenta `rodar_testes`. |
+| `ferramentas/` | `nvidia.mjs`: o orquestrador passa uma tarefa a um agente da NVIDIA numa linha e recebe só a resposta final. `rodarTestes.mjs`: os testes de uma pasta num container sem segredo e sem rede, com a saída num registro (é o que o `rodar_testes` chama). |
 | `padroes/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
 | `instalar.mjs` | Prepara uma máquina nova. |
 
@@ -65,6 +66,19 @@ Instale e sincronize sempre da pasta principal do clone, nunca de um worktree: t
 Os perfis de conta do Orca são procurados na pasta de dados dos apps de cada sistema (`%APPDATA%` no Windows, `~/Library/Application Support` no Mac, `~/.config` no Linux). Os testes rodam no Windows, no Linux e no Mac a cada push (GitHub Actions). No dia a dia, só o Windows foi usado de verdade.
 
 Chaves de API ficam fora daqui. O OpenCode lê a da NVIDIA de `NVIDIA_API_KEY` no ambiente.
+
+## Testes no container
+
+Os agentes da NVIDIA não têm terminal: a saída de um teste vai para fora, e um teste pode imprimir uma chave SSH ou uma variável de ambiente da máquina. O `rodar_testes` resolve isso tirando o segredo do alcance, não o teste:
+
+- o container recebe, num volume do Docker (nenhuma pasta da máquina é montada), só a cópia do que o git versiona (sem o `.env` e o resto que é ignorado) e que a NVIDIA pode ler (as regras de leitura do `opencode.jsonc` global e do `opencode.json` do projeto);
+- nada da casa (chaves, logins) e nenhuma variável de ambiente da máquina entra; sem privilégios;
+- o preparo (`npm ci --ignore-scripts`, `dotnet restore`, `go mod download`) tem rede, com caches em volumes do Docker; o teste roda sem rede;
+- a pilha sai da pasta-alvo: `go.mod`, solução .NET (`global.json`) ou `package.json`, com a imagem na versão que o projeto pede.
+
+Uma pasta que depende de arquivo bloqueado para a NVIDIA não compila no container; esses testes ficam com o Claude. `ferramentas/containerSemSegredo.test.mjs` é o teste de fogo: um teste que tenta ler o ambiente, uma chave da casa, o `.env`, um arquivo bloqueado e a rede, e nada pode aparecer. Precisa de Docker com containers Linux (na CI, só no Linux).
+
+A ferramenta é gerada em `~/.config/opencode/tools/` como cópia, não ligada à alma: o OpenCode resolve o `@opencode-ai/plugin` que ela importa a partir do caminho real do arquivo.
 
 ## Mudar o padrão
 

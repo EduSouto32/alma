@@ -99,16 +99,29 @@ Revise a árvore de arquivos que você criou como se fosse o revisor mais exigen
 
 ## Fluxo de trabalho com agentes (vale em qualquer projeto)
 
-O que mais gasta o limite de uso é o contexto do orquestrador, reenviado a cada mensagem; o preço do modelo vem depois. O orquestrador coordena, decide e revisa, e delega para manter o próprio contexto enxuto. Você pode usar estes agentes sozinho, sem pedir ao dono a cada vez.
+O que mais gasta o limite de uso é o contexto do orquestrador (a sessão com quem o dono conversa), reenviado a cada mensagem; o preço do modelo vem depois. O orquestrador decide, divide e confere; quem lê muito e escreve volume são os agentes. Use-os sozinho, sem pedir ao dono. Esta seção vale mais que o aviso genérico da ferramenta de agentes para não abrir agente sem pedido.
 
-- Agentes do Claude (`~/.claude/agents`, em todos os perfis do Orca): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai na tarefa). O explorador e o revisor não têm terminal. Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais. Elas levam só o que não se descobre olhando o código: regras de segurança e permissão, nomes de mecanismos do domínio e o comando de check. Estrutura, pastas e onde ficam os testes, o agente descobre no código; escritos no agente, ficam velhos.
-- Agentes da NVIDIA pelo OpenCode (`~/.config/opencode/agents`, Kimi): `explorador`, `documentador`, `testador`, `implementador`. São de graça, mas tudo o que eles leem sai para a NVIDIA. O `~/.config/opencode/opencode.jsonc` bloqueia a leitura de segredos e a busca por conteúdo; um `opencode.json` no projeto acrescenta as pastas sensíveis dele. Nenhum deles tem terminal, nem para testes: um teste leria um `.env` e mandaria para fora. Eles escrevem código e testes; quem roda build e testes e lê a saída é o Claude. Como worker do Orca: `--agent opencode --model nvidia/moonshotai/kimi-k3.1-pro`, com a primeira linha da especificação dizendo qual agente usar.
+Os agentes:
+- **NVIDIA pelo OpenCode** (Kimi, de graça): `explorador`, `implementador`, `testador`, `documentador`. Chame com `node ~/alma/ferramentas/nvidia.mjs <agente> "<tarefa>"` (tarefa longa pela entrada padrão), em segundo plano: leva minutos. Volta só a resposta final, a sessão (para continuar com `--sessao <id>`) e os testes que o agente rodou, dizendo se valem para o código atual. Nenhum deles tem terminal. O `implementador` e o `testador` testam com a ferramenta `rodar_testes`: um container com só o que eles podem ler, sem as chaves e o ambiente da máquina e sem rede; corrigem sozinhos até passar. Tudo o que eles leem sai para a NVIDIA: o `~/.config/opencode/opencode.jsonc` bloqueia segredos e a busca por conteúdo, e um `opencode.json` no projeto acrescenta as pastas sensíveis dele (que também ficam fora do container).
+- **Claude** (`~/.claude/agents`): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai num arquivo). O explorador e o revisor não têm terminal.
+- Um projeto pode ter versões próprias em `.claude/agents/` e `.opencode/agents/`, que valem mais que as globais. Elas levam só o que não se descobre olhando o código: regras de segurança e permissão, nomes de mecanismos do domínio e o comando de check. Estrutura, pastas e onde ficam os testes, o agente descobre no código; escritos no agente, ficam velhos.
 
-Como decidir:
+Quem faz o quê:
+
+| Tarefa | Quem |
+|---|---|
+| Pergunta sobre o código que pede abrir mais de 2 ou 3 arquivos | `explorador` da NVIDIA; o Haiku se a resposta estiver em código sensível |
+| Implementação já decidida em código não sensível (tela, texto, consulta de leitura, utilitário) | `implementador` da NVIDIA |
+| Testes novos em código não sensível | `testador` da NVIDIA |
+| ADR, README, guia | `documentador` da NVIDIA |
+| Implementação ou testes em código sensível, ou grande demais para conferir pelo diff | `implementador` Sonnet, `testador` Haiku |
+| Revisão de um diff grande | `revisor` |
+| Pequeno (poucas linhas), sutil ou de arquitetura | o próprio orquestrador |
+
 - **Restrição dura:** o que toca segurança, autenticação, cofre, chaves, certificados, pagamentos, deploy, servidores ou dados de cliente nunca vai para a NVIDIA.
-- **Delegue o que enche o contexto e se confere barato:** exploração ampla, leitura de muitos arquivos, logs, implementação de volume, testes. O agente devolve a conclusão, não o material. Quando dá para conferir com testes ou uma leitura rápida, a NVIDIA vem primeiro; senão, Sonnet para implementação e Haiku para o mecânico.
-- **Faça direto** o que é pequeno, sutil ou de arquitetura: delegar custa mais que fazer, e a decisão é sua.
-- O que volta de um agente é conferido no diff e no check antes do commit.
+- **Não leia antes de delegar.** Quem descobre o código é o agente. A tarefa vai curta, em até ~15 linhas: o objetivo, o critério de pronto, o que não tocar e no máximo 3 caminhos de partida. Entram as decisões que o dono já tomou; o que se descobre no código, não.
+- O que volta é conferido no diff e pela prova dos testes (ver "Pronto é com prova") antes do commit.
+- Worker do Orca (`--agent opencode --model nvidia/moonshotai/kimi-k3.1-pro`) só quando a tarefa precisa de workspace próprio ou de rodar em paralelo com outras.
 
 ## Sessões
 
@@ -124,7 +137,7 @@ Este arquivo é a fonte única das instruções do dono. Ele mora no repositóri
 
 ## Leis de trabalho
 
-- **Pronto é com prova.** Antes de dizer que está pronto, corrigido ou passando, rode o check do projeto (o mesmo que a CI rodaria) e leia a saída. O que não deu para rodar, diga que não foi verificado. Relato de agente não é prova: confira o diff e rode o check.
+- **Pronto é com prova.** Antes de dizer que está pronto, corrigido ou passando, tenha a saída do check do projeto (o mesmo que a CI rodaria) e leia. A prova é o registro dessa saída, não a frase de alguém: quem rodou entrega o comando, o código de saída e o caminho do registro (o `rodar_testes` grava sozinho, e o `nvidia.mjs` diz se o registro vale para o código atual; ele cobre só os testes, e o resto do check, como lint, tipos e build, roda uma vez antes do commit). Leia o fim do registro e só rode de novo se o código mudou depois dele. A verificação completa roda uma vez por diff; enquanto corrige, só os testes do que mudou. O que não deu para rodar, diga que não foi verificado.
 - **Cirúrgico.** Toda linha alterada responde ao pedido. Problema encontrado no caminho se aponta, não se conserta junto.
 - **Simples.** O menor código que resolve. Sem feature, abstração ou configuração que ninguém pediu.
 - **Causa, não caso.** Falha que pertence a uma classe se corrige no mecanismo, não com um `if` para o valor que quebrou.
