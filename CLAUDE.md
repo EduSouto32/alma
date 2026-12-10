@@ -120,6 +120,7 @@ Quem faz o quê:
 
 - **Restrição dura: segredo não sai.** Chaves de integração, tokens, senhas, certificados e `.env` nunca vão para a NVIDIA; a configuração do OpenCode bloqueia esses arquivos e o container não os recebe. O resto é regra de negócio e vai, inclusive o código de segurança, servidores, deploy e backups: o Claude é um provedor externo do mesmo jeito. Código em que um erro perde dados vai com testes e passa pelo `revisor`.
 - **Tarefa com back e front:** o orquestrador fixa o contrato (endpoint, DTO, permissão) e manda as partes em paralelo, cada uma para quem a tabela diz.
+- **Tamanho da tarefa:** cada tarefa delegada cabe em um caso de uso ou uma camada, e num diff que se revisa de uma sentada (em torno de 10 arquivos). Uma entrega maior vira uma sequência: a primeira tarefa muda o domínio e o que quebra de imediato; as seguintes, um caso de uso de cada vez, cada uma com o seu registro de testes.
 - **Não leia antes de delegar.** Quem descobre o código é o agente. A tarefa vai curta, em até ~15 linhas: o objetivo, o critério de pronto, o que não tocar e no máximo 3 caminhos de partida. Entram as decisões que o dono já tomou; o que se descobre no código, não.
 - O que volta é conferido no diff e pela prova dos testes (ver "Pronto é com prova") antes do commit.
 - Worker do Orca (`--agent opencode --model nvidia/moonshotai/kimi-k3.1-pro`) só quando a tarefa precisa de workspace próprio ou de rodar em paralelo com outras.
