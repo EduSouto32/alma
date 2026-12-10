@@ -19,7 +19,7 @@ Um teste por comportamento, com um nome que diz o comportamento. Table-driven qu
 - Nada de dependência nova. Não faça commit nem `git add`.
 
 ## A prova (quem te chamou não roda tudo de novo)
-- Enquanto corrige, rode só os testes do que mudou. A verificação completa roda uma vez, no fim.
+- Enquanto corrige, compile e teste só o que mudou: o projeto de teste dele (que compila só as dependências dele), com filtro nos testes da parte, e nunca a solução inteira. Antes de usar uma API de biblioteca que você não conhece, leia a assinatura dela (no código ou no pacote) em vez de tentar e compilar. A verificação completa roda uma vez, no fim.
 - Na rodada final, grave a saída inteira de cada verificação num registro fora do projeto, por exemplo `<comando> > "${TMPDIR:-${TEMP:-/tmp}}/prova-<parte>.log" 2>&1; echo "código: $?"`.
 - Quem te chamou lê o fim do registro em vez de rodar de novo. Se você mudar código depois de uma rodada, ela deixa de valer: rode de novo antes de entregar.
 
