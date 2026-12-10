@@ -101,29 +101,25 @@ Revise a árvore de arquivos que você criou como se fosse o revisor mais exigen
 
 O que mais gasta o limite de uso é o contexto do orquestrador (a sessão com quem o dono conversa), reenviado a cada mensagem; o preço do modelo vem depois. O orquestrador decide, divide e confere; quem lê muito e escreve volume são os agentes. Use-os sozinho, sem pedir ao dono. Esta seção vale mais que o aviso genérico da ferramenta de agentes para não abrir agente sem pedido.
 
-Os agentes:
-- **NVIDIA pelo OpenCode** (Kimi, de graça): `explorador`, `implementador`, `testador`, `documentador`. Chame com `node ~/alma/ferramentas/nvidia.mjs <agente> "<tarefa>"` (tarefa longa pela entrada padrão), em segundo plano: leva minutos. Volta só a resposta final, a sessão (para continuar com `--sessao <id>`) e os testes que o agente rodou, dizendo se valem para o código atual. Nenhum deles tem terminal. O `implementador` e o `testador` testam com a ferramenta `rodar_testes`: um container com só o que eles podem ler, sem as chaves e o ambiente da máquina e sem rede; corrigem sozinhos até passar. Tudo o que eles leem sai para a NVIDIA: o `~/.config/opencode/opencode.jsonc` bloqueia os arquivos de segredo e a busca por conteúdo, e um `opencode.json` no projeto acrescenta onde ficam os segredos dele (que também ficam fora do container).
-- **Claude** (`~/.claude/agents`): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai num arquivo). O explorador e o revisor não têm terminal.
-- Um projeto pode ter versões próprias em `.claude/agents/` e `.opencode/agents/`, que valem mais que as globais. Elas levam só o que não se descobre olhando o código: regras de segurança e permissão, nomes de mecanismos do domínio e o comando de check. Estrutura, pastas e onde ficam os testes, o agente descobre no código; escritos no agente, ficam velhos.
+Os agentes (`~/.claude/agents`): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai num arquivo). O explorador e o revisor não têm terminal. Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais. Elas levam só o que não se descobre olhando o código: regras de segurança e permissão, nomes de mecanismos do domínio e o comando de check. Estrutura, pastas e onde ficam os testes, o agente descobre no código; escritos no agente, ficam velhos.
 
 Quem faz o quê:
 
 | Tarefa | Quem |
 |---|---|
-| Pergunta sobre o código que pede abrir mais de 2 ou 3 arquivos | `explorador` da NVIDIA |
-| Implementação já decidida | `implementador` da NVIDIA |
-| Testes novos | `testador` da NVIDIA |
-| ADR, README, guia | `documentador` da NVIDIA |
-| Implementação ou testes cujos testes não rodam no container (precisam de banco, de outro serviço ou de um arquivo de segredo), ou em que a NVIDIA já falhou | `implementador` Sonnet, `testador` Haiku |
+| Pergunta sobre o código que pede abrir mais de 2 ou 3 arquivos | `explorador`; pergunta grande vira vários, em paralelo, um por assunto |
+| Implementação já decidida | `implementador`, um por parte (ver "Tamanho da tarefa") |
+| Testes novos | `testador` |
 | Revisão de um diff grande | `revisor` |
 | Pequeno (poucas linhas), sutil ou de arquitetura | o próprio orquestrador |
 
-- **Restrição dura: segredo não sai.** Chaves de integração, tokens, senhas, certificados e `.env` nunca vão para a NVIDIA; a configuração do OpenCode bloqueia esses arquivos e o container não os recebe. O resto é regra de negócio e vai, inclusive o código de segurança, servidores, deploy e backups: o Claude é um provedor externo do mesmo jeito. Código em que um erro perde dados vai com testes e passa pelo `revisor`.
-- **Tarefa com back e front:** o orquestrador fixa o contrato (endpoint, DTO, permissão) e manda as partes em paralelo, cada uma para quem a tabela diz.
-- **Tamanho da tarefa:** cada tarefa delegada cabe em um caso de uso ou uma camada, e num diff que se revisa de uma sentada (em torno de 10 arquivos). Uma entrega maior vira uma sequência: a primeira tarefa muda o domínio e o que quebra de imediato; as seguintes, um caso de uso de cada vez, cada uma com o seu registro de testes.
+- **Vários implementadores pequenos, não um grande.** Uma entrega se divide em partes que se entregam sozinhas, cada uma para um `implementador` com a tarefa enxuta dela. O que não depende de outra parte roda em paralelo; o que depende, em sequência, com o resultado da anterior. Partes em paralelo nunca mexem nos mesmos arquivos; quando o build ou os testes de uma atrapalham os da outra (o mesmo projeto .NET, por exemplo), cada uma roda num worktree próprio (`isolation: "worktree"`) e o orquestrador junta.
+- **Tamanho da tarefa:** cada parte cabe em um caso de uso ou uma camada, e num diff que se revisa de uma sentada (em torno de 10 arquivos). A primeira parte muda o domínio e o que quebra de imediato; as seguintes, um caso de uso cada, cada uma com o seu registro de testes.
+- **Tarefa com back e front:** o orquestrador fixa o contrato (endpoint, DTO, permissão) e manda o back e o front em paralelo.
 - **Não leia antes de delegar.** Quem descobre o código é o agente. A tarefa vai curta, em até ~15 linhas: o objetivo, o critério de pronto, o que não tocar e no máximo 3 caminhos de partida. Entram as decisões que o dono já tomou; o que se descobre no código, não.
+- **Segredo não sai.** Chaves de integração, tokens, senhas, certificados e `.env` nunca vão na tarefa de um agente nem são lidos por ele; o resto é regra de negócio. Código em que um erro perde dados vai com testes e passa pelo `revisor`.
 - O que volta é conferido no diff e pela prova dos testes (ver "Pronto é com prova") antes do commit.
-- Worker do Orca (`--agent opencode --model nvidia/moonshotai/kimi-k3.1-pro`) só quando a tarefa precisa de workspace próprio ou de rodar em paralelo com outras.
+- Worker do Orca só quando a tarefa precisa de workspace próprio por mais tempo que uma sessão.
 
 ## Sessões
 
@@ -139,7 +135,7 @@ Este arquivo é a fonte única das instruções do dono. Ele mora no repositóri
 
 ## Leis de trabalho
 
-- **Pronto é com prova.** Antes de dizer que está pronto, corrigido ou passando, tenha a saída do check do projeto (o mesmo que a CI rodaria) e leia. A prova é o registro dessa saída, não a frase de alguém: quem rodou entrega o comando, o código de saída e o caminho do registro (o `rodar_testes` grava sozinho, e o `nvidia.mjs` diz se o registro vale para o código atual; ele cobre só os testes, e o resto do check, como lint, tipos e build, roda uma vez antes do commit). Leia o fim do registro e só rode de novo se o código mudou depois dele. A verificação completa roda uma vez por diff; enquanto corrige, só os testes do que mudou. O que não deu para rodar, diga que não foi verificado.
+- **Pronto é com prova.** Antes de dizer que está pronto, corrigido ou passando, tenha a saída do check do projeto (o mesmo que a CI rodaria) e leia. A prova é o registro dessa saída, não a frase de alguém: quem rodou entrega o comando, o código de saída e o caminho do registro (o agente grava a saída num arquivo e diz se mudou código depois). Leia o fim do registro e só rode de novo se o código mudou depois dele. A verificação completa roda uma vez por diff; enquanto corrige, só os testes do que mudou. O que não deu para rodar, diga que não foi verificado.
 - **Cirúrgico.** Toda linha alterada responde ao pedido. Problema encontrado no caminho se aponta, não se conserta junto.
 - **Simples.** O menor código que resolve. Sem feature, abstração ou configuração que ninguém pediu.
 - **Causa, não caso.** Falha que pertence a uma classe se corrige no mecanismo, não com um `if` para o valor que quebrou.
