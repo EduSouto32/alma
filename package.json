@@ -4,7 +4,7 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node --test \"padroes/*.test.mjs\" \"ferramentas/*.test.mjs\"",
+    "test": "node --test \"padroes/*.test.mjs\"",
     "instalar": "node instalar.mjs",
     "sincronizar": "node padroes/sincronizar.mjs"
   }

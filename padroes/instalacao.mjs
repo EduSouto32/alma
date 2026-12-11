@@ -1,9 +1,7 @@
-// Prepara uma máquina para seguir a alma. O que já existia no lugar (um CLAUDE.md, uma pasta de agentes, a
-// configuração do OpenCode) não é apagado: vai para <nome>.antes-da-alma-<data>-<hora>. Os locais entram por
-// parâmetro (a máquina de verdade, ou uma pasta temporária nos testes).
+// Prepara uma máquina para seguir a alma. O que já existia no lugar (um CLAUDE.md, uma pasta de agentes) não é apagado: vai para
+// <nome>.antes-da-alma-<data>-<hora>. Os locais entram por parâmetro (a máquina de verdade, ou uma pasta temporária nos testes).
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { ehDaAlma } from "./configuracaoDoOpencode.mjs";
 import { gravarArquivo } from "./gravarArquivo.mjs";
 import { comImportacao, importacaoDe, jaImportaOPadrao } from "./importacao.mjs";
 import { ligarPasta } from "./ligarPasta.mjs";
@@ -19,7 +17,6 @@ export function instalar(locais, { agora = () => new Date() } = {}) {
   const feito = [
     ...prepararClaudeMd(locais, guardado),
     ...prepararAgentesDoClaude(locais, guardado),
-    ...prepararOpencode(locais, guardado),
   ];
   return { feito, sincronizacao: sincronizar(locais) };
 }
@@ -55,16 +52,4 @@ function prepararAgentesDoClaude({ claudeForaDoOrca, agentesDoClaude }, guardado
   const link = join(claudeForaDoOrca, "agents");
   const feito = ligarPasta(link, agentesDoClaude, guardado(link));
   return feito ? [feito] : [];
-}
-
-/** Só onde o OpenCode está instalado. A configuração e os agentes que não são da alma são guardados. */
-function prepararOpencode({ opencode }, guardado) {
-  if (!existsSync(opencode.pasta)) return [];
-  const feito = [];
-  if (existsSync(opencode.configuracao) && !ehDaAlma(readFileSync(opencode.configuracao, "utf8"))) {
-    feito.push(guardar(opencode.configuracao, guardado));
-  }
-  const ligada = ligarPasta(opencode.agentes, opencode.agentesDaAlma, guardado(opencode.agentes));
-  if (ligada) feito.push(ligada);
-  return feito;
 }

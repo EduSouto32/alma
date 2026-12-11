@@ -38,24 +38,13 @@ export function locaisDe({ alma, casa, dadosDosApps }) {
       { agente: "Cursor", pasta: join(casa, ".cursor"), arquivo: "AGENTS.md" },
       { agente: "Windsurf", pasta: join(casa, ".codeium", "windsurf", "memories"), arquivo: "global_rules.md" },
     ],
-    /** O OpenCode: configuração e ferramentas geradas dos modelos da alma, e os agentes ligados à pasta da alma. */
-    opencode: {
-      pasta: join(casa, ".config", "opencode"),
-      configuracao: join(casa, ".config", "opencode", "opencode.jsonc"),
-      modelo: join(alma, "opencode", "opencode.jsonc"),
-      agentes: join(casa, ".config", "opencode", "agents"),
-      agentesDaAlma: join(alma, "opencode", "agents"),
-      ferramentas: join(casa, ".config", "opencode", "tools"),
-      ferramentasDaAlma: join(alma, "opencode", "tools"),
-    },
     /** Perfis de conta do Claude no Orca: cada um tem a própria pasta de configuração. */
     perfisDoOrca: join(dadosDosApps, "orca", "claude-profiles"),
     /** O Claude Code fora do Orca. */
     claudeForaDoOrca,
     agentesDoClaude: join(alma, "claude", "agents"),
     /**
-     * As skills da alma, ligadas na pasta de skills de cada agente instalado. Os perfis do Orca herdam a do Claude, e o
-     * OpenCode já lê ~/.claude/skills: ligar também em ~/.config/opencode/skills duplicaria cada skill nele.
+     * As skills da alma, ligadas na pasta de skills de cada agente instalado. Os perfis do Orca herdam a do Claude.
      */
     skills: {
       daAlma: join(alma, "skills"),
