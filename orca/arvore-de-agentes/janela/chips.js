@@ -1,3 +1,5 @@
+import { rotulosSessao } from "./formato.js";
+
 export function criarFaixaChips(container, aoSelecionar) {
   const mapaBotoes = new Map();
 
@@ -11,30 +13,39 @@ export function criarFaixaChips(container, aoSelecionar) {
     ponto.className = "ponto";
     ponto.setAttribute("aria-hidden", "true");
 
-    const nome = document.createElement("span");
-    nome.className = "chip-nome";
+    const titulo = document.createElement("span");
+    titulo.className = "chip-titulo";
+
+    const projeto = document.createElement("span");
+    projeto.className = "chip-projeto";
 
     const contagem = document.createElement("span");
     contagem.className = "chip-contagem";
 
-    botao.append(ponto, nome, contagem);
+    botao.append(ponto, titulo, projeto, contagem);
     botao.addEventListener("click", () => aoSelecionar(sessao.id));
 
-    return { botao, ponto, nome, contagem };
+    return { botao, ponto, titulo, projeto, contagem };
   }
 
   function atualizarChip(registro, sessao, ativa) {
     const trabalhando = sessao.estado === "trabalhando";
     const total = Array.isArray(sessao.agentes) ? sessao.agentes.length : 0;
-    const nomeTexto = sessao.nome || sessao.id;
+    const { principal, secundario } = rotulosSessao(sessao);
+    const estadoTexto = trabalhando ? "trabalhando" : "parada";
+    const rotuloCompleto = secundario ? `${principal} · ${secundario}` : principal;
 
     registro.botao.classList.toggle("chip-ativo", ativa);
     registro.botao.setAttribute("aria-pressed", String(ativa));
-    registro.botao.title = `${nomeTexto} — ${trabalhando ? "trabalhando" : "parada"} (${total})`;
+    registro.botao.title = `${rotuloCompleto} — ${estadoTexto} (${total})`;
     registro.ponto.classList.toggle("ponto-trabalhando", trabalhando);
 
-    if (registro.nome.textContent !== nomeTexto) {
-      registro.nome.textContent = nomeTexto;
+    if (registro.titulo.textContent !== principal) {
+      registro.titulo.textContent = principal;
+    }
+    registro.projeto.hidden = secundario === "";
+    if (registro.projeto.textContent !== secundario) {
+      registro.projeto.textContent = secundario;
     }
     const textoContagem = String(total);
     if (registro.contagem.textContent !== textoContagem) {

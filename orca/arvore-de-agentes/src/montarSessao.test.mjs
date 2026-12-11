@@ -16,6 +16,7 @@ test("sessão sem subagentes e atividade recente fica trabalhando com nome deriv
   assert.deepEqual(sessao, {
     id: "sessao-1",
     nome: "alma · arvore",
+    titulo: "",
     cwd: "C:\\Users\\edu\\workspaces\\alma\\arvore",
     estado: "trabalhando",
     ultimaAtividade: AGORA - 119_999,

@@ -7,6 +7,26 @@ import { duracao } from "./desenhoDaArvore.js";
 import { obterAgentesDaSessao, textoSeguro } from "./normalizarDados.js";
 
 /**
+ * Resolve os textos principal (título) e secundário (projeto) do cabeçalho da sessão.
+ * Sem título, devolve apenas o nome do projeto como texto principal.
+ *
+ * @param {object} sessao
+ * @returns {{ principal: string, secundario: string, dica: string }}
+ */
+export function rotulosDaSessao(sessao) {
+  const titulo = textoSeguro(sessao?.titulo).trim();
+  const nome = textoSeguro(sessao?.nome).trim();
+
+  if (titulo.length > 0) {
+    const dica = nome.length > 0 ? `${titulo} — ${nome}` : titulo;
+    return { principal: titulo, secundario: nome, dica };
+  }
+
+  const principal = nome || "Sessão sem nome";
+  return { principal, secundario: "", dica: principal };
+}
+
+/**
  * Formata a contagem de agentes no cabeçalho da sessão.
  *
  * @param {object} sessao

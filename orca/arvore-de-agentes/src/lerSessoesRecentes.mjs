@@ -1,12 +1,13 @@
 // Lê as sessões recentes do Claude Code e seus subagentes a partir de ~/.claude/projects.
-import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { cabecalhoDaSessao } from "./cabecalhoDaSessao.mjs";
 import { montarSessao } from "./montarSessao.mjs";
+import { lerPontasDaSessao } from "./pontasDaSessao.mjs";
 import { resumoDoAgente } from "./resumoDoAgente.mjs";
 
 const SEIS_HORAS_MS = 6 * 60 * 60 * 1000;
 const MAXIMO_PADRAO = 8;
-const LIMITE_LEITURA_CWD_BYTES = 64 * 1024;
 const SUFIXO_JSONL = ".jsonl";
 const SUFIXO_META = ".meta.json";
 
@@ -33,34 +34,8 @@ function lerArquivoComCache(cache, caminho, ativos, ler, statsJaLidos = null) {
   return valor;
 }
 
-function lerCwdDoInicio(caminho) {
-  const fd = openSync(caminho, "r");
-  try {
-    const buffer = Buffer.allocUnsafe(LIMITE_LEITURA_CWD_BYTES);
-    const bytesLidos = readSync(fd, buffer, 0, LIMITE_LEITURA_CWD_BYTES, 0);
-    const trecho = buffer.toString("utf8", 0, bytesLidos);
-
-    for (const linhaBruta of trecho.split(/\r?\n/)) {
-      const linha = linhaBruta.trim();
-      if (!linha) continue;
-
-      let evento;
-      try {
-        evento = JSON.parse(linha);
-      } catch {
-        // Linha truncada no corte de 64 KB ou malformada é ignorada.
-        continue;
-      }
-
-      if (evento && typeof evento.cwd === "string" && evento.cwd.trim()) {
-        return evento.cwd;
-      }
-    }
-
-    return null;
-  } finally {
-    closeSync(fd);
-  }
+function lerCabecalho(caminho) {
+  return cabecalhoDaSessao(lerPontasDaSessao(caminho));
 }
 
 function listarSessoesCandidatas({ pastaDosProjetos, agora, janelaMs, aoFalhar }) {
@@ -203,12 +178,12 @@ export function lerSessoesRecentes({
   const candidatas = listarSessoesCandidatas({ pastaDosProjetos, agora, janelaMs, aoFalhar });
 
   const sessoes = candidatas.map((candidata) => {
-    let cwd = null;
+    let cabecalho = { cwd: null, titulo: "" };
     try {
-      cwd = lerArquivoComCache(cache, candidata.caminhoJsonl, ativos, lerCwdDoInicio, candidata.stats);
+      cabecalho = lerArquivoComCache(cache, candidata.caminhoJsonl, ativos, lerCabecalho, candidata.stats);
     } catch (erro) {
       if (erro?.code !== "ENOENT") {
-        aoFalhar(`Falha ao ler cwd da sessão "${candidata.caminhoJsonl}": ${erro.message}`, erro);
+        aoFalhar(`Falha ao ler o cabeçalho da sessão "${candidata.caminhoJsonl}": ${erro.message}`, erro);
       }
     }
 
@@ -223,7 +198,8 @@ export function lerSessoesRecentes({
 
     return montarSessao({
       id: candidata.id,
-      cwd,
+      cwd: cabecalho.cwd,
+      titulo: cabecalho.titulo,
       ultimaAtividade: candidata.ultimaAtividade,
       agentes,
       agora,

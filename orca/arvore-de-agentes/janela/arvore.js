@@ -6,6 +6,7 @@ import {
   formatarDuracao,
   normalizarIa,
   rotuloEstado,
+  rotulosSessao,
 } from "./formato.js";
 
 export function criarRenderizadorArvore({ camadaCurvas, camadaCartoes, aoSelecionarAgente }) {
@@ -25,17 +26,20 @@ export function criarRenderizadorArvore({ camadaCurvas, camadaCartoes, aoSelecio
     ponto.className = "ponto";
     ponto.setAttribute("aria-hidden", "true");
 
-    const nome = document.createElement("span");
-    nome.className = "cartao-sessao-nome";
+    const titulo = document.createElement("span");
+    titulo.className = "cartao-sessao-titulo";
 
-    topo.append(ponto, nome);
+    topo.append(ponto, titulo);
+
+    const projeto = document.createElement("div");
+    projeto.className = "cartao-sessao-projeto";
 
     const meta = document.createElement("div");
     meta.className = "cartao-sessao-meta";
 
-    raiz.append(topo, meta);
+    raiz.append(topo, projeto, meta);
     camadaCartoes.append(raiz);
-    cartaoSessao = { raiz, ponto, nome, meta };
+    cartaoSessao = { raiz, ponto, titulo, projeto, meta };
     return cartaoSessao;
   }
 
@@ -45,11 +49,15 @@ export function criarRenderizadorArvore({ camadaCurvas, camadaCartoes, aoSelecio
     const trabalhando = dados.estado === "trabalhando";
     const agentes = Array.isArray(dados.agentes) ? dados.agentes : [];
     const rodando = agentes.filter((a) => a.estado === "rodando").length;
+    const { principal, secundario } = rotulosSessao(dados);
 
     registro.raiz.style.left = `${x}px`;
     registro.raiz.style.top = `${y}px`;
+    registro.raiz.title = secundario ? `${principal} · ${secundario}` : principal;
     registro.ponto.classList.toggle("ponto-trabalhando", trabalhando);
-    registro.nome.textContent = dados.nome || dados.id;
+    registro.titulo.textContent = principal;
+    registro.projeto.hidden = secundario === "";
+    registro.projeto.textContent = secundario;
 
     const totalTexto = `${agentes.length} ${agentes.length === 1 ? "agente" : "agentes"}`;
     const partes = [trabalhando ? "trabalhando" : "parada"];

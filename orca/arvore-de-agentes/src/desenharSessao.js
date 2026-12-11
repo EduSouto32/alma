@@ -8,7 +8,7 @@ import {
   obterAgentesDaSessao,
   textoSeguro,
 } from "./normalizarDados.js";
-import { textoDeContagemDaSessao } from "./textosDoPainel.js";
+import { rotulosDaSessao, textoDeContagemDaSessao } from "./textosDoPainel.js";
 import { criarNoDeAgente } from "./desenharAgente.js";
 
 /**
@@ -73,7 +73,7 @@ export function criarElementoDeSessao({
   aoAlternarSelecaoDoAgente,
 }) {
   const sessaoId = textoSeguro(sessao?.id);
-  const nome = textoSeguro(sessao?.nome).trim() || "Sessão sem nome";
+  const { principal, secundario, dica } = rotulosDaSessao(sessao);
   const agentes = obterAgentesDaSessao(sessao);
   const listaId = `sessao-agentes-${encodeURIComponent(sessaoId)}`;
 
@@ -85,6 +85,7 @@ export function criarElementoDeSessao({
   cabecalho.type = "button";
   cabecalho.className = "sessao-cabecalho";
   cabecalho.dataset.focoId = `sessao:${sessaoId}`;
+  cabecalho.title = dica;
   cabecalho.setAttribute("aria-expanded", recolhida ? "false" : "true");
   if (!recolhida && agentes.length > 0) {
     cabecalho.setAttribute("aria-controls", listaId);
@@ -96,21 +97,33 @@ export function criarElementoDeSessao({
     recolhida,
     agoraMs
   );
-  cabecalho.setAttribute(
-    "aria-label",
-    `${nome}, ${rotuloDoEstado(sessao?.estado)}, ${contagemTexto}`
-  );
+  const partesRotulo = [principal];
+  if (secundario) {
+    partesRotulo.push(secundario);
+  }
+  partesRotulo.push(rotuloDoEstado(sessao?.estado), contagemTexto);
+  cabecalho.setAttribute("aria-label", partesRotulo.join(", "));
+
+  const identificacao = document.createElement("span");
+  identificacao.className = "sessao-identificacao";
 
   const spanNome = document.createElement("span");
   spanNome.className = "sessao-nome";
-  spanNome.textContent = nome;
-  spanNome.title = nome;
+  spanNome.textContent = principal;
+  identificacao.append(spanNome);
+
+  if (secundario) {
+    const spanProjeto = document.createElement("span");
+    spanProjeto.className = "sessao-projeto";
+    spanProjeto.textContent = secundario;
+    identificacao.append(spanProjeto);
+  }
 
   const spanContagem = document.createElement("span");
   spanContagem.className = "sessao-contagem";
   spanContagem.textContent = contagemTexto;
 
-  cabecalho.append(spanNome, spanContagem);
+  cabecalho.append(identificacao, spanContagem);
   cabecalho.addEventListener("click", () => {
     aoAlternarExpansao(sessaoId, recolhida);
   });

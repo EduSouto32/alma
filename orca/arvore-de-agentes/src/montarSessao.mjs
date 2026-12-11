@@ -21,7 +21,7 @@ function compararInicio(a, b) {
  *   agora: number,
  * }} entrada
  */
-export function montarSessao({ id, cwd, ultimaAtividade, agentes = [], agora }) {
+export function montarSessao({ id, cwd, titulo = "", ultimaAtividade, agentes = [], agora }) {
   const agentesOrdenados = Array.isArray(agentes) ? [...agentes].sort(compararInicio) : [];
   const conversaRecente =
     typeof ultimaAtividade === "number" &&
@@ -33,6 +33,7 @@ export function montarSessao({ id, cwd, ultimaAtividade, agentes = [], agora }) 
   return {
     id,
     nome: nomeDaSessao(cwd),
+    titulo,
     cwd: cwd ?? null,
     estado: trabalhando ? "trabalhando" : "parada",
     ultimaAtividade,

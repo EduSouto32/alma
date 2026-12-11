@@ -53,7 +53,15 @@ function mostrarAvisoErro(mensagem) {
   avisoErroTexto.textContent = mensagem || "";
 }
 
-const camera = criarCamera({ quadro, palco });
+const camera = criarCamera({
+  quadro,
+  palco,
+  aoRedimensionar() {
+    if (obterSessaoAtiva()) {
+      renderizarAtual({ deveAjustar: true });
+    }
+  },
+});
 
 const gaveta = criarGaveta(gavetaEl, {
   aoFechar() {
@@ -114,7 +122,7 @@ function renderizarAtual({ deveAjustar = false } = {}) {
   }
 
   mostrarEstadoTela(null);
-  layoutAtual = calcularLayoutArvore(sessao);
+  layoutAtual = calcularLayoutArvore(sessao, camera.obterLarguraUtil());
   arvore.renderizar(layoutAtual, agenteSelecionadoId, agoraMs);
 
   if (agenteSelecionadoId !== null) {

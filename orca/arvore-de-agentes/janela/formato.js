@@ -87,3 +87,12 @@ export function resumoFerramentas(ferramentas) {
   if (total === null || !Number.isFinite(total)) return "";
   return `${total} ${total === 1 ? "ferramenta" : "ferramentas"}`;
 }
+
+export function rotulosSessao(sessao) {
+  const titulo = typeof sessao?.titulo === "string" ? sessao.titulo.trim() : "";
+  const nome = typeof sessao?.nome === "string" ? sessao.nome.trim() : "";
+  if (titulo) {
+    return { principal: titulo, secundario: nome };
+  }
+  return { principal: nome || String(sessao?.id ?? ""), secundario: "" };
+}

@@ -112,6 +112,7 @@ test("extrai cwd dos primeiros 64 KB, aplica janela, ordena por mais recente e i
   assert.deepEqual(semAgentes[0], {
     id: "sessao-recente",
     nome: "alma · painel",
+    titulo: "",
     cwd: "/home/edu/workspaces/alma/painel",
     estado: "trabalhando",
     ultimaAtividade: AGORA - 30_000,
@@ -119,6 +120,7 @@ test("extrai cwd dos primeiros 64 KB, aplica janela, ordena por mais recente e i
   assert.deepEqual(semAgentes[1], {
     id: "sessao-parada",
     nome: "api",
+    titulo: "",
     cwd: "C:\\Projetos\\api",
     estado: "parada",
     ultimaAtividade: AGORA - 2 * 60 * 60 * 1000,
@@ -347,7 +349,7 @@ test("cache por mtime e tamanho evita releitura do que não mudou e atualiza qua
   // Substitui apenas o valor em cache mantendo a mesma chave mtime+tamanho:
   // prova que a segunda chamada não relê o arquivo do disco.
   const entradaCwd = cache.get(caminhoJsonl);
-  cache.set(caminhoJsonl, { chave: entradaCwd.chave, valor: "/projetos/do-cache" });
+  cache.set(caminhoJsonl, { chave: entradaCwd.chave, valor: { cwd: "/projetos/do-cache", titulo: "" } });
 
   const segunda = lerSessoesRecentes({ pastaDosProjetos: pastaProjetos, agora: AGORA, cache });
   assert.equal(segunda[0].nome, "do-cache");

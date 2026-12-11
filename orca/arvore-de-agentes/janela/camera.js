@@ -1,5 +1,7 @@
 const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 1.5;
+const ZOOM_AJUSTAR_MAX = 1;
+const MARGEM = 48;
 const PASSO_GRADE = 24;
 const LIMIAR_ARRASTO = 5;
 
@@ -7,7 +9,7 @@ function limitar(valor, min, max) {
   return Math.min(max, Math.max(min, valor));
 }
 
-export function criarCamera({ quadro, palco }) {
+export function criarCamera({ quadro, palco, aoRedimensionar = null }) {
   let x = 0;
   let y = 0;
   let escala = 1;
@@ -18,6 +20,10 @@ export function criarCamera({ quadro, palco }) {
   let origemX = 0;
   let origemY = 0;
   let suprimirClique = false;
+  const rectInicial = quadro.getBoundingClientRect();
+  let ultimaLargura = rectInicial.width;
+  let ultimaAltura = rectInicial.height;
+  let rafResize = 0;
 
   function aplicar() {
     palco.style.transform = `translate(${x}px, ${y}px) scale(${escala})`;
@@ -102,6 +108,20 @@ export function criarCamera({ quadro, palco }) {
     aplicar();
   }
 
+  function aoRedimensionarQuadro() {
+    if (!aoRedimensionar || rafResize) return;
+    rafResize = requestAnimationFrame(() => {
+      rafResize = 0;
+      const rect = quadro.getBoundingClientRect();
+      if (rect.width <= 0 && rect.height <= 0) return;
+      if (rect.width === ultimaLargura && rect.height === ultimaAltura) return;
+      const tinhaTamanho = ultimaLargura > 0 || ultimaAltura > 0;
+      ultimaLargura = rect.width;
+      ultimaAltura = rect.height;
+      if (tinhaTamanho) aoRedimensionar();
+    });
+  }
+
   quadro.addEventListener("pointerdown", aoPressionar);
   quadro.addEventListener("pointermove", aoMover);
   quadro.addEventListener("pointerup", encerrarArrasto);
@@ -109,27 +129,44 @@ export function criarCamera({ quadro, palco }) {
   quadro.addEventListener("click", aoClicarCaptura, true);
   quadro.addEventListener("wheel", aoRolar, { passive: false });
 
+  if (aoRedimensionar) {
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(aoRedimensionarQuadro).observe(quadro);
+    } else {
+      window.addEventListener("resize", aoRedimensionarQuadro);
+    }
+  }
+
   aplicar();
 
   return {
+    obterLarguraUtil() {
+      const largura = quadro.getBoundingClientRect().width || window.innerWidth;
+      return Math.max(1, largura - MARGEM * 2);
+    },
     ajustar(caixa, deslocamentoDireita = 0) {
       if (!caixa) return;
       const rect = quadro.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
 
-      const margem = 48;
       const larguraUtil = Math.max(120, rect.width - deslocamentoDireita);
       const alturaUtil = rect.height;
-      const dispX = Math.max(80, larguraUtil - margem * 2);
-      const dispY = Math.max(80, alturaUtil - margem * 2);
+      const dispX = Math.max(80, larguraUtil - MARGEM * 2);
+      const dispY = Math.max(80, alturaUtil - MARGEM * 2);
 
       escala = limitar(
-        Math.min(dispX / caixa.largura, dispY / caixa.altura, 1),
+        Math.min(dispX / caixa.largura, dispY / caixa.altura, ZOOM_AJUSTAR_MAX),
         ZOOM_MIN,
-        ZOOM_MAX,
+        ZOOM_AJUSTAR_MAX,
       );
-      x = Math.round((larguraUtil - caixa.largura * escala) / 2);
-      y = Math.round((alturaUtil - caixa.altura * escala) / 2);
+      const larguraEscalada = caixa.largura * escala;
+      const alturaEscalada = caixa.altura * escala;
+      x = larguraEscalada <= larguraUtil
+        ? Math.round((larguraUtil - larguraEscalada) / 2)
+        : MARGEM;
+      y = alturaEscalada <= alturaUtil
+        ? Math.round((alturaUtil - alturaEscalada) / 2)
+        : MARGEM;
       aplicar();
     },
   };
