@@ -16,11 +16,13 @@ Faltou a pasta ou o modo: não chute; devolva `STATUS: FALTA_CONTEXTO`.
 
 ## Como rodar
 1. Implementação só roda num worktree próprio. Confira com `git -C <pasta> rev-parse --git-dir`: se o caminho não tiver `/worktrees/`, a pasta é o checkout principal e você devolve `STATUS: BLOQUEADO` sem rodar.
-2. Grave a tarefa, sem mudar nada, num arquivo temporário fora da pasta do projeto (`mktemp`), para não quebrar aspas nem linhas.
+2. Grave a tarefa num arquivo temporário fora da pasta do projeto (`mktemp`), para não quebrar aspas nem linhas: primeiro este aviso, sem mudar uma palavra, e depois a tarefa como veio:
+   `Regras desta execução: não use o terminal, nem para conferir algo (sem interação ele é negado e a execução termina sem resposta); use só as ferramentas de ler, listar e buscar arquivos e, em implementação, as de editar. Não abra nada fora desta pasta. Não leia .env, chaves nem certificados.`
+   O `agy` sem interação nega todo comando e toda leitura fora da pasta, mesmo com lista de permissões (testado em 2026-12-11); o aviso evita que ele tente.
 3. Rode na pasta, com a saída num registro ao lado da tarefa e o tempo máximo da ferramenta (600000 ms):
    `cd <pasta> && agy -p "$(cat <tarefa>)" --mode <modo> > <registro> 2>&1; echo "saida=$?"`
 4. Nunca use `--dangerously-skip-permissions`, `--mode auto` nem qualquer flag que libere comandos. Nunca passe segredo, `.env` ou chave na tarefa: se a tarefa trouxer um, devolva `STATUS: BLOQUEADO` sem rodar.
-5. Leia o registro. Se ele for longo, leia o fim e devolva a resposta do Gemini, não o registro inteiro.
+5. Leia o registro. Se ele for longo, leia o fim e devolva a resposta do Gemini, não o registro inteiro. Se o fim disser `no output produced` (uma permissão negada), rode uma segunda e última vez acrescentando à tarefa qual ferramenta foi negada; negou de novo, devolva `STATUS: BLOQUEADO` com essa linha do registro.
 
 ## O que devolver
 A resposta do Gemini, como ele escreveu (em implementação, o que ele disse que mudou), e no fim:

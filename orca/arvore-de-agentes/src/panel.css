@@ -1,0 +1,441 @@
+:root {
+  --alma-gemini: #5b8def;
+  --alma-claude: #d97757;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--orca-background);
+  color: var(--orca-foreground);
+  font-family: var(--orca-font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--orca-ring);
+  outline-offset: -2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Estrutura do painel lateral (320–480 px) */
+.painel {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  width: 100%;
+  max-width: 480px;
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.painel-cabecalho {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--orca-border);
+}
+
+.painel-titulo {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--orca-foreground);
+  white-space: nowrap;
+}
+
+.painel-resumo {
+  margin: 0;
+  font-family: var(--orca-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--orca-muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.painel-conteudo {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px;
+}
+
+/* Estados de tela: carregando, vazio, erro */
+.estado-tela {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 32px 0;
+}
+
+.estado-titulo {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--orca-muted-foreground);
+}
+
+.estado-titulo--erro {
+  color: var(--orca-destructive);
+}
+
+.estado-detalhe {
+  margin: 0;
+  font-family: var(--orca-font-mono);
+  font-size: 11px;
+  color: var(--orca-muted-foreground);
+  word-break: break-word;
+}
+
+.botao-acao {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--orca-border);
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--orca-foreground);
+}
+
+.botao-acao:hover {
+  border-color: var(--orca-foreground);
+}
+
+/* Lista de sessões */
+.lista-sessoes {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.sessao {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sessao-cabecalho {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 4px 0;
+  border-radius: 4px;
+}
+
+.sessao-nome {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--orca-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sessao--parada .sessao-nome {
+  font-weight: 500;
+  color: var(--orca-muted-foreground);
+}
+
+.sessao-cabecalho:hover .sessao-nome {
+  color: var(--orca-foreground);
+}
+
+.sessao-contagem {
+  flex-shrink: 0;
+  font-family: var(--orca-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--orca-muted-foreground);
+}
+
+/* Barra de 2 px com a proporção Gemini/Claude */
+.sessao-proporcao {
+  display: flex;
+  width: 100%;
+  height: 2px;
+  margin-top: 4px;
+  margin-bottom: 8px;
+  background: var(--orca-border);
+  overflow: hidden;
+}
+
+.sessao-proporcao-gemini {
+  height: 100%;
+  background: var(--alma-gemini);
+}
+
+.sessao-proporcao-claude {
+  height: 100%;
+  background: var(--alma-claude);
+}
+
+/* Árvore de agentes ligada à sessão pela cor da IA */
+.arvore-agentes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.agente-no {
+  --ia-cor: var(--orca-border);
+  position: relative;
+  padding-left: 16px;
+  min-width: 0;
+}
+
+.agente-no[data-ia="gemini"] {
+  --ia-cor: var(--alma-gemini);
+}
+
+.agente-no[data-ia="claude"] {
+  --ia-cor: var(--alma-claude);
+}
+
+/* Linha vertical da árvore */
+.agente-no::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--ia-cor);
+}
+
+.agente-no:last-child::before {
+  bottom: auto;
+  height: 16px;
+}
+
+/* Ramo horizontal até a linha do agente */
+.agente-no::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 16px;
+  width: 8px;
+  height: 1px;
+  background: var(--ia-cor);
+}
+
+/* Entrada de linha nova: 200 ms */
+.agente-no--nova {
+  animation: entrar-linha 200ms ease-out both;
+}
+
+/* Bloco do agente (linha + detalhe expandido); só a selecionada ganha --orca-card */
+.agente-bloco {
+  border-radius: 4px;
+  min-width: 0;
+}
+
+.agente-no--selecionado .agente-bloco {
+  background: var(--orca-card);
+}
+
+.agente-linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  min-width: 0;
+}
+
+.agente-no[data-estado="pronto"] .agente-linha {
+  opacity: 0.6;
+}
+
+.agente-no--selecionado[data-estado="pronto"] .agente-linha,
+.agente-no[data-estado="pronto"] .agente-linha:focus-visible {
+  opacity: 1;
+}
+
+.agente-ponto {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ia-cor);
+}
+
+.agente-no[data-estado="rodando"] .agente-ponto {
+  animation: pulsar-ponto 1.6s ease-in-out infinite;
+}
+
+.agente-no[data-estado="bloqueado"] .agente-ponto,
+.agente-no[data-estado="falta-contexto"] .agente-ponto {
+  background: var(--orca-destructive);
+}
+
+.agente-tipo {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--orca-foreground);
+  white-space: nowrap;
+}
+
+.agente-descricao {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--orca-muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agente-meta {
+  flex-shrink: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: 4px;
+  font-family: var(--orca-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agente-estado {
+  color: var(--orca-muted-foreground);
+}
+
+.agente-no[data-estado="rodando"] .agente-estado,
+.agente-no[data-estado="rodando"] .agente-tempo {
+  color: var(--orca-foreground);
+}
+
+.agente-no[data-estado="bloqueado"] .agente-estado,
+.agente-no[data-estado="falta-contexto"] .agente-estado {
+  color: var(--orca-destructive);
+}
+
+.agente-tempo {
+  color: var(--orca-muted-foreground);
+}
+
+/* Detalhe expandido (tarefa e retorno em mono com rolagem própria) */
+.agente-detalhe {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 8px 12px 24px;
+  border-top: 1px solid var(--orca-border);
+}
+
+.agente-detalhe-info {
+  margin: 0;
+  font-family: var(--orca-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--orca-muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agente-secao {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.agente-secao-rotulo {
+  margin: 0;
+  font-family: var(--orca-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--orca-muted-foreground);
+}
+
+.agente-bloco-mono {
+  margin: 0;
+  padding: 8px 0 4px;
+  max-height: 160px;
+  overflow: auto;
+  font-family: var(--orca-font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--orca-foreground);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.agente-bloco-mono--vazio {
+  color: var(--orca-muted-foreground);
+}
+
+/* Movimentos permitidos: pulso do ponto (rodando) e entrada de linha nova */
+@keyframes pulsar-ponto {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+}
+
+@keyframes entrar-linha {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agente-no--nova,
+  .agente-no[data-estado="rodando"] .agente-ponto {
+    animation: none;
+  }
+}

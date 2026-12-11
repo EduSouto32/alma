@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Árvore de agentes</title>
+    <link rel="stylesheet" href="./panel.css" />
+    <script type="module" src="./panel.js"></script>
+  </head>
+  <body>
+    <div class="painel">
+      <header class="painel-cabecalho">
+        <h1 class="painel-titulo">Árvore de agentes</h1>
+        <p id="resumo-geral" class="painel-resumo" aria-live="polite"></p>
+      </header>
+
+      <main class="painel-conteudo" aria-label="Sessões e agentes">
+        <section
+          id="estado-carregando"
+          class="estado-tela"
+          role="status"
+          aria-live="polite"
+        >
+          <p class="estado-titulo">Carregando sessões...</p>
+        </section>
+
+        <section
+          id="estado-vazio"
+          class="estado-tela"
+          role="status"
+          aria-live="polite"
+          hidden
+        >
+          <p class="estado-titulo">Nenhuma sessão nas últimas 6 horas</p>
+        </section>
+
+        <section
+          id="estado-erro"
+          class="estado-tela"
+          role="alert"
+          aria-live="assertive"
+          hidden
+        >
+          <p class="estado-titulo estado-titulo--erro">
+            Não foi possível carregar a árvore
+          </p>
+          <p id="erro-mensagem" class="estado-detalhe"></p>
+          <button
+            type="button"
+            id="botao-tentar-novamente"
+            class="botao-acao"
+          >
+            Tentar de novo
+          </button>
+        </section>
+
+        <section
+          id="estado-sucesso"
+          class="estado-sucesso"
+          aria-label="Lista de sessões"
+          hidden
+        >
+          <div id="lista-sessoes" class="lista-sessoes"></div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

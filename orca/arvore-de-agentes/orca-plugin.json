@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 2,
+  "id": "alma-arvore-de-agentes",
+  "name": "Árvore de agentes",
+  "version": "0.1.0",
+  "description": "Mostra, ao vivo, os agentes que cada sessão do Claude abriu e qual IA executou cada um.",
+  "engines": { "orca": ">=1.4.248" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.mjs",
+  "contributes": {
+    "panels": [
+      { "id": "arvore", "title": "Árvore de agentes", "icon": "blocks", "entry": "src/panel.html" }
+    ]
+  },
+  "capabilities": []
+}
