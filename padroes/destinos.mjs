@@ -55,6 +55,8 @@ export function locaisDe({ alma, casa, dadosDosApps }) {
         join(casa, ".copilot", "skills"),
       ],
     },
+    /** A memória comum de todos os agentes desta máquina: uma pasta por repositório. */
+    memoriaComum: join(casa, "memoria"),
     /** Ganchos instalados aqui e levados a todo perfil do Orca. */
     pastaDeGanchos,
     script: join(alma, "padroes", "sincronizar.mjs"),

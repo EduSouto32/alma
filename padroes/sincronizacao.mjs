@@ -4,7 +4,8 @@ import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { comEu, fonteSuficiente } from "./conteudo.mjs";
 import { lerOuNada, sincronizarCopias } from "./copias.mjs";
 import { importacaoDe } from "./importacao.mjs";
-import { sincronizarPerfis } from "./perfisDoClaude.mjs";
+import { sincronizarMemoria } from "./memoriaComum.mjs";
+import { pastasDoClaude, sincronizarPerfis } from "./perfisDoClaude.mjs";
 import { sincronizarSkills } from "./skills.mjs";
 import { ehWorktree } from "./worktree.mjs";
 
@@ -34,6 +35,7 @@ export function sincronizar(locais) {
       pastaDeGanchos: locais.pastaDeGanchos,
       importacao: importacaoDe(locais.fonte, locais.casa),
     }),
+    ...sincronizarMemoria({ pastasDoClaude: pastasDoClaude(locais.claudeForaDoOrca, locais.perfisDoOrca), memoriaComum: locais.memoriaComum }),
   ];
   return { recusa: null, avisos };
 }

@@ -129,6 +129,15 @@ Quem faz o quê:
 
 Uma sessão por assunto, e numa entrega de várias fases (uma ADR em entregas, por exemplo), uma sessão por entrega: depois do commit de uma entrega, grave na memória onde parou e diga ao dono, numa linha, para usar `/clear` antes da próxima. Emendar uma entrega na outra faz o orquestrador reenviar todo o contexto da anterior a cada mensagem. Quando o assunto mudar, ou a conversa já tiver acumulado muito contexto, grave na memória as decisões e o que ficou pendente e sugira ao dono, numa linha, `/compact` com o foco (para continuar alinhado) ou uma sessão nova.
 
+## Memória
+
+A memória de trabalho é uma só para todos os agentes e contas: `~/memoria/<repo>/`, em que `<repo>` é o nome da pasta do repositório principal (o pai de `git rev-parse --git-common-dir`; num worktree, é o do repositório de origem). Fica fora da alma, porque a alma é pública.
+
+- O Claude já grava ali pela memória dele: o `sincronizar.mjs` liga a pasta de memória de cada conta a `~/memoria/<repo>/`.
+- Agente sem essa memória nativa (Gemini, Codex, Copilot e os outros) lê `~/memoria/<repo>/MEMORY.md` ao começar e abre só os fatos que o assunto pede.
+- Para gravar, use o mesmo formato: um fato por arquivo `.md`, com frontmatter `name`, `description` e `metadata.type` (`user`, `feedback`, `project` ou `reference`), e uma linha no `MEMORY.md` (`- [Título](arquivo.md) — gancho`). Antes de criar, procure se já existe um fato sobre o mesmo assunto e atualize-o.
+- Grava-se só o que vale em outra sessão e não está no código nem no Git: decisões, preferências e onde uma entrega parou. Segredo nunca entra na memória.
+
 ## Este padrão vale em todo agente e toda conta
 
 Este arquivo é a fonte única das instruções do dono. Ele mora no repositório **alma** (o original é github.com/EduSouto32/alma; quem adota a alma usa um fork), clonado em `~/alma`, que leva este padrão, os agentes e a sincronização para qualquer máquina. Todo agente de IA que o dono usar (Claude em qualquer conta, Codex, Gemini, Antigravity, Copilot ou o que ele instalar depois) tem que seguir exatamente estes conceitos e padrões, para a qualidade ser a mesma em qualquer lugar.
