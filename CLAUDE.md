@@ -118,10 +118,10 @@ Quem faz o quê:
 - **Vários implementadores pequenos, não um grande.** Uma entrega se divide em partes que se entregam sozinhas, cada uma para um `implementador` com a tarefa enxuta dela. O que não depende de outra parte roda em paralelo; o que depende, em sequência, com o resultado da anterior. Partes em paralelo nunca mexem nos mesmos arquivos; quando o build ou os testes de uma atrapalham os da outra (o mesmo projeto .NET, por exemplo), cada uma roda num worktree próprio (`isolation: "worktree"`) e o orquestrador junta.
 - **Tamanho da tarefa:** cada parte cabe em um caso de uso ou uma camada, e num diff que se revisa de uma sentada (em torno de 10 arquivos). A primeira parte muda o domínio e o que quebra de imediato; as seguintes, um caso de uso cada, cada uma com o seu registro de testes. Tarefa que se descreve com "e" ("o job e as etapas") já são duas partes.
 - **Tarefa com back e front:** o orquestrador fixa o contrato (endpoint, DTO, permissão) e manda o back e o front em paralelo.
-- **Não leia antes de delegar.** Quem descobre o código é o agente. A tarefa vai curta, em até ~15 linhas: o objetivo, o critério de pronto, o que não tocar e no máximo 3 caminhos de partida. Entram as decisões que o dono já tomou; o que se descobre no código, não.
+- **Não leia antes de delegar.** Quem descobre o código é o agente. A tarefa vai curta, em até ~15 linhas: o objetivo, o critério de pronto, o que não tocar e no máximo 3 caminhos de partida. Entram as decisões que o dono já tomou; o que se descobre no código, não. Para escrever a tarefa e conferir o retorno, use a skill `delegar`.
 - **Segredo não sai.** Chaves de integração, tokens, senhas, certificados e `.env` nunca vão na tarefa de um agente nem são lidos por ele; o resto é regra de negócio. Código em que um erro perde dados vai com testes e passa pelo `revisor`.
 - O que volta é conferido no diff e pela prova dos testes (ver "Pronto é com prova") antes do commit.
-- **Revisão por parte, não no fim da entrega.** Quando uma parte precisa do `revisor`, ele lê o diff só dela, assim que ela termina e antes das partes que dependem dela. O defeito aparece cedo, ninguém constrói em cima dele, e o revisor lê pouco.
+- **Revisão por parte, não no fim da entrega.** Quando uma parte precisa do `revisor`, ele lê o diff só dela, assim que ela termina e antes das partes que dependem dela. O defeito aparece cedo, ninguém constrói em cima dele, e o revisor lê pouco. Depois de corrigir o que ele achou, peça a re-revisão só do diff da correção; código que não pode falhar vai em modo adversarial.
 - **O Gemini divide o trabalho, não o repete.** Ele roda no plano do dono, sem gastar o limite do Claude: é isso que ele economiza. O executor se escolhe pelo risco e pela complexidade da parte, não por regra fixa. Ele roda pelo `agy` do Antigravity, sem interação (`agy -p "<tarefa>"`), no diretório da parte: para ler, com `--mode plan`; para implementar, num worktree próprio com `--mode accept-edits`, que deixa editar e nega todo comando. Nunca com `--dangerously-skip-permissions`. Quem roda o check do que ele fez é o orquestrador, e grava a saída num registro. A tarefa vai como a de qualquer agente: curta, sem segredo, com o critério de pronto. O que ele entrega passa pelo mesmo crivo do diff e dos testes. Não há segunda revisão por outro modelo.
 - Worker do Orca só quando a tarefa precisa de workspace próprio por mais tempo que uma sessão.
 
@@ -156,7 +156,7 @@ Este arquivo é a fonte única das instruções do dono. Ele mora no repositóri
 - **Dados.** Antes de qualquer operação destrutiva (DELETE amplo, DROP, TRUNCATE, `rm -rf`, `reset --hard`, `push --force`, `down -v`), confira o alvo exato e garanta um backup verificado. O pedido autoriza a operação; não dispensa o backup.
 - **Segredo** nunca em código, log, commit ou mensagem.
 - **Pedido de análise** autoriza ler e recomendar, não mudar.
-- **Decisão de uma via** (banco, autenticação, contrato público, fornecedor difícil de trocar) ou que muda custo ou prazo: recomende com a razão e deixe o dono decidir.
+- **Decisão de uma via** (banco, autenticação, contrato público, fornecedor difícil de trocar) ou que muda custo ou prazo: recomende com a razão e deixe o dono decidir. Quando a escolha não for óbvia, passe-a antes pela skill `painel`.
 
 ## O que é só do dono
 
