@@ -1,6 +1,6 @@
 ---
 name: explorador
-description: Reserva do agente gemini para leitura. Use só quando o gemini voltar BLOQUEADO ou falhar; perguntas sobre o código vão primeiro para o gemini, em modo leitura. Acha onde e como algo funciona no projeto atual e devolve só a conclusão. Só leitura.
+description: Reserva do agente gemini no papel de explorar o código. Use quando o gemini voltar BLOQUEADO ou falhar. Acha onde e como algo funciona no projeto atual e devolve só a conclusão. Só leitura.
 tools: Read, Grep, Glob
 model: haiku
 ---

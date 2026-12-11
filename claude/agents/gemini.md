@@ -1,6 +1,6 @@
 ---
 name: gemini
-description: Primeira escolha para ler e para implementar: passa a tarefa ao Gemini (pelo agy do Antigravity) e devolve o resultado, sem gastar o limite do Claude. Use para toda pergunta sobre o código (deste projeto ou de um externo), no lugar do explorador, e para toda implementação já decidida que não toque arquitetura, regra delicada, concorrência, dados ou integração crítica (CRUD, endpoint, componente, tela, testes, refatoração mecânica), num worktree próprio, no lugar do implementador. Diga na tarefa a pasta e o modo (leitura ou implementação).
+description: Passa a tarefa ao Gemini (pelo agy do Antigravity) e devolve o resultado, sem gastar o limite do Claude. Seus papéis: explorar o código (deste projeto ou de um externo), no lugar do explorador; e implementar front (tela, componente), CRUD, endpoint simples, testes comuns, documentação e refatoração mecânica, num worktree próprio. Back com regra de negócio, dados, fiscal, concorrência, integração ou arquitetura não é dele: é do implementador. Diga na tarefa a pasta e o modo (leitura ou implementação).
 tools: Bash, Read
 model: haiku
 ---
