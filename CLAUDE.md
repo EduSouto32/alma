@@ -108,10 +108,12 @@ Quem faz o quê:
 | Tarefa | Quem |
 |---|---|
 | Pergunta sobre o código que pede abrir mais de 2 ou 3 arquivos | `explorador`; pergunta grande vira vários, em paralelo, um por assunto |
-| Implementação já decidida | `implementador`, um por parte (ver "Tamanho da tarefa") |
-| Testes novos | `testador` |
+| Leitura do projeto inteiro ou de arquivos muito grandes | Gemini, só leitura; devolve só a conclusão |
+| Implementação já decidida e bem delimitada: CRUD, endpoint, componente, testes | Gemini, num worktree próprio, um por parte |
+| Implementação já decidida que toca arquitetura, regra delicada, concorrência, dados ou integração crítica | `implementador`, um por parte (ver "Tamanho da tarefa") |
+| Testes novos de código em que um erro perde dados | `testador` |
 | Revisão de um diff grande | `revisor` |
-| Pequeno (poucas linhas), sutil ou de arquitetura | o próprio orquestrador |
+| Direção, divisão das tarefas e conferência dos diffs e dos testes; o pequeno (poucas linhas), o sutil e a arquitetura | o próprio orquestrador |
 
 - **Vários implementadores pequenos, não um grande.** Uma entrega se divide em partes que se entregam sozinhas, cada uma para um `implementador` com a tarefa enxuta dela. O que não depende de outra parte roda em paralelo; o que depende, em sequência, com o resultado da anterior. Partes em paralelo nunca mexem nos mesmos arquivos; quando o build ou os testes de uma atrapalham os da outra (o mesmo projeto .NET, por exemplo), cada uma roda num worktree próprio (`isolation: "worktree"`) e o orquestrador junta.
 - **Tamanho da tarefa:** cada parte cabe em um caso de uso ou uma camada, e num diff que se revisa de uma sentada (em torno de 10 arquivos). A primeira parte muda o domínio e o que quebra de imediato; as seguintes, um caso de uso cada, cada uma com o seu registro de testes. Tarefa que se descreve com "e" ("o job e as etapas") já são duas partes.
@@ -120,6 +122,7 @@ Quem faz o quê:
 - **Segredo não sai.** Chaves de integração, tokens, senhas, certificados e `.env` nunca vão na tarefa de um agente nem são lidos por ele; o resto é regra de negócio. Código em que um erro perde dados vai com testes e passa pelo `revisor`.
 - O que volta é conferido no diff e pela prova dos testes (ver "Pronto é com prova") antes do commit.
 - **Revisão por parte, não no fim da entrega.** Quando uma parte precisa do `revisor`, ele lê o diff só dela, assim que ela termina e antes das partes que dependem dela. O defeito aparece cedo, ninguém constrói em cima dele, e o revisor lê pouco.
+- **O Gemini divide o trabalho, não o repete.** Ele roda no plano do dono, sem gastar o limite do Claude: é isso que ele economiza. O executor se escolhe pelo risco e pela complexidade da parte, não por regra fixa. O Gemini CLI roda sem interação (`gemini -p`) no diretório da parte: para ler, com `--approval-mode plan`; para implementar, num worktree próprio com `--approval-mode auto_edit`, que deixa editar e não deixa rodar comando. Numa pasta que o Gemini não marcou como confiável, ele ignora esse modo e volta ao padrão. Quem roda o check do que ele fez é o orquestrador, e grava a saída num registro. A tarefa vai como a de qualquer agente: curta, sem segredo, com o critério de pronto. O que ele entrega passa pelo mesmo crivo do diff e dos testes. Não há segunda revisão por outro modelo.
 - Worker do Orca só quando a tarefa precisa de workspace próprio por mais tempo que uma sessão.
 
 ## Sessões
@@ -128,11 +131,11 @@ Uma sessão por assunto, e numa entrega de várias fases (uma ADR em entregas, p
 
 ## Este padrão vale em todo agente e toda conta
 
-Este arquivo é a fonte única das instruções do dono. Ele mora no repositório **alma** (o original é github.com/EduSouto32/alma; quem adota a alma usa um fork), clonado em `~/alma`, que leva este padrão, os agentes e a sincronização para qualquer máquina. Todo agente de IA que o dono usar (Claude em qualquer conta, Codex, Gemini, Antigravity, Copilot, OpenCode ou o que ele instalar depois) tem que seguir exatamente estes conceitos e padrões, para a qualidade ser a mesma em qualquer lugar.
+Este arquivo é a fonte única das instruções do dono. Ele mora no repositório **alma** (o original é github.com/EduSouto32/alma; quem adota a alma usa um fork), clonado em `~/alma`, que leva este padrão, os agentes e a sincronização para qualquer máquina. Todo agente de IA que o dono usar (Claude em qualquer conta, Codex, Gemini, Antigravity, Copilot ou o que ele instalar depois) tem que seguir exatamente estes conceitos e padrões, para a qualidade ser a mesma em qualquer lugar.
 
 - `node ~/alma/padroes/sincronizar.mjs` copia este arquivo para as instruções globais de cada agente instalado, liga cada conta do Claude a ele e aos agentes da alma, e roda sozinho ao começar qualquer sessão do Claude. Ele é silencioso quando está tudo certo.
 - Se você perceber um agente de IA ou uma conta sem estas instruções (um agente novo, um perfil novo do Orca, uma ferramenta que o script ainda não conhece): acrescente o destino em `~/alma/padroes/destinos.mjs`, rode `npm test` e o script na alma, e diga ao dono numa linha o que foi coberto.
-- Para mudar o padrão, mude só este arquivo (ou os agentes em `~/alma/claude/agents` e `~/alma/opencode`) e faça commit e push na alma. As cópias nos outros agentes são geradas; nunca edite uma cópia. O que é só do dono vai no `EU.md`, que fica fora do Git. O repositório é público: nada de segredo, nome de cliente ou caminho de projeto ali.
+- Para mudar o padrão, mude só este arquivo (ou os agentes em `~/alma/claude/agents`) e faça commit e push na alma. As cópias nos outros agentes são geradas; nunca edite uma cópia. O que é só do dono vai no `EU.md`, que fica fora do Git. O repositório é público: nada de segredo, nome de cliente ou caminho de projeto ali.
 
 ## Leis de trabalho
 
