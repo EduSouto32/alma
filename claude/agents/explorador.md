@@ -1,6 +1,6 @@
 ---
 name: explorador
-description: Acha onde e como algo funciona no projeto atual e devolve só a conclusão. Use antes de especificar ou mudar qualquer coisa, para não ler arquivos inteiros no modelo caro. Só leitura. Prefira-o ao general-purpose para perguntas sobre o código. Para ler o projeto inteiro, um repositório externo ou arquivos muito grandes, use o agente gemini.
+description: Reserva do agente gemini para leitura. Use só quando o gemini voltar BLOQUEADO ou falhar; perguntas sobre o código vão primeiro para o gemini, em modo leitura. Acha onde e como algo funciona no projeto atual e devolve só a conclusão. Só leitura.
 tools: Read, Grep, Glob
 model: haiku
 ---

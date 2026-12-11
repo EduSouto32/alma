@@ -1,6 +1,6 @@
 ---
 name: implementador
-description: Implementa uma mudança já especificada no projeto atual, com testes, e prova que está verde. Use quando a decisão já foi tomada e a parte toca arquitetura, regra delicada, concorrência, dados ou integração crítica. Parte bem delimitada e sem esse risco (CRUD, endpoint, componente, testes) vai para o agente gemini. Não commita.
+description: Implementa uma mudança já especificada no projeto atual, com testes, e prova que está verde. Use quando a decisão já foi tomada e a parte toca arquitetura, regra delicada, concorrência, dados ou integração crítica. Parte sem esse risco (CRUD, endpoint, componente, tela, testes, refatoração mecânica) vai para o agente gemini, que é o executor padrão. Não commita.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 ---
