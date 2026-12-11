@@ -1,7 +1,9 @@
 // Resume o estado e a atividade de um subagente a partir do meta.json e da transcrição .jsonl. Função pura.
+import { acaoDaFerramenta } from "./acaoDaFerramenta.mjs";
 
 const LIMITE_INTERROMPIDO_MS = 15 * 60 * 1000;
 const LIMITE_TEXTO = 4000;
+const ULTIMAS_ACOES = 3;
 
 /** @returns {number | null} */
 function timestampEmMs(valor) {
@@ -54,6 +56,7 @@ export function resumoDoAgente({ meta, linhas, agora }) {
   let ferramentas = 0;
   let tarefaEncontrada = null;
   let ultimoTextoAssistant = "";
+  const acoes = [];
 
   if (typeof linhas === "string" && linhas.length > 0) {
     for (const linhaBruta of linhas.split(/\r?\n/)) {
@@ -87,6 +90,8 @@ export function resumoDoAgente({ meta, linhas, agora }) {
             if (!bloco || typeof bloco !== "object") continue;
             if (bloco.type === "tool_use") {
               ferramentas += 1;
+              const acao = acaoDaFerramenta(bloco);
+              if (acao) acoes.push(acao);
             } else if (bloco.type === "text" && typeof bloco.text === "string" && bloco.text.trim()) {
               textosDoTurno.push(bloco.text);
             }
@@ -125,5 +130,6 @@ export function resumoDoAgente({ meta, linhas, agora }) {
     ferramentas,
     tarefa,
     retorno,
+    acoes: acoes.slice(-ULTIMAS_ACOES),
   };
 }

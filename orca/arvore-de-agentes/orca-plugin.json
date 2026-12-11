@@ -11,6 +11,9 @@
   "contributes": {
     "panels": [
       { "id": "arvore", "title": "Árvore de agentes", "icon": "blocks", "entry": "src/panel.html" }
+    ],
+    "commands": [
+      { "id": "arvore.abrirJanela", "title": "Abrir árvore de agentes em janela" }
     ]
   },
   "capabilities": []

@@ -56,6 +56,11 @@ test("agente pronto extrai metadados, tempos em ms, contagem de ferramentas, tar
     ferramentas: 3,
     tarefa: "Implemente o módulo de sessão.",
     retorno: "Pronto. Todos os testes passaram.",
+    acoes: [
+      { ferramenta: "Read", alvo: "" },
+      { ferramenta: "Write", alvo: "" },
+      { ferramenta: "Bash", alvo: "" },
+    ],
   });
 });
 
@@ -170,6 +175,7 @@ test("meta sem jsonl devolve tempos nulos, textos vazios e estado coerente", () 
     ferramentas: 0,
     tarefa: "",
     retorno: "",
+    acoes: [],
   });
 
   const resumoFinalizado = resumoDoAgente({

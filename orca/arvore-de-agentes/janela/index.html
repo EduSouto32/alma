@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Árvore de agentes</title>
+  <link rel="stylesheet" href="./janela.css">
+</head>
+<body>
+  <header class="barra">
+    <h1 class="titulo">Árvore de agentes</h1>
+    <nav class="faixa-chips" id="faixa-chips" aria-label="Sessões"></nav>
+  </header>
+
+  <main class="area-principal">
+    <section class="quadro" id="quadro" aria-label="Quadro da árvore de agentes">
+      <div class="palco" id="palco">
+        <svg class="camada-curvas" id="camada-curvas" aria-hidden="true"></svg>
+        <div class="camada-cartoes" id="camada-cartoes"></div>
+      </div>
+
+      <div class="aviso-erro" id="aviso-erro" role="alert" hidden>
+        <span class="aviso-erro-texto" id="aviso-erro-texto"></span>
+        <button type="button" class="botao-secundario" id="botao-tentar-aviso">Tentar de novo</button>
+      </div>
+
+      <div class="estado-tela" id="estado-tela" role="status" aria-live="polite" hidden>
+        <p class="estado-mensagem" id="estado-mensagem"></p>
+        <button type="button" class="botao-secundario" id="botao-tentar-estado" hidden>Tentar de novo</button>
+      </div>
+
+      <div class="controles-quadro" data-sem-pan>
+        <button type="button" class="botao-ajustar" id="botao-ajustar" title="Enquadrar árvore">Ajustar</button>
+      </div>
+    </section>
+
+    <aside class="gaveta" id="gaveta" aria-label="Detalhes do agente" hidden></aside>
+  </main>
+
+  <script type="module" src="./janela.js"></script>
+</body>
+</html>
