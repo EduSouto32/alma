@@ -101,15 +101,15 @@ Revise a árvore de arquivos que você criou como se fosse o revisor mais exigen
 
 O que mais gasta o limite de uso é o contexto do orquestrador (a sessão com quem o dono conversa), reenviado a cada mensagem; o preço do modelo vem depois. O orquestrador decide, divide e confere; quem lê muito e escreve volume são os agentes. Use-os sozinho, sem pedir ao dono. Esta seção vale mais que o aviso genérico da ferramenta de agentes para não abrir agente sem pedido.
 
-Os agentes (`~/.claude/agents`): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai num arquivo). O explorador e o revisor não têm terminal. Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais. Elas levam só o que não se descobre olhando o código: regras de segurança e permissão, nomes de mecanismos do domínio e o comando de check. Estrutura, pastas e onde ficam os testes, o agente descobre no código; escritos no agente, ficam velhos.
+Os agentes (`~/.claude/agents`): `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai num arquivo), `gemini` (Haiku, só repassa a tarefa ao Gemini pelo `agy` e devolve o resultado). O explorador e o revisor não têm terminal. Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais. Elas levam só o que não se descobre olhando o código: regras de segurança e permissão, nomes de mecanismos do domínio e o comando de check. Estrutura, pastas e onde ficam os testes, o agente descobre no código; escritos no agente, ficam velhos.
 
 Quem faz o quê:
 
 | Tarefa | Quem |
 |---|---|
 | Pergunta sobre o código que pede abrir mais de 2 ou 3 arquivos | `explorador`; pergunta grande vira vários, em paralelo, um por assunto |
-| Leitura do projeto inteiro ou de arquivos muito grandes | Gemini, só leitura; devolve só a conclusão |
-| Implementação já decidida e bem delimitada: CRUD, endpoint, componente, testes | Gemini, num worktree próprio, um por parte |
+| Leitura do projeto inteiro, de um repositório externo ou de arquivos muito grandes | `gemini`, modo leitura; devolve só a conclusão |
+| Implementação já decidida e bem delimitada: CRUD, endpoint, componente, testes | `gemini`, modo implementação, num worktree próprio, um por parte |
 | Implementação já decidida que toca arquitetura, regra delicada, concorrência, dados ou integração crítica | `implementador`, um por parte (ver "Tamanho da tarefa") |
 | Testes novos de código em que um erro perde dados | `testador` |
 | Revisão de um diff grande | `revisor` |
@@ -122,7 +122,7 @@ Quem faz o quê:
 - **Segredo não sai.** Chaves de integração, tokens, senhas, certificados e `.env` nunca vão na tarefa de um agente nem são lidos por ele; o resto é regra de negócio. Código em que um erro perde dados vai com testes e passa pelo `revisor`.
 - O que volta é conferido no diff e pela prova dos testes (ver "Pronto é com prova") antes do commit.
 - **Revisão por parte, não no fim da entrega.** Quando uma parte precisa do `revisor`, ele lê o diff só dela, assim que ela termina e antes das partes que dependem dela. O defeito aparece cedo, ninguém constrói em cima dele, e o revisor lê pouco. Depois de corrigir o que ele achou, peça a re-revisão só do diff da correção; código que não pode falhar vai em modo adversarial.
-- **O Gemini divide o trabalho, não o repete.** Ele roda no plano do dono, sem gastar o limite do Claude: é isso que ele economiza. O executor se escolhe pelo risco e pela complexidade da parte, não por regra fixa. Ele roda pelo `agy` do Antigravity, sem interação (`agy -p "<tarefa>"`), no diretório da parte: para ler, com `--mode plan`; para implementar, num worktree próprio com `--mode accept-edits`, que deixa editar e nega todo comando. Nunca com `--dangerously-skip-permissions`. Quem roda o check do que ele fez é o orquestrador, e grava a saída num registro. A tarefa vai como a de qualquer agente: curta, sem segredo, com o critério de pronto. O que ele entrega passa pelo mesmo crivo do diff e dos testes. Não há segunda revisão por outro modelo.
+- **O Gemini divide o trabalho, não o repete.** Ele roda no plano do dono, sem gastar o limite do Claude: é isso que ele economiza. O executor se escolhe pelo risco e pela complexidade da parte, não por regra fixa. Chame-o pelo agente `gemini`, nunca montando o comando à mão: ele roda o `agy` do Antigravity sem interação, no diretório da parte, em modo leitura (`--mode plan`) ou implementação (num worktree próprio, `--mode accept-edits`, que deixa editar e nega todo comando), e nunca com `--dangerously-skip-permissions`. Antes de abrir o `explorador` para ler muito ou o `implementador` para uma parte delimitada, confira se o caso não é do `gemini`. Quem roda o check do que ele fez é o orquestrador, e grava a saída num registro. A tarefa vai como a de qualquer agente: curta, sem segredo, com o critério de pronto. O que ele entrega passa pelo mesmo crivo do diff e dos testes. Não há segunda revisão por outro modelo.
 - Worker do Orca só quando a tarefa precisa de workspace próprio por mais tempo que uma sessão.
 
 ## Sessões
