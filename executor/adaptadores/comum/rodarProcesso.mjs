@@ -23,7 +23,8 @@ function rejeitarComORegistroFechado(arquivo, erro, rejeitar) {
 /**
  * @typedef {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} SaidaDoProcesso
  * O stdout em memória para no teto (o registro em disco guarda tudo); cortado, ele deixa de ser JSON e vira erro de resposta.
- * Depois do kill, se os streams não fecharem em PRAZO_DE_ENCERRAMENTO_EM_MS, eles são destruídos e a promise resolve com prazoEsgotado.
+ * Depois do kill, a promise só resolve com a resposta do `matar` (a árvore inteira, não só o filho), para ninguém mexer na pasta com um neto
+ * ainda escrevendo. Se ela ou o fim dos streams não vierem em PRAZO_DE_ENCERRAMENTO_EM_MS, os streams são destruídos e a promise resolve mesmo assim.
  * O sinal, ao abortar, mata a árvore como no prazo (sem prazoEsgotado); um sinal já abortado nem inicia o processo (codigo null).
  * `entrada`, se dada, vai ao stdin e o fecha; se o processo sair sem ler tudo (EPIPE, ou EOF no Windows), isso não é falha: o código e a saída dizem o que houve.
  * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, entrada?: string, sinal?: AbortSignal, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number, iniciar?: typeof spawn, matar?: typeof matarArvore }} pedido
@@ -62,7 +63,11 @@ export function rodarProcesso({
     let encerrado = false;
     let falha = null;
     let temporizadorDoEncerramento = null;
+    let morte = null;
 
+    const matarAArvore = () => {
+      morte ??= Promise.resolve(matar(filho));
+    };
     const concluir = (codigo) => {
       if (encerrado) return;
       encerrado = true;
@@ -88,13 +93,13 @@ export function rodarProcesso({
     };
     const aoAbortar = () => {
       if (saiu) return;
-      matar(filho);
+      matarAArvore();
       armarEncerramento();
     };
     const temporizadorDoPrazo = setTimeout(() => {
       if (saiu) return;
       prazoEsgotado = true;
-      matar(filho);
+      matarAArvore();
       armarEncerramento();
     }, prazoEmMs);
 
@@ -102,7 +107,7 @@ export function rodarProcesso({
       filho.stdin.on("error", (erro) => {
         if (erro.code !== "EPIPE" && erro.code !== "EOF") {
           falha ??= erro;
-          if (!saiu) matar(filho); // se já saiu, não há o que matar
+          if (!saiu) matarAArvore(); // se já saiu, não há o que matar
         }
       });
       filho.stdin.end(entrada);
@@ -119,7 +124,7 @@ export function rodarProcesso({
       filho.stdout.unpipe(arquivo);
       filho.stderr.unpipe(arquivo);
       filho.stderr.resume();
-      matar(filho);
+      matarAArvore();
     });
     filho.on("error", (erro) => {
       falha ??= erro;
@@ -132,7 +137,10 @@ export function rodarProcesso({
       armarEncerramento();
     });
     // "close" só vem depois do fim de stdout e stderr, então o registro já tem tudo.
-    filho.on("close", concluir);
+    filho.on("close", async (codigo) => {
+      if (morte) await morte;
+      concluir(codigo);
+    });
     sinal?.addEventListener("abort", aoAbortar, { once: true });
   });
 }
