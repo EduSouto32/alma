@@ -13,7 +13,7 @@ import {
 import { ESQUEMA_DA_RESPOSTA } from "../comum/esquemaDaResposta.mjs";
 import { AVISO_FIXO } from "./avisoFixo.mjs";
 import { CONFIGURACAO_PRIVADA, MODELO_PRIVADO } from "./configuracaoPrivada.mjs";
-import { ErroDeOpencodeNaoEncontrado, ErroDePapelDeEscritaDoOpencode } from "./errosDoOpencode.mjs";
+import { ErroDeLimiteGratisDoOpencode, ErroDeOpencodeNaoEncontrado, ErroDePapelDeEscritaDoOpencode } from "./errosDoOpencode.mjs";
 import { rodarNoOpencode } from "./rodarNoOpencode.mjs";
 
 const leitura = { papel: "explorar", tarefa: "Onde fica X?", pronto: "A lista com caminho e linha.", partida: ["src/"] };
@@ -87,9 +87,8 @@ test("roda com argumentos e ambiente exatos do modo privado, entrada fechada e a
     assert.equal(pedido.registro, registro);
     assert.equal(pedido.entrada, undefined);
 
-    assert.deepEqual(pedido.argumentos.slice(0, 6), ["run", "--pure", "--format", "json", "-m", MODELO_PRIVADO]);
-    assert.equal(pedido.argumentos.length, 7);
-    const prompt = pedido.argumentos[6];
+    assert.deepEqual(pedido.argumentos.slice(0, -1), ["run", "--pure", "--format", "json", "--print-logs", "--log-level", "ERROR", "-m", MODELO_PRIVADO]);
+    const prompt = pedido.argumentos.at(-1);
     assert.ok(prompt.startsWith(AVISO_FIXO));
     assert.ok(prompt.includes(JSON.stringify(ESQUEMA_DA_RESPOSTA)));
 
@@ -105,7 +104,8 @@ test("roda com argumentos e ambiente exatos do modo privado, entrada fechada e a
     assert.equal(configuracao.permission.webfetch, "deny");
     assert.equal(pedido.ambiente.PATH, "/usr/bin");
     const chavesOpencode = Object.keys(pedido.ambiente).filter((chave) => /^opencode_/i.test(chave));
-    assert.deepEqual(chavesOpencode, ["OPENCODE_CONFIG_CONTENT"]);
+    assert.deepEqual(chavesOpencode.sort(), ["OPENCODE_CONFIG_CONTENT", "OPENCODE_DISABLE_CLAUDE_CODE", "OPENCODE_DISABLE_EXTERNAL_SKILLS", "OPENCODE_DISABLE_PROJECT_CONFIG"]);
+    assert.equal(pedido.ambiente.PWD, pasta);
 
     await assert.rejects(stat(pastaDeConfigDurante), { code: "ENOENT" });
   }));
@@ -245,8 +245,45 @@ test("falha ao ler o status depois do erro não esconde o erro original: a mensa
 test("repassa o sinal e usa o prazo padrão de 600_000 ms", () =>
   comRegistro(async (pasta, registro) => {
     const { executar, chamadas } = executorFalso(sucesso);
-    const sinal = new AbortController().signal;
-    await rodarNoOpencode(leitura, { pasta, registro, comando: "/bin/opencode", sinal, executarProcesso: executar, lerStatus: async () => "" });
-    assert.equal(chamadas[0].sinal, sinal);
+    const controle = new AbortController();
+    await rodarNoOpencode(leitura, { pasta, registro, comando: "/bin/opencode", sinal: controle.signal, executarProcesso: executar, lerStatus: async () => "" });
+    assert.equal(chamadas[0].sinal.aborted, false);
+    controle.abort();
+    assert.equal(chamadas[0].sinal.aborted, true);
     assert.equal(chamadas[0].prazoEmMs, 600_000);
+  }));
+
+test("cota grátis esgotada aborta na hora, mesmo com a mensagem partida em dois pedaços", () =>
+  comRegistro(async (pasta, registro) => {
+    const { executar } = executorFalso(async ({ aoLerStderr, sinal }) => {
+      aoLerStderr('level=ERROR error="AI_APICallError: Free usage li');
+      assert.equal(sinal.aborted, false);
+      aoLerStderr("mit reached. Free models...");
+      assert.equal(sinal.aborted, true);
+      return { codigo: null, stdout: "", prazoEsgotado: false };
+    });
+    await assert.rejects(
+      rodarNoOpencode(leitura, { pasta, registro, comando: "/bin/opencode", executarProcesso: executar, lerStatus: async () => "" }),
+      (erro) => erro instanceof ErroDeLimiteGratisDoOpencode && erro.registro === registro,
+    );
+  }));
+
+test("se a resposta já tinha saído quando a cota acabou, ela vale", () =>
+  comRegistro(async (pasta, registro) => {
+    const { executar } = executorFalso(async ({ aoLerStderr }) => {
+      aoLerStderr("Free usage limit reached");
+      return sucesso;
+    });
+    const resultado = await rodarNoOpencode(leitura, { pasta, registro, comando: "/bin/opencode", executarProcesso: executar, lerStatus: async () => "" });
+    assert.equal(resultado.status, "PRONTO");
+  }));
+
+test("outro erro no stderr não aborta: a resposta vale", () =>
+  comRegistro(async (pasta, registro) => {
+    const { executar } = executorFalso(async ({ aoLerStderr }) => {
+      aoLerStderr("level=ERROR Service Unavailable");
+      return sucesso;
+    });
+    const resultado = await rodarNoOpencode(leitura, { pasta, registro, comando: "/bin/opencode", executarProcesso: executar, lerStatus: async () => "" });
+    assert.equal(resultado.status, "PRONTO");
   }));

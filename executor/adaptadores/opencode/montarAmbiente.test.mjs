@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { CONFIGURACAO_PRIVADA } from "./configuracaoPrivada.mjs";
 import { montarAmbiente } from "./montarAmbiente.mjs";
 
-test("define XDG_CONFIG_HOME e OPENCODE_CONFIG_CONTENT do modo privado e remove toda OPENCODE_* herdada", () => {
+test("define XDG_CONFIG_HOME e OPENCODE_CONFIG_CONTENT do modo privado e troca toda OPENCODE_* herdada pelo isolamento", () => {
   const base = {
     PATH: "/usr/bin",
     HOME: "/home/dev",
@@ -16,7 +16,7 @@ test("define XDG_CONFIG_HOME e OPENCODE_CONFIG_CONTENT do modo privado e remove 
     opencode_api_key: "segredo",
     VAZIA: undefined,
   };
-  const ambiente = montarAmbiente({ pastaDeConfig: "/tmp/vazia", ambienteBase: base });
+  const ambiente = montarAmbiente({ pasta: "/parte", pastaDeConfig: "/tmp/vazia", ambienteBase: base });
 
   assert.equal(ambiente.PATH, "/usr/bin");
   assert.equal(ambiente.HOME, "/home/dev");
@@ -26,6 +26,12 @@ test("define XDG_CONFIG_HOME e OPENCODE_CONFIG_CONTENT do modo privado e remove 
   assert.deepEqual(JSON.parse(ambiente.OPENCODE_CONFIG_CONTENT), CONFIGURACAO_PRIVADA);
 
   const chavesOpencode = Object.keys(ambiente).filter((chave) => /^opencode_/i.test(chave));
-  assert.deepEqual(chavesOpencode, ["OPENCODE_CONFIG_CONTENT"]);
+  assert.deepEqual(chavesOpencode.sort(), ["OPENCODE_CONFIG_CONTENT", "OPENCODE_DISABLE_CLAUDE_CODE", "OPENCODE_DISABLE_EXTERNAL_SKILLS", "OPENCODE_DISABLE_PROJECT_CONFIG"]);
   assert.equal(base.OPENCODE_CONFIG, "/etc/opencode.json");
+});
+
+// O OpenCode abre o PWD, não o cwd do processo: com o PWD do terminal ele lia o checkout principal no lugar do worktree ou do clone.
+test("o PWD é sempre a pasta da parte, nunca o do terminal que chamou", () => {
+  const ambiente = montarAmbiente({ pasta: "/parte", pastaDeConfig: "/c", ambienteBase: { PWD: "/projeto", Pwd: "/projeto", OLDPWD: "/antes" } });
+  assert.deepEqual(Object.entries(ambiente).filter(([chave]) => /pwd$/i.test(chave)), [["PWD", "/parte"]]);
 });

@@ -344,3 +344,16 @@ async function capturarOpcoesDoSpawn(pasta, registro, ambiente) {
   await promessa;
   return opcoesRecebidas;
 }
+
+test("aoLerStderr recebe o stderr enquanto o processo roda, e ele continua indo para o registro", () =>
+  comPasta(async (pasta, registro) => {
+    const controle = new AbortController();
+    const inicio = Date.now();
+    const saida = await rodarProcesso({
+      ...node('console.error("acabou a cota"); setTimeout(() => {}, 60_000)'), cwd: pasta, registro, prazoEmMs: 50_000, sinal: controle.signal,
+      aoLerStderr: (pedaco) => { if (pedaco.includes("acabou")) controle.abort(); },
+    });
+    assert.equal(saida.prazoEsgotado, false);
+    assert.ok(Date.now() - inicio < 40_000);
+    assert.match(await readFile(registro, "utf8"), /acabou a cota/);
+  }));

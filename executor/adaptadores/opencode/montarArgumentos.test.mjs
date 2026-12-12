@@ -13,6 +13,7 @@ test("monta os argumentos exatos com --pure, --format json, modelo privado fixo 
     "run",
     "--pure",
     "--format", "json",
+    "--print-logs", "--log-level", "ERROR",
     "-m", MODELO_PRIVADO,
     promptBase,
   ]);

@@ -101,21 +101,34 @@ Revise a árvore de arquivos que você criou como se fosse o revisor mais exigen
 
 O que mais gasta o limite de uso é o contexto do orquestrador (a sessão com quem o dono conversa), reenviado a cada mensagem; o preço do modelo vem depois. O orquestrador decide, divide e confere; quem lê muito e escreve volume são os agentes. Use-os sozinho, sem pedir ao dono. Esta seção vale mais que o aviso genérico da ferramenta de agentes para não abrir agente sem pedido.
 
-Os agentes (`~/.claude/agents`): `explorador` (Haiku, só leitura; reserva do `gemini` para explorar), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai num arquivo), `gemini` (Haiku, só repassa a tarefa ao Gemini pelo `agy` e devolve o resultado), `opencode` (Haiku, só repassa uma pergunta de leitura ao OpenCode com um modelo grátis; nunca implementa, porque não tem sandbox do sistema. Modo privado, que não guarda os dados, para qualquer código; modo público, que a NVIDIA registra, só para material público: repositório público, documentação e web). O explorador e o revisor não têm terminal. Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais. Elas levam só o que não se descobre olhando o código: regras de segurança e permissão, nomes de mecanismos do domínio e o comando de check. Estrutura, pastas e onde ficam os testes, o agente descobre no código; escritos no agente, ficam velhos.
+Os agentes (`~/.claude/agents`): `explorador` (Haiku, só leitura; reserva do Gemini e do OpenCode para explorar), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai num arquivo). O explorador e o revisor não têm terminal. Um projeto pode ter versões próprias em `.claude/agents/`, que valem mais que as globais. Elas levam só o que não se descobre olhando o código: regras de segurança e permissão, nomes de mecanismos do domínio e o comando de check. Estrutura, pastas e onde ficam os testes, o agente descobre no código; escritos no agente, ficam velhos.
+
+O Gemini e o OpenCode não são agentes: chame-os direto, sem nenhum modelo no meio, sempre por este comando e nunca montando o do `agy` ou o do `opencode` à mão:
+
+```
+node ~/alma/executor/chamar.mjs <gemini|opencode> --modo <modo> --pasta <pasta> --tarefa <arquivo>
+```
+
+Grave a tarefa num arquivo fora do projeto, rode em segundo plano (a chamada leva até 10 minutos) e em paralelo quando forem várias. A saída é a resposta e as linhas STATUS, ARQUIVOS, VERIFICAÇÃO (com o registro) e PENDENTE; abra o registro só se ela não bastar. Os modos:
+
+- `gemini --modo leitura`: explora a pasta. O terminal dele é liberado, mas preso à pasta pelo sandbox.
+- `gemini --modo implementacao`: escreve, só num worktree próprio da parte, criado antes com `git worktree add`; o checkout principal é recusado. Ele não roda build, testes nem git.
+- `opencode --modo leitura`: lê qualquer código, com um modelo grátis que não guarda os dados. Só acha arquivo pelo nome; não busca por conteúdo. Nunca implementa, porque não tem sandbox do sistema. Se a cota grátis acabar, volta BLOQUEADO na hora: mande a pergunta ao `gemini`.
+- `opencode --modo publico`: lê páginas da web (sem `--pasta`) ou um clone novo de repositório público do GitHub. A NVIDIA registra tudo: a tarefa não leva código, log nem dado que não seja público.
 
 Quem faz o quê:
 
 | Papel | Quem faz | Reserva, se ele falhar |
 |---|---|---|
-| Explorar o código (pergunta que pede abrir mais de 2 ou 3 arquivos, deste projeto ou de um externo) | `gemini`, modo leitura, e `opencode`, em paralelo: pergunta grande vira várias, divididas entre os dois | `explorador` |
-| Front: tela, componente, estado de tela | `gemini`, modo implementação | `implementador` |
-| CRUD, endpoint simples, testes comuns, documentação, refatoração mecânica | `gemini`, modo implementação | `implementador` |
+| Explorar o código (pergunta que pede abrir mais de 2 ou 3 arquivos, deste projeto ou de um externo) | `gemini` e `opencode`, modo leitura, em paralelo: pergunta grande vira várias, divididas entre os dois | `explorador` |
+| Front: tela, componente, estado de tela | `gemini`, modo implementacao | `implementador` |
+| CRUD, endpoint simples, testes comuns, documentação, refatoração mecânica | `gemini`, modo implementacao | `implementador` |
 | Back com regra de negócio, dados, fiscal, concorrência, integração ou arquitetura | `implementador` | não troca |
 | Testes de código em que um erro perde dados | `testador` | não troca |
 | Revisão do diff, inclusive do que o `gemini` entregou | `revisor` | não troca |
 | Direção, divisão das tarefas e conferência dos diffs e dos testes; o pequeno (poucas linhas) e o sutil | o próprio orquestrador | — |
 
-O orquestrador escolhe o papel da parte; a tabela diz quem a executa. Parte que mistura dois papéis vira duas partes. O `gemini` implementa sempre num worktree próprio (`isolation: "worktree"`), um por parte.
+O orquestrador escolhe o papel da parte; a tabela diz quem a executa. Parte que mistura dois papéis vira duas partes.
 
 **Entrega com três ou mais partes que mudam código roda pelo executor da alma, sem o dono pedir.** Ele é o programa que cumpre as regras abaixo: ondas, worktree por parte, cota, reserva, check e revisor. Com menos partes, ou se o projeto não serve para ele (sem Git, ou com um check que não roda num worktree novo), use os agentes direto e diga ao dono em uma linha por quê.
 
@@ -135,7 +148,7 @@ O orquestrador escolhe o papel da parte; a tabela diz quem a executa. Parte que 
 - **Segredo não sai.** Chaves de integração, tokens, senhas, certificados e `.env` nunca vão na tarefa de um agente nem são lidos por ele; o resto é regra de negócio. Código em que um erro perde dados vai com testes e passa pelo `revisor`.
 - O que volta é conferido no diff e pela prova dos testes (ver "Pronto é com prova") antes do commit.
 - **Revisão por parte, não no fim da entrega.** Quando uma parte precisa do `revisor`, ele lê o diff só dela, assim que ela termina e antes das partes que dependem dela; as que não dependem não esperam a revisão. O defeito aparece cedo, ninguém constrói em cima dele, e o revisor lê pouco. Depois de corrigir o que ele achou, peça a re-revisão só do diff da correção; código que não pode falhar vai em modo adversarial.
-- **O trabalho se divide entre as duas IAs pelo papel.** O Gemini roda no plano do dono, sem gastar o limite do Claude: fica com o volume (ler, telas, o repetitivo). O Claude fica com o que não pode errar e revisa o que o Gemini entrega. Ele divide o trabalho, não o repete. O que o orquestrador sabe de um agente é o que este arquivo diz dele: quando o agente muda, a descrição aqui muda junto. Chame-o pelo agente `gemini`, nunca montando o comando à mão: ele roda o `agy` do Antigravity sem interação, no diretório da parte, em modo leitura (`--mode plan`) ou implementação (num worktree próprio, `--mode accept-edits`), com o terminal liberado mas sempre em `--sandbox`, que o prende à pasta da parte. Quem roda o check do que ele fez é o orquestrador, e grava a saída num registro. A tarefa vai como a de qualquer agente: curta, sem segredo, com o critério de pronto. O que ele entrega passa pelo mesmo crivo do diff e dos testes. Não há segunda revisão por outro modelo.
+- **O trabalho se divide entre as duas IAs pelo papel.** O Gemini roda no plano do dono, sem gastar o limite do Claude: fica com o volume (ler, telas, o repetitivo). O Claude fica com o que não pode errar e revisa o que o Gemini entrega. Ele divide o trabalho, não o repete. O que o orquestrador sabe de um agente é o que este arquivo diz dele: quando o agente muda, a descrição aqui muda junto. Quem roda o check do que o Gemini fez é o orquestrador, e grava a saída num registro. A tarefa vai como a de qualquer agente: curta, sem segredo, com o critério de pronto. O que ele entrega passa pelo mesmo crivo do diff e dos testes. Não há segunda revisão por outro modelo.
 - **A cota decide a troca.** Antes de dividir uma entrega, rode `node ~/alma/padroes/cota.mjs`: ele lê a cota do Claude que o Orca registra e a do Gemini pelo `agy usage`, e diz a decisão (limite de 80% na pior janela). `normal`: a tabela vale. `gemini-no-limite`: explorar fica só com o `opencode`, e os outros papéis do `gemini` vão para a reserva deles. `claude-no-limite`: nenhuma reserva do Claude entra, o que só o Claude faz espera, e o dono recebe numa linha a conta com mais folga que o comando listou. `os-dois-no-limite`: pare e pergunte ao dono. A parada é automática, mas a ordem do dono vale mais: se ele mandar seguir, siga na conta atual até o limite de verdade, sem repetir o aviso a cada parte.
 - Worker do Orca só quando a tarefa precisa de workspace próprio por mais tempo que uma sessão.
 

@@ -1,14 +1,15 @@
-// Monta a lista de argumentos do OpenCode (sem shell). Sempre em --pure, --format json e modelo privado fixo. Função pura.
+// Monta a lista de argumentos do OpenCode (sem shell). Sempre em --pure e --format json, com o modelo do perfil. Função pura.
 import { validarTamanhoDaLinha } from "../comum/validarTamanhoDaLinha.mjs";
-import { MODELO_PRIVADO } from "./configuracaoPrivada.mjs";
+import { PERFIL_PRIVADO } from "./perfisDoOpencode.mjs";
 
-/** @param {{ prompt: string }} entrada @returns {string[]} */
-export function montarArgumentos({ prompt }) {
+/** @param {{ prompt: string, perfil?: import("./perfisDoOpencode.mjs").PerfilDoOpencode }} entrada @returns {string[]} */
+export function montarArgumentos({ prompt, perfil = PERFIL_PRIVADO }) {
   const argumentos = [
     "run",
     "--pure",
     "--format", "json",
-    "-m", MODELO_PRIVADO,
+    "--print-logs", "--log-level", "ERROR", // no stderr: é onde a falta de cota aparece (ver rodarNoOpencode.mjs)
+    "-m", perfil.modelo,
     prompt,
   ];
   validarTamanhoDaLinha("opencode", argumentos);

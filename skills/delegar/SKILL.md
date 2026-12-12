@@ -1,6 +1,6 @@
 ---
 name: delegar
-description: Escreve a tarefa de um agente (explorador, implementador, testador, revisor, Gemini) e confere o que ele devolve. Use antes de mandar trabalho para qualquer agente e quando ele terminar, antes de aceitar o resultado ou pedir retrabalho.
+description: Escreve a tarefa de um agente (explorador, implementador, testador, revisor, Gemini, OpenCode) e confere o que ele devolve. Use antes de mandar trabalho para qualquer agente e quando ele terminar, antes de aceitar o resultado ou pedir retrabalho.
 ---
 
 # Delegar

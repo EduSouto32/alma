@@ -28,12 +28,13 @@ function rejeitarComORegistroFechado(arquivo, erro, rejeitar) {
  * O sinal, ao abortar, mata a árvore como no prazo (sem prazoEsgotado); um sinal já abortado nem inicia o processo (codigo null).
  * `entrada`, se dada, vai ao stdin e o fecha; se o processo sair sem ler tudo (EPIPE, ou EOF no Windows), isso não é falha: o código e a saída dizem o que houve.
  * `ambiente`, se dado, substitui o ambiente do processo filho; sem ele, herda o ambiente atual.
- * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, entrada?: string, ambiente?: NodeJS.ProcessEnv, sinal?: AbortSignal, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number, iniciar?: typeof spawn, matar?: typeof matarArvore }} pedido
+ * `aoLerStderr`, se dado, recebe cada pedaço do stderr assim que chega: serve para quem precisa desistir (pelo `sinal`) antes do prazo.
+ * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, entrada?: string, ambiente?: NodeJS.ProcessEnv, aoLerStderr?: (pedaco: string) => void, sinal?: AbortSignal, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number, iniciar?: typeof spawn, matar?: typeof matarArvore }} pedido
  * `iniciar` e `matar` são injetáveis para teste.
  * @returns {Promise<SaidaDoProcesso>} nunca rejeita por código ou prazo; rejeita se o processo não pôde nascer ou o registro não pôde ser escrito
  */
 export function rodarProcesso({
-  comando, argumentos, cwd, prazoEmMs, registro, entrada, ambiente, sinal,
+  comando, argumentos, cwd, prazoEmMs, registro, entrada, ambiente, aoLerStderr, sinal,
   tetoDoStdout = TETO_DO_STDOUT_EM_CARACTERES, prazoDeEncerramentoEmMs = PRAZO_DE_ENCERRAMENTO_EM_MS,
   iniciar = spawn, matar = matarArvore,
 }) {
@@ -120,6 +121,10 @@ export function rodarProcesso({
     filho.stdout.on("data", (pedaco) => {
       if (stdout.length < tetoDoStdout) stdout += pedaco.slice(0, tetoDoStdout - stdout.length);
     });
+    if (aoLerStderr) {
+      filho.stderr.setEncoding("utf8");
+      filho.stderr.on("data", aoLerStderr);
+    }
     filho.stdout.pipe(arquivo, { end: false });
     filho.stderr.pipe(arquivo, { end: false });
     arquivo.on("error", (erro) => {
