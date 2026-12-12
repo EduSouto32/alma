@@ -1,12 +1,14 @@
 // Os desfechos que uma parte pode ter e os passos de fim de caminho que rodarUmaParte e revisarParte dividem.
 import { ErroDeBranchForaDoRegistrado } from "../worktrees/erroDeBranchForaDoRegistrado.mjs";
 import { juntarParteNaIntegracao } from "../worktrees/juntarParteNaIntegracao.mjs";
+import { mensagemDaJuncaoDaParte } from "./mensagemDaJuncao.mjs";
 import { removerSemPerder } from "./removerSemPerder.mjs";
 
 /**
  * nota: o que o dono precisa saber do worktree que ficou (a lista do que sobrou), para a saída final.
  * sha: o commit registrado da parte, quando existe; o registro o guarda para a retomada.
- * @typedef {{ estado: "pronta" | "falhou" | "bloqueada" | "aguardando-revisao", resumo: string, log?: string, nota?: string, sha?: string }} DesfechoDaParte
+ * motivo: só no desfecho "não juntada" (branch fora do sha registrado), para quem decide a mensagem; nunca vai para o registro.
+ * @typedef {{ estado: "pronta" | "falhou" | "bloqueada" | "aguardando-revisao", resumo: string, log?: string, nota?: string, sha?: string, motivo?: string }} DesfechoDaParte
  */
 
 export const RESUMO_DA_INTERRUPCAO = "interrompida";
@@ -49,13 +51,14 @@ export async function juntarEConcluir(dados, resumo, log, shaRegistrado) {
     await dados.filaDoGit(() =>
       juntarParteNaIntegracao({
         raizDoRepo: dados.raizDoRepo, branchDaIntegracao: dados.branchDaIntegracao, branchDaParte: dados.worktree.branch,
-        shaDaParte: shaRegistrado, mensagem: `junta a parte ${dados.parte.id}`,
+        shaDaParte: shaRegistrado, mensagem: mensagemDaJuncaoDaParte(dados.parte.id),
       }),
     );
   } catch (erro) {
     if (!(erro instanceof ErroDeBranchForaDoRegistrado)) throw erro;
     const comRazao = `${resumo}\nnão juntada: ${erro.message}`;
-    return dados.parte.revisar === true ? aguardandoRevisao(dados, comRazao, log, shaRegistrado) : { ...mantida(dados, comRazao, "falhou"), log, sha: shaRegistrado };
+    const naoJuntada = dados.parte.revisar === true ? aguardandoRevisao(dados, comRazao, log, shaRegistrado) : { ...mantida(dados, comRazao, "falhou"), log, sha: shaRegistrado };
+    return { ...naoJuntada, motivo: erro.message };
   }
   let nota;
   try {

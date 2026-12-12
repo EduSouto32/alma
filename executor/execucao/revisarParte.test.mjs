@@ -17,6 +17,7 @@ after(() => Promise.all(repos.map((repo) => repo.limpar())));
 const achado = { arquivo: "a/x.txt", linha: 3, defeito: "não valida a entrada", correcao: "validar", bloqueia: true };
 const observacao = { arquivo: "a/x.txt", linha: null, defeito: "nome pouco claro", correcao: "renomear", bloqueia: false };
 const SHA = /^[0-9a-f]{40}$/;
+const commitDaBranch = async ({ repo, resultado }) => (await executarGit(["rev-parse", `refs/heads/alma/${resultado.id}/a`], { cwd: repo.raiz })).trim();
 const parteA = (mudancas = {}) => parteQueEscreve("a", { revisar: true, ...mudancas });
 const roteiroDeA = (correcao) => ({ a: { arquivos: { "a/x.txt": "1" }, ...(correcao && { correcao }) } });
 
@@ -91,17 +92,18 @@ test("correção que não muda nada, ou que a re-revisão não aprova: aguardand
   const semMudar = await rodar([parteA()], { roteiro: roteiroDeA({}), respostas: [veredito("FALHOU", [achado])] });
   assert.equal(semMudar.parte.estado, "aguardando-revisao");
   assert.match(semMudar.parte.resumo, /correção: não mudou nada/);
-  assert.match(semMudar.parte.sha, SHA);
+  assert.equal(semMudar.parte.sha, await commitDaBranch(semMudar), "o sha é o commit registrado antes da correção, que é o da branch");
   assert.equal(existsSync(semMudar.worktree), true);
   assert.ok(!semMudar.arquivosNaIntegracao.includes("a/x.txt"));
 
   for (const segunda of ["FALHOU", "NAO_PROVADO"]) {
-    const { parte, arquivosNaIntegracao } = await rodar([parteA()], {
+    const rodada = await rodar([parteA()], {
       roteiro: roteiroDeA({ arquivos: { "a/y.txt": "2" } }), respostas: [veredito("FALHOU", [achado]), veredito(segunda, [achado], "tudo")],
     });
+    const { parte, arquivosNaIntegracao } = rodada;
     assert.equal(parte.estado, "aguardando-revisao");
     assert.match(parte.resumo, new RegExp(`re-revisão: ${segunda}`));
-    assert.match(parte.sha, SHA);
+    assert.equal(parte.sha, await commitDaBranch(rodada), "o sha é o commit da correção, o que foi re-revisado");
     assert.ok(!arquivosNaIntegracao.includes("a/x.txt"));
   }
 });

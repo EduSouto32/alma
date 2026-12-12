@@ -43,6 +43,15 @@ test("o desfecho de parte pronta leva o sha registrado", async () => {
   assert.equal(desfecho.sha, sha);
 });
 
+test("branch fora do sha registrado: o desfecho não juntado traz o motivo à parte, sem pô-lo no resumo como campo", async () => {
+  const { dados, repo } = await prepararParte();
+  const desfecho = await juntarEConcluir({ ...dados, parte: { id: "a", revisar: true }, filaDoGit: (tarefa) => tarefa() }, "resumo", "log", "0".repeat(40));
+  assert.equal(desfecho.estado, "aguardando-revisao");
+  assert.match(desfecho.motivo, /^a branch alma\/.* está em .*, mas o trabalho registrado e conferido é 0{40}$/);
+  assert.ok(desfecho.resumo.includes(`não juntada: ${desfecho.motivo}`));
+  assert.equal("motivo" in (await juntarEConcluir({ ...dados, filaDoGit: (tarefa) => tarefa() }, "r", "l", (await executarGit(["rev-parse", dados.worktree.branch], { cwd: repo.raiz })).trim())), false, "parte juntada não leva motivo");
+});
+
 test("aguardando-revisao leva o sha quando existe e não leva a chave quando não existe", () => {
   const dados = { parte: { id: "a" }, worktree: { pasta: "p", branch: "alma/e/a" } };
   assert.equal(aguardandoRevisao(dados, "r", "log", "abc").sha, "abc");

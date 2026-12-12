@@ -3,25 +3,12 @@
 // Roda o plano. Saída: 0 tudo pronto, 1 falhou, bloqueou, foi interrompido ou deu erro de infraestrutura,
 // 3 parou pela cota, 2 uso errado ou plano recusado.
 import { parseArgs } from "node:util";
-import { abrirRepositorio } from "./abrirRepositorio.mjs";
-import { ErroDeMontagemDosAdaptadores } from "./erroDeMontagemDosAdaptadores.mjs";
-import { ErroDeRepositorio } from "./erroDeRepositorio.mjs";
-import { ErroDeExecucao } from "./execucao/erroDeExecucao.mjs";
 import { executarPlano } from "./execucao/executarPlano.mjs";
-import { ligarInterrupcao } from "./execucao/ligarInterrupcao.mjs";
-import { pastaDasExecucoes } from "./execucao/pastaDasExecucoes.mjs";
-import { limparComAviso } from "./limparComAviso.mjs";
 import { montarAdaptadores } from "./montarAdaptadores.mjs";
 import { lerPlano } from "./plano/lerPlano.mjs";
+import { recusar, rodarComandoDoExecutor } from "./rodarComandoDoExecutor.mjs";
 
-const CODIGO_DE_USO_ERRADO = 2;
-const CODIGO_DE_FALHA = 1;
 const USO = "Uso: node executor/executar.mjs <plano.json> [--base <ref>] [--seguir-no-limite]";
-
-function recusar(mensagem) {
-  console.error(mensagem);
-  process.exitCode = CODIGO_DE_USO_ERRADO;
-}
 
 async function principal() {
   let argumentos;
@@ -39,49 +26,22 @@ async function principal() {
   const { plano, valido, erros } = await lerPlano(caminhoDoPlano);
   if (!valido) return recusar(`Plano inválido:\n${erros.map((erro) => `- ${erro}`).join("\n")}`);
 
-  let raizDoRepo;
-  let pastaTemporaria;
-  try {
-    ({ raizDoRepo, pastaTemporaria } = await abrirRepositorio());
-  } catch (erro) {
-    if (erro instanceof ErroDeRepositorio) return recusar(erro.message);
-    throw erro;
-  }
-
-  const controle = new AbortController();
-  const desligar = ligarInterrupcao(controle); // antes de montar: interromper durante a montagem também apaga a pasta temporária
-  let montagem;
-  try {
-    try {
-      montagem = await montarAdaptadores({ plano });
-    } catch (erro) {
-      if (erro instanceof ErroDeMontagemDosAdaptadores) return recusar(erro.message);
-      throw erro;
-    }
-    const resultado = await executarPlano({
+  await rodarComandoDoExecutor(async ({ raizDoRepo, pastaTemporaria, pastaDasExecucoes, sinal, avisar, aoTerminar }) => {
+    const montagem = await montarAdaptadores({ plano });
+    aoTerminar(montagem.limpar);
+    return executarPlano({
       plano,
       raizDoRepo,
       pastaTemporaria,
-      pastaDasExecucoes: pastaDasExecucoes(raizDoRepo),
+      pastaDasExecucoes,
       adaptadores: montagem.adaptadores,
       revisor: montagem.revisor,
       base: argumentos.values.base,
       seguirNoLimite: argumentos.values["seguir-no-limite"],
-      sinal: controle.signal,
-      avisar: (linha) => console.log(linha),
+      sinal,
+      avisar,
     });
-    for (const nota of resultado.notas) console.log(`Atenção, ${nota}`);
-    if (resultado.motivo) console.log(`Motivo: ${resultado.motivo}`);
-    console.log(`Situação: ${resultado.situacao}. Integração: ${resultado.branchDaIntegracao ?? "(não criada)"}. Registro: ${resultado.pastaDaExecucao}`);
-    process.exitCode = resultado.codigo;
-  } catch (erro) {
-    if (erro instanceof ErroDeExecucao) return recusar(`${erro.name}: ${erro.message}`);
-    console.error(`${erro.name}: ${erro.message}`);
-    process.exitCode = CODIGO_DE_FALHA;
-  } finally {
-    desligar();
-    if (montagem) await limparComAviso(montagem.limpar, (linha) => console.error(linha));
-  }
+  });
 }
 
 await principal();

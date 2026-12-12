@@ -1,14 +1,13 @@
 // Junta a branch da parte na de integração sem checkout: merge-tree, commit-tree e update-ref com o valor antigo.
 import { ErroDeBranchForaDoRegistrado } from "./erroDeBranchForaDoRegistrado.mjs";
-import { ErroDeConflitoNaJuncao } from "./erroDeConflitoNaJuncao.mjs";
 import { ErroDeWorktree } from "./erroDeWorktree.mjs";
 import { ErroDoGit } from "./erroDoGit.mjs";
 import { executarGit } from "./executarGit.mjs";
 import { IDENTIDADE_DA_ALMA } from "./identidadeDaAlma.mjs";
+import { mesclar } from "./mesclar.mjs";
 
 export const LIMITE_DE_TENTATIVAS = 16;
 const ESPERA_MAXIMA_EM_MS = 40;
-const SAIDA_DE_CONFLITO = 1;
 
 /** Espera curta e aleatória (cresce com a tentativa, com teto) para as junções concorrentes não se baterem de novo juntas. */
 const esperarComJitter = (tentativa) => new Promise((resolve) => {
@@ -31,18 +30,6 @@ async function jaEstaJunta(git, raizDoRepo, parte, integracao) {
   } catch (erro) {
     if (erro instanceof ErroDoGit && erro.cause?.code === 1) return false;
     throw erro;
-  }
-}
-
-/** @returns {Promise<string>} o tree do merge; conflito vira ErroDeConflitoNaJuncao */
-async function mesclar(git, { raizDoRepo, integracao, parte, branchDaParte, branchDaIntegracao }) {
-  try {
-    const saida = await git(["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", integracao, parte], { cwd: raizDoRepo });
-    return saida.split("\0")[0];
-  } catch (erro) {
-    if (!(erro instanceof ErroDoGit) || erro.cause?.code !== SAIDA_DE_CONFLITO) throw erro;
-    const [, ...arquivos] = String(erro.cause.stdout ?? "").split("\0").filter((campo) => campo !== "");
-    throw new ErroDeConflitoNaJuncao({ branchDaParte, branchDaIntegracao, arquivos });
   }
 }
 

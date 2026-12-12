@@ -9,14 +9,18 @@ export const PRAZO_LONGO_EM_MS = 600_000;
 const VARIAVEIS_QUE_REDIRECIONAM_O_GIT = [
   "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
   "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-  // a identidade herdada passaria por cima do `-c user.name` dos commits da alma
+];
+// a identidade herdada passaria por cima do `-c user.name` dos commits da alma
+const VARIAVEIS_DE_IDENTIDADE = [
   "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE",
   "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_COMMITTER_DATE",
 ];
 
-function ambienteDoGit() {
+/** `comIdentidadeDoDono` mantém GIT_AUTHOR_* e GIT_COMMITTER_*: o commit na árvore do dono usa a identidade dele. */
+export function ambienteDoGit({ comIdentidadeDoDono = false } = {}) {
   const ambiente = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
   for (const nome of VARIAVEIS_QUE_REDIRECIONAM_O_GIT) delete ambiente[nome];
+  if (!comIdentidadeDoDono) for (const nome of VARIAVEIS_DE_IDENTIDADE) delete ambiente[nome];
   return ambiente;
 }
 
