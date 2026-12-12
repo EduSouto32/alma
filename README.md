@@ -16,7 +16,7 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
 | `agentes/` | A fonte dos agentes, num formato neutro (`nome`, `descricao`, `ferramentas`, `porte`): `explorador`, `gemini`, `implementador`, `opencode`, `revisor`, `testador`. É aqui que se edita. |
 | `claude/agents/` | Os agentes no formato do Claude Code, gerados de `agentes/` por `executor/gerarAgentes.mjs`. Não edite. |
 | `padroes/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
-| `executor/` | O executor próprio da orquestração, em construção. Por ora, o formato do plano de execução e o validador dele, e a leitura, a validação e o gerador dos agentes. |
+| `executor/` | O executor próprio da orquestração, em construção: o formato do plano e o validador, o gerador dos agentes e o comando que roda um plano com o Gemini. Os papéis do Claude e a revisão ainda não rodam por ele. |
 | `instalar.mjs` | Prepara uma máquina nova. |
 
 ## Como fica numa máquina
@@ -73,6 +73,14 @@ node executor/validar.mjs plano.json
 ```
 
 O exemplo completo está em `executor/plano/exemplo.json`. Cada parte tem `id`, `papel`, `tarefa` (até 15 linhas), `pronto` (o critério de pronto) e, conforme o papel, `arquivos` (os arquivos ou pastas que são só dela; uma pasta cobre tudo abaixo dela), `partida` (até 3 caminhos), `dependeDe` e `revisar`. O plano leva o `objetivo` e o `check` do projeto.
+
+Para rodar o plano, dentro do repositório do projeto:
+
+```
+node ~/alma/executor/executar.mjs plano.json [--base <ref>] [--seguir-no-limite]
+```
+
+Cada onda roda até 8 partes ao mesmo tempo, cada uma num worktree próprio. O que passa no `check` é juntado na branch `alma/<execucao>/_integracao`; a sua branch nunca é tocada, e juntar a integração nela é com você. Parte com `revisar: true` para em `aguardando-revisao`. O registro e os logs ficam em `<repo>.execucoes/<execucao>/`, ao lado do repositório. Saída: 0 tudo pronto, 1 algo falhou, ficou bloqueado ou foi interrompido, 2 uso errado ou plano recusado, 3 parou pela cota (`--seguir-no-limite` ignora a cota e fica gravado no registro).
 
 - O papel diz quem executa, como na tabela do `CLAUDE.md`: `explorar`, `front` e `mecanico` vão para o Gemini; `regra`, para o implementador; `testes-de-dados`, para o testador. Quem só lê não declara arquivos. Em `regra` e `testes-de-dados`, em que um erro perde dados, `revisar: true` é obrigatório.
 - As ondas não se escrevem: saem de `dependeDe`. Cada parte entra na primeira onda depois das que ela espera.

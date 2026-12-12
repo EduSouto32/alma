@@ -108,3 +108,21 @@ test("saiu com 0 mas um neto segura o stdout para sempre: o segundo prazo resolv
     assert.equal(saida.codigo, 0);
     assert.equal(saida.stdout.trim(), "ok");
   }));
+
+test("sinal abortado durante a execução mata o processo e resolve sem prazoEsgotado", () =>
+  comPasta(async (pasta, registro) => {
+    const controle = new AbortController();
+    setTimeout(() => controle.abort(), 300);
+    const inicio = Date.now();
+    const saida = await rodarProcesso({ ...node("setTimeout(() => {}, 60000)"), cwd: pasta, registro, sinal: controle.signal });
+    assert.equal(saida.prazoEsgotado, false);
+    assert.notEqual(saida.codigo, 0);
+    assert.ok(Date.now() - inicio < 15_000, "não esperou o prazo inteiro");
+  }));
+
+test("sinal já abortado nem inicia o processo", () =>
+  comPasta(async (pasta, registro) => {
+    const saida = await rodarProcesso({ ...node('require("fs").writeFileSync("rodou.txt", "x")'), cwd: pasta, registro, sinal: AbortSignal.abort() });
+    assert.deepEqual(saida, { codigo: null, stdout: "", prazoEsgotado: false });
+    await assert.rejects(readFile(path.join(pasta, "rodou.txt")), { code: "ENOENT" });
+  }));

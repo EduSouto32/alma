@@ -12,14 +12,19 @@ export const TETO_DO_STDOUT_EM_CARACTERES = 16 * 1024 * 1024;
  * @typedef {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} SaidaDoProcesso
  * O stdout em memória para no teto (o registro em disco guarda tudo); cortado, ele deixa de ser JSON e vira erro de resposta.
  * Depois do kill, se os streams não fecharem em PRAZO_DE_ENCERRAMENTO_EM_MS, eles são destruídos e a promise resolve com prazoEsgotado.
- * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number }} pedido
+ * O sinal, ao abortar, mata a árvore como no prazo (sem prazoEsgotado); um sinal já abortado nem inicia o processo (codigo null).
+ * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, sinal?: AbortSignal, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number }} pedido
  * @returns {Promise<SaidaDoProcesso>} nunca rejeita por código ou prazo; rejeita se o processo não pôde nascer ou o registro não pôde ser escrito
  */
 export function rodarProcesso({
-  comando, argumentos, cwd, prazoEmMs, registro,
+  comando, argumentos, cwd, prazoEmMs, registro, sinal,
   tetoDoStdout = TETO_DO_STDOUT_EM_CARACTERES, prazoDeEncerramentoEmMs = PRAZO_DE_ENCERRAMENTO_EM_MS,
 }) {
   return new Promise((resolver, rejeitar) => {
+    if (sinal?.aborted) {
+      resolver({ codigo: null, stdout: "", prazoEsgotado: false });
+      return;
+    }
     const arquivo = createWriteStream(registro);
     let filho;
     try {
@@ -49,6 +54,7 @@ export function rodarProcesso({
       encerrado = true;
       clearTimeout(temporizadorDoPrazo);
       clearTimeout(temporizadorDoEncerramento);
+      sinal?.removeEventListener("abort", aoAbortar);
       if (falha) {
         arquivo.destroy();
         rejeitar(falha);
@@ -66,6 +72,11 @@ export function rodarProcesso({
         filho.stderr.destroy();
         concluir(saiu ? codigoDaSaida : null);
       }, prazoDeEncerramentoEmMs);
+    };
+    const aoAbortar = () => {
+      if (saiu) return;
+      matarArvore(filho);
+      armarEncerramento();
     };
     const temporizadorDoPrazo = setTimeout(() => {
       if (saiu) return;
@@ -99,5 +110,6 @@ export function rodarProcesso({
     });
     // "close" só vem depois do fim de stdout e stderr, então o registro já tem tudo.
     filho.on("close", concluir);
+    sinal?.addEventListener("abort", aoAbortar, { once: true });
   });
 }

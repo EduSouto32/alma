@@ -105,3 +105,11 @@ test("falha ao ler o status depois do erro não esconde o erro original: a mensa
       (erro) => erro instanceof ErroDeSaidaDoAgy && erro.codigo === 7 && /código 7/.test(erro.message) && /git quebrou/.test(erro.message),
     );
   }));
+
+test("repassa o sinal ao executor do processo", () =>
+  comRegistro(async (pasta, registro) => {
+    const { executar, chamadas } = executorFalso(sucesso);
+    const sinal = new AbortController().signal;
+    await rodarNoAgy(escrita, { pasta, registro, sinal, executarProcesso: executar, lerStatus: async () => "" });
+    assert.equal(chamadas[0].sinal, sinal);
+  }));

@@ -1,0 +1,97 @@
+// Roda as partes de uma onda: um worktree por parte, todos criados da integração no começo da onda, e até
+// `maximoSimultaneo` partes ao mesmo tempo. Cada desfecho vai para o registro.
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { criarWorktree } from "../worktrees/criarWorktree.mjs";
+import { resolverBase } from "../worktrees/resolverBase.mjs";
+import { PASTA_DOS_LOGS, caminhosDosLogs } from "./caminhosDosLogs.mjs";
+import { removerSemPerder } from "./removerSemPerder.mjs";
+import { rodarComLimite } from "./rodarComLimite.mjs";
+import { rodarUmaParte } from "./rodarUmaParte.mjs";
+import { PAPEIS } from "../plano/papeis.mjs";
+
+export const MAXIMO_DE_PARTES_SIMULTANEAS = 8;
+
+/**
+ * @param {{
+ *   partes: import("../plano/validarPlano.mjs").Parte[], contexto: object
+ * }} dados contexto: execucao, check, raizDoRepo, branchDaIntegracao, pastaTemporaria, pastaDaExecucao, escritor, filaDoGit,
+ *   adaptadores, avisar, notas (lista que recebe o que o dono precisa ver), e opcionalmente sinal, maximoSimultaneo,
+ *   prazoDoAdaptadorEmMs, prazoDoCheckEmMs, rodarCheck
+ * Erro de infraestrutura (registro, worktree, git) sobe depois de as partes já em andamento terminarem; nenhuma nova começa.
+ */
+export async function rodarOnda({ partes, contexto }) {
+  await mkdir(path.join(contexto.pastaDaExecucao, PASTA_DOS_LOGS), { recursive: true });
+  const base = await resolverBase({ raizDoRepo: contexto.raizDoRepo, base: contexto.branchDaIntegracao });
+  const trabalhos = [];
+  for (const parte of partes) {
+    if (contexto.sinal?.aborted) break;
+    try {
+      const { pasta, branch } = await criarWorktree({
+        raizDoRepo: contexto.raizDoRepo,
+        execucao: contexto.execucao,
+        parte: parte.id,
+        pastaTemporaria: contexto.pastaTemporaria,
+        base,
+      });
+      trabalhos.push({ parte, worktree: { pasta, branch, base } });
+    } catch (erro) {
+      trabalhos.push({ parte, falhaNaCriacao: `${erro.name}: ${erro.message}` });
+    }
+  }
+  const iniciados = new Set();
+  try {
+    await rodarComLimite(trabalhos, contexto.maximoSimultaneo ?? MAXIMO_DE_PARTES_SIMULTANEAS, (trabalho) => {
+      if (contexto.sinal?.aborted) return undefined; // interrompida antes de começar: continua pendente
+      iniciados.add(trabalho);
+      return rodarTrabalho(trabalho, contexto);
+    });
+  } finally {
+    await removerWorktreesSemUso(trabalhos.filter((trabalho) => trabalho.worktree && !iniciados.has(trabalho)), contexto);
+  }
+}
+
+/** Interrupção ou erro de infraestrutura: o worktree de quem nem começou não tem trabalho e sai. */
+async function removerWorktreesSemUso(trabalhos, contexto) {
+  for (const { parte } of trabalhos) {
+    const nota = await contexto.filaDoGit(() =>
+      removerSemPerder({
+        raizDoRepo: contexto.raizDoRepo,
+        execucao: contexto.execucao,
+        parte: parte.id,
+        pastaTemporaria: contexto.pastaTemporaria,
+        base: contexto.branchDaIntegracao,
+      }),
+    );
+    if (nota) contexto.notas.push(`${parte.id}: ${nota}`);
+  }
+}
+
+async function rodarTrabalho({ parte, worktree, falhaNaCriacao }, contexto) {
+  const { escritor } = contexto;
+  const tentativa = escritor.registro().partes.find((item) => item.id === parte.id).tentativas + 1;
+  const logs = caminhosDosLogs(contexto.pastaDaExecucao, parte.id, tentativa);
+  await escritor.mudarParte(parte.id, "rodando", { log: logs.agy });
+  contexto.avisar(`${parte.id}: rodando`);
+  const desfecho = falhaNaCriacao
+    ? { estado: "falhou", resumo: `não deu para criar o worktree: ${falhaNaCriacao}` }
+    : await rodarUmaParte({
+        parte,
+        worktree,
+        logs,
+        execucao: contexto.execucao,
+        check: contexto.check,
+        branchDaIntegracao: contexto.branchDaIntegracao,
+        raizDoRepo: contexto.raizDoRepo,
+        pastaTemporaria: contexto.pastaTemporaria,
+        adaptador: contexto.adaptadores[PAPEIS[parte.papel].executor],
+        filaDoGit: contexto.filaDoGit,
+        sinal: contexto.sinal,
+        prazoDoAdaptadorEmMs: contexto.prazoDoAdaptadorEmMs,
+        prazoDoCheckEmMs: contexto.prazoDoCheckEmMs,
+        rodarCheck: contexto.rodarCheck,
+      });
+  if (desfecho.nota) contexto.notas.push(`${parte.id}: ${desfecho.nota}`);
+  await escritor.mudarParte(parte.id, desfecho.estado, { resumo: desfecho.resumo, log: desfecho.log });
+  contexto.avisar(`${parte.id}: ${desfecho.estado}`);
+}

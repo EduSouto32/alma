@@ -18,14 +18,14 @@ export const PRAZO_PADRAO_EM_MS = 600_000;
 /**
  * @param {{ papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] }} parte
  * @param {{
- *   pasta: string, registro: string, prazoEmMs?: number, comando?: string,
+ *   pasta: string, registro: string, prazoEmMs?: number, comando?: string, sinal?: AbortSignal,
  *   executarProcesso?: typeof rodarProcesso, lerStatus?: (pasta: string) => Promise<string>
  * }} opcoes pasta é onde o Gemini trabalha; registro é o arquivo da saída inteira (o esquema vai ao lado, em <registro>.esquema.json)
  * @returns {Promise<{ modo: string, status: string, resumo: string, pendente: string, registro: string, arquivosSemPedido: string[] }>}
  * @throws {ErroDePrazoDoAgy | ErroDeSaidaDoAgy | ErroDeRespostaDoAgy}
  */
 export async function rodarNoAgy(parte, {
-  pasta, registro, prazoEmMs = PRAZO_PADRAO_EM_MS, comando = "agy",
+  pasta, registro, prazoEmMs = PRAZO_PADRAO_EM_MS, comando = "agy", sinal,
   executarProcesso = rodarProcesso, lerStatus = lerStatusDaPasta,
 }) {
   const modo = modoDoPapel(parte.papel);
@@ -36,7 +36,7 @@ export async function rodarNoAgy(parte, {
   const argumentos = montarArgumentos({ prompt: montarPrompt(parte, modo), modo, arquivoDoEsquema });
   const statusAntes = modo === "leitura" ? await lerStatus(pasta) : null;
 
-  const saida = await executarProcesso({ comando, argumentos, cwd: pasta, prazoEmMs, registro });
+  const saida = await executarProcesso({ comando, argumentos, cwd: pasta, prazoEmMs, registro, sinal });
 
   // Em leitura o --mode plan não impede escrita: o que mudou sem pedido vai no resultado e também no erro, se o agy falhou.
   const mudou = async () => (modo === "leitura" ? arquivosSemPedido(statusAntes, await lerStatus(pasta)) : []);
