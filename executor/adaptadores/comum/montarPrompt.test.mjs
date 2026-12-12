@@ -51,3 +51,8 @@ test("sem correção, ou com a lista vazia, o prompt é o mesmo de antes", () =>
   assert.equal(montarPrompt({ ...parte, correcao: undefined }, "implementacao", AVISO), antes);
   assert.doesNotMatch(antes, /Correção:/);
 });
+
+test("sem pronto, como na chamada avulsa, omite o bloco em vez de escrever undefined", () => {
+  const prompt = montarPrompt({ tarefa: "T" }, "leitura", AVISO);
+  assert.equal(prompt, `${AVISO}\n\nTarefa:\nT`);
+});

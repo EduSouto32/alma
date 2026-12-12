@@ -9,6 +9,14 @@ export class ErroDePapelDeEscritaDoOpencode extends ErroDoAdaptador {
   }
 }
 
+/** A cota grátis acabou. Sem isto o OpenCode fica tentando de novo, calado, até o prazo. */
+export class ErroDeLimiteGratisDoOpencode extends ErroDoAdaptador {
+  constructor(registro) {
+    super(`a cota grátis do opencode acabou; registro em ${registro}`);
+    this.registro = registro;
+  }
+}
+
 /** O executável do OpenCode não foi encontrado no PATH. */
 export class ErroDeOpencodeNaoEncontrado extends ErroDoAdaptador {
   constructor() {

@@ -1,6 +1,6 @@
 ---
 nome: explorador
-descricao: Reserva do agente gemini no papel de explorar o código. Use quando o gemini voltar BLOQUEADO ou falhar. Acha onde e como algo funciona no projeto atual e devolve só a conclusão. Só leitura.
+descricao: Reserva do Gemini e do OpenCode (chamar.mjs) no papel de explorar o código. Use quando eles voltarem BLOQUEADO ou falharem. Acha onde e como algo funciona no projeto atual e devolve só a conclusão. Só leitura.
 ferramentas: ler, buscar
 porte: leve
 ---

@@ -13,10 +13,10 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
 | `CLAUDE.md` | O padrão: qualidade de código (uma responsabilidade por arquivo, CQRS, front por feature, testes em `__tests__/`), design, fluxo com agentes, uma sessão por assunto e as leis de trabalho (pronto é com prova, cirúrgico, backup antes do destrutivo). |
 | `EU.exemplo.md` | O modelo do `EU.md`: quem você é, como trabalha, o idioma. A sincronização cria o seu `EU.md` a partir dele, fora do Git. |
 | `skills/` | Skills genéricas (caso de uso de backend, feature de frontend, desenho de tela com os vícios a evitar, revisão de tela, movimento de interface e a auditoria dele), ligadas no Claude, Codex, Gemini/Antigravity e Copilot. O que é de um projeto fica no projeto. |
-| `agentes/` | A fonte dos agentes, num formato neutro (`nome`, `descricao`, `ferramentas`, `porte`): `explorador`, `gemini`, `implementador`, `opencode`, `revisor`, `testador`. É aqui que se edita. |
+| `agentes/` | A fonte dos agentes, num formato neutro (`nome`, `descricao`, `ferramentas`, `porte`): `explorador`, `implementador`, `revisor`, `testador`. É aqui que se edita. |
 | `claude/agents/` | Os agentes no formato do Claude Code, gerados de `agentes/` por `executor/gerarAgentes.mjs`. Não edite. |
 | `padroes/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
-| `executor/` | O executor próprio da orquestração: o formato do plano e o validador, o gerador dos agentes e os comandos que rodam um plano com o Gemini e o Claude, com revisão automática, retomam, aprovam e promovem o resultado. |
+| `executor/` | O executor próprio da orquestração: o formato do plano e o validador, o gerador dos agentes, a chamada direta ao Gemini e ao OpenCode e os comandos que rodam um plano com o Gemini e o Claude, com revisão automática, retomam, aprovam e promovem o resultado. |
 | `instalar.mjs` | Prepara uma máquina nova. |
 
 ## Como fica numa máquina
@@ -91,6 +91,16 @@ Cada onda roda até 8 partes ao mesmo tempo, cada uma num worktree próprio. O q
 - As ondas não se escrevem: saem de `dependeDe`. Cada parte entra na primeira onda depois das que ela espera.
 - Duas partes que podem rodar juntas (nenhuma espera a outra, nem indiretamente) não tocam o mesmo arquivo, mesmo que caiam em ondas diferentes.
 - Ciclo, id repetido, campo desconhecido, caminho absoluto ou com `..` e arquivo de segredo (`.env`, chaves e certificados) são recusados. Os erros vêm todos de uma vez.
+
+### Chamar uma IA direto
+
+Para uma tarefa avulsa, sem plano:
+
+```
+node ~/alma/executor/chamar.mjs <gemini|opencode> --modo <leitura|implementacao|publico> --tarefa <arquivo> [--pasta <pasta>]
+```
+
+Usa os mesmos adaptadores do plano, sem nenhum outro modelo no meio. `implementacao` é só do Gemini e recusa o checkout principal: pede um worktree. `publico` é só do OpenCode, com um modelo que registra o que recebe: roda num clone novo do repositório, e só se a API do GitHub responder 200 sem credencial, ou numa pasta vazia, para ler a web. Tarefa com um segredo de formato conhecido é recusada. A saída traz a resposta, o STATUS, os arquivos mudados e o caminho do registro, que fica na pasta temporária do sistema. Código: 0 `PRONTO`, 1 a IA falhou ou não terminou, 2 uso errado ou recusada antes de rodar.
 
 ### Retomar, aprovar e promover
 

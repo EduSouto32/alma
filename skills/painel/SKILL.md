@@ -24,7 +24,7 @@ Dois ou três, cada um numa sessão nova, sem ver a resposta dos outros:
 - **Contra:** ataca a opção, mas não se opõe a uma ideia boa só para discordar.
 - **Neutro:** relata o equilíbrio real, não um empate forçado.
 
-Prefira modelos diferentes, porque erros iguais se confirmam. O Gemini entra pelo `agy -p "<pergunta>" --mode plan` no diretório do projeto; o Claude, como agente novo (nunca continuando uma sessão que já opinou). Um membro nunca é a sessão que vai juntar as respostas.
+Prefira modelos diferentes, porque erros iguais se confirmam. O Gemini entra pelo `chamar.mjs` em modo leitura (ver o `CLAUDE.md`), na pasta do projeto; o Claude, como agente novo (nunca continuando uma sessão que já opinou). Um membro nunca é a sessão que vai juntar as respostas.
 
 ## 3. Juntar
 
