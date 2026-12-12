@@ -551,6 +551,25 @@ test("onda inteira adiada por dependência pendente: a cota não é lida de novo
   assert.equal(leituras, 1);
 });
 
+test("plano de duas ondas lê a cota exatamente uma vez por onda", async () => {
+  const eventos = [];
+  const aoRodar = (id) => () => { eventos.push(id); };
+  const { resultado, estados } = await rodar(
+    [parteQueLe("a"), parteQueLe("b"), parteQueLe("c", { dependeDe: ["a"] }), parteQueLe("d", { dependeDe: ["b"] })],
+    {
+      roteiro: { a: { aoRodar: aoRodar("a") }, b: { aoRodar: aoRodar("b") }, c: { aoRodar: aoRodar("c") }, d: { aoRodar: aoRodar("d") } },
+      lerCota: async () => { eventos.push("cota"); return "normal"; },
+    },
+  );
+  assert.equal(resultado.codigo, 0);
+  assert.deepEqual(estados, { a: "pronta", b: "pronta", c: "pronta", d: "pronta" });
+  assert.equal(eventos.filter((evento) => evento === "cota").length, 2);
+  assert.equal(eventos[0], "cota");
+  assert.deepEqual(eventos.slice(1, 3).sort(), ["a", "b"]);
+  assert.equal(eventos[3], "cota");
+  assert.deepEqual(eventos.slice(4).sort(), ["c", "d"]);
+});
+
 test("interrupção depois de uma parte adiada pela cota: interrompida, não parou-pela-cota", async () => {
   const controle = new AbortController();
   const { resultado, estados } = await rodar(

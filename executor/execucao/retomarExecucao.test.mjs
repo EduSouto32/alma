@@ -238,6 +238,31 @@ test("parte que nunca rodou é escolhida do zero na retomada", async () => {
   assert.deepEqual(quemRodou(registro.partes[0]), ["gemini", null]);
 });
 
+test("registro antigo, sem executor nem motivoDaTroca nas partes e no histórico: escolhe o executor do zero e termina", async () => {
+  const execucao = await falhouNaReserva();
+  await retomar(execucao, { roteiro: { a: { lanca: "caiu de novo" } } });
+  const antigo = await lerRegistro(execucao.pasta);
+  assert.equal(antigo.partes[0].historico.length, 1);
+  for (const parte of antigo.partes) {
+    delete parte.executor;
+    delete parte.motivoDaTroca;
+    for (const tentativa of parte.historico) {
+      delete tentativa.executor;
+      delete tentativa.motivoDaTroca;
+    }
+  }
+  await gravarRegistro(execucao.pasta, antigo);
+  const { resultado, chamadas, registro, estados } = await retomarPorExecutor(execucao, {
+    roteiro: { a: { arquivos: { "a/x.txt": "1" } } },
+  });
+  assert.equal(resultado.codigo, 0);
+  assert.equal(resultado.situacao, "concluida");
+  assert.deepEqual(estados, { a: "pronta" });
+  assert.deepEqual(chamadas, { gemini: ["a"], opencode: [], implementador: [] });
+  assert.deepEqual(quemRodou(registro.partes[0]), ["gemini", null]);
+  assert.deepEqual(quemRodou(registro.partes[0].historico[1]), [null, null]);
+});
+
 test("retomada com o Gemini no limite: explorar dividido e a parte que escreve vão para as reservas", async () => {
   const partes = [parteQueLe("a"), parteQueEscreve("b")];
   const execucao = await primeiraExecucao(partes, { cota: "os-dois-no-limite" });
