@@ -38,9 +38,9 @@ export function criarEscritorDoRegistro({
   return {
     registro: () => atual,
     gravarAgora: () => persistir((r) => r),
-    /** @param {string} parte  @param {import("./estadoDaParte.mjs").EstadoDaParte} estado  @param {{ resumo?: string | null, log?: string | null, worktree?: object | null, sha?: string | null }} [detalhes] */
-    mudarParte: (parte, estado, { resumo, log, worktree, sha } = {}) =>
-      persistir((r) => atualizarEstadoDaParte(r, { parte, estado, instante: agora(), resumo, log, worktree, sha })),
+    /** @param {string} parte  @param {import("./estadoDaParte.mjs").EstadoDaParte} estado  @param {{ resumo?: string | null, log?: string | null, worktree?: object | null, sha?: string | null, executor?: string | null, motivoDaTroca?: string | null }} [detalhes] */
+    mudarParte: (parte, estado, { resumo, log, worktree, sha, executor, motivoDaTroca } = {}) =>
+      persistir((r) => atualizarEstadoDaParte(r, { parte, estado, instante: agora(), resumo, log, worktree, sha, executor, motivoDaTroca })),
     /** Grava por que a parte continua pendente (cota, dependência adiada), sem transição de estado. */
     anotarEspera: (parte, motivo) => persistir((r) => anotarEsperaDaParte(r, { parte, motivo, instante: agora() })),
     /** Campos do registro fora das partes (integração, situação, check final). */

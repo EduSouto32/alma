@@ -96,3 +96,10 @@ test("mudarParte repassa worktree e sha para o registro", async () => {
   const depois = await escritor.mudarParte("a", "aguardando-revisao", { sha: "def" });
   assert.deepEqual([depois.partes[0].worktree, depois.partes[0].sha], [worktree, "def"]);
 });
+
+test("mudarParte repassa executor e motivoDaTroca para o registro", async () => {
+  const escritor = escritorComGravador(async () => {});
+  await escritor.mudarParte("a", "rodando", { executor: "implementador", motivoDaTroca: "gemini no limite da cota" });
+  const depois = await escritor.mudarParte("a", "pronta");
+  assert.deepEqual([depois.partes[0].executor, depois.partes[0].motivoDaTroca], ["implementador", "gemini no limite da cota"]);
+});

@@ -26,8 +26,8 @@ test("cria o registro inicial a partir do plano com todas as partes pendentes", 
     seguirNoLimite: false,
     inicio: "2026-01-05T03:04:09.000Z",
     partes: [
-      { id: "parte-a", papel: "explorar", estado: "pendente", tentativas: 0, inicio: null, fim: null, atualizadoEm: null, resumo: null, log: null, worktree: null, sha: null, historico: [] },
-      { id: "parte-b", papel: "regra", estado: "pendente", tentativas: 0, inicio: null, fim: null, atualizadoEm: null, resumo: null, log: null, worktree: null, sha: null, historico: [] },
+      { id: "parte-a", papel: "explorar", estado: "pendente", tentativas: 0, inicio: null, fim: null, atualizadoEm: null, resumo: null, log: null, worktree: null, sha: null, executor: null, motivoDaTroca: null, historico: [] },
+      { id: "parte-b", papel: "regra", estado: "pendente", tentativas: 0, inicio: null, fim: null, atualizadoEm: null, resumo: null, log: null, worktree: null, sha: null, executor: null, motivoDaTroca: null, historico: [] },
     ],
   });
 });
@@ -76,6 +76,8 @@ test("aplica transições de estado devolvendo um registro novo sem alterar o an
     log: "logs/parte-a.log",
     worktree: null,
     sha: null,
+    executor: null,
+    motivoDaTroca: null,
     historico: [],
   });
   assert.equal(rodando.partes[1].estado, "pendente");
@@ -101,6 +103,8 @@ test("aplica transições de estado devolvendo um registro novo sem alterar o an
     log: "logs/parte-a.log",
     worktree: null,
     sha: null,
+    executor: null,
+    motivoDaTroca: null,
     historico: [],
   });
 });
@@ -140,6 +144,8 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
     log: "logs/parte-b-2.log",
     worktree: null,
     sha: null,
+    executor: null,
+    motivoDaTroca: null,
     historico: [
       {
         estado: "falhou",
@@ -149,6 +155,8 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
         log: "logs/parte-b-1.log",
         worktree: null,
         sha: null,
+        executor: null,
+        motivoDaTroca: null,
       },
     ],
   });
@@ -190,6 +198,8 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
     log: "logs/parte-b-3.log",
     worktree: null,
     sha: null,
+    executor: null,
+    motivoDaTroca: null,
     historico: [
       {
         estado: "falhou",
@@ -199,6 +209,8 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
         log: "logs/parte-b-1.log",
         worktree: null,
         sha: null,
+        executor: null,
+        motivoDaTroca: null,
       },
       {
         estado: "aguardando-revisao",
@@ -208,6 +220,8 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
         log: "logs/parte-b-2.log",
         worktree: null,
         sha: null,
+        executor: null,
+        motivoDaTroca: null,
       },
     ],
   });
@@ -268,6 +282,8 @@ test("bloqueio antes de rodar não cria tentativa nem histórico; bloqueio depoi
       log: "logs/parte-b-1.log",
       worktree: null,
       sha: null,
+      executor: null,
+      motivoDaTroca: null,
     },
   ]);
 });
@@ -421,6 +437,63 @@ test("falhou → pronta (junção feita e não gravada) mantém worktree e sha; 
   const aguardando = mudar(mudar(criarRegistroDaExecucao(entradaInicial), "rodando", { worktree: WORKTREE }), "aguardando-revisao", { sha: "def" }, 6);
   const pendente = mudar(aguardando, "pendente", {}, 7);
   assert.deepEqual([pendente.partes[1].estado, pendente.partes[1].worktree, pendente.partes[1].sha, pendente.partes[1].historico.length], ["pendente", null, null, 1]);
+});
+
+const executorDe = (parte) => [parte.executor, parte.motivoDaTroca];
+const TROCA = { executor: "implementador", motivoDaTroca: "gemini no limite da cota" };
+
+test("rodando sem troca guarda o executor com motivo null, e os dois ficam depois do desfecho", () => {
+  const rodando = mudar(criarRegistroDaExecucao(entradaInicial), "rodando", { executor: "gemini" });
+  assert.deepEqual(executorDe(rodando.partes[1]), ["gemini", null]);
+  const pronta = mudar(rodando, "pronta", {}, 6);
+  assert.deepEqual(executorDe(pronta.partes[1]), ["gemini", null]);
+  assert.deepEqual(executorDe(pronta.partes[0]), [null, null], "a parte que nunca rodou fica sem executor");
+});
+
+test("rodando com troca guarda o executor e o motivo, e os dois ficam depois do desfecho", () => {
+  const rodando = mudar(criarRegistroDaExecucao(entradaInicial), "rodando", TROCA);
+  assert.deepEqual(executorDe(rodando.partes[1]), [TROCA.executor, TROCA.motivoDaTroca]);
+  const falhou = mudar(rodando, "falhou", { executor: null, motivoDaTroca: null }, 6);
+  assert.deepEqual(executorDe(falhou.partes[1]), [TROCA.executor, TROCA.motivoDaTroca]);
+});
+
+test("nova tentativa arquiva o executor e o motivo anteriores no histórico", () => {
+  const falhou = mudar(mudar(criarRegistroDaExecucao(entradaInicial), "rodando", TROCA), "falhou", {}, 6);
+  const rodando2 = mudar(falhou, "rodando", { executor: "gemini" }, 7);
+  assert.deepEqual(executorDe(rodando2.partes[1].historico[0]), [TROCA.executor, TROCA.motivoDaTroca]);
+  assert.deepEqual(executorDe(rodando2.partes[1]), ["gemini", null]);
+
+  const pendente = mudar(falhou, "pendente", {}, 7);
+  assert.deepEqual(executorDe(pendente.partes[1]), [null, null]);
+  assert.deepEqual(executorDe(pendente.partes[1].historico[0]), [TROCA.executor, TROCA.motivoDaTroca]);
+});
+
+test("recusa executor e motivoDaTroca vazios, que não são texto ou fora da ida para rodando", () => {
+  const inicial = criarRegistroDaExecucao(entradaInicial);
+  for (const campo of ["executor", "motivoDaTroca"]) {
+    for (const valor of ["  ", 7]) {
+      assert.throws(() => mudar(inicial, "rodando", { [campo]: valor }), (erro) => erro instanceof ErroDeExecucao && erro.message.includes(campo));
+    }
+    const rodando = mudar(inicial, "rodando");
+    assert.throws(() => mudar(rodando, "pronta", { [campo]: "gemini" }, 6), /só entra quando a parte vai para "rodando"/);
+  }
+});
+
+test("registro antigo, sem executor nem motivoDaTroca, continua legível e vira null", () => {
+  const antigo = criarRegistroDaExecucao(entradaInicial);
+  for (const parte of antigo.partes) { delete parte.executor; delete parte.motivoDaTroca; }
+  const bloqueada = mudar(antigo, "bloqueada");
+  assert.deepEqual(executorDe(bloqueada.partes[1]), [null, null]);
+
+  const rodando = mudar(antigo, "rodando");
+  delete rodando.partes[1].executor;
+  delete rodando.partes[1].motivoDaTroca;
+  const falhou = mudar(rodando, "falhou", {}, 6);
+  assert.deepEqual(executorDe(falhou.partes[1]), [null, null]);
+  delete falhou.partes[1].executor;
+  delete falhou.partes[1].motivoDaTroca;
+  const rodando2 = mudar(falhou, "rodando", {}, 7);
+  assert.deepEqual(executorDe(rodando2.partes[1].historico[0]), [null, null]);
 });
 
 test("registro antigo, sem worktree nem sha, continua legível e entra no histórico como null", () => {
