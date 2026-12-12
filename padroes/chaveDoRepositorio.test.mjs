@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { chaveDoCaminhoComum, chaveDoRepositorio, repositorioPrincipalDe } from "./chaveDoRepositorio.mjs";
 import { slugDoCaminho } from "./slugDoCaminho.mjs";
 
-const raiz = mkdtempSync(join(tmpdir(), "alma-chave-"));
+const raiz = realpathSync.native(mkdtempSync(join(tmpdir(), "alma-chave-")));
 after(() => rmSync(raiz, { recursive: true, force: true }));
 const git = (pasta, ...args) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always", ...args], { cwd: pasta, stdio: "ignore" });

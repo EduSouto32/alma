@@ -1,6 +1,6 @@
 // Abre uma url numa janela própria de um navegador Chromium (Edge, Chrome ou Brave) em modo app, sem shell.
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { win32 } from "node:path";
 import { spawn } from "node:child_process";
 
 export const MENSAGEM_SEM_NAVEGADOR =
@@ -18,10 +18,10 @@ export function localizarNavegador(ambiente = process.env, existe = existsSync) 
   const pastas = [
     ambiente["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)",
     ambiente.ProgramFiles ?? "C:\\Program Files",
-    ambiente.LOCALAPPDATA ?? (ambiente.USERPROFILE ? join(ambiente.USERPROFILE, "AppData", "Local") : null),
+    ambiente.LOCALAPPDATA ?? (ambiente.USERPROFILE ? win32.join(ambiente.USERPROFILE, "AppData", "Local") : null),
   ].filter(Boolean);
   for (const partes of NAVEGADORES) {
-    const achado = pastas.map((pasta) => join(pasta, ...partes)).find((caminho) => existe(caminho));
+    const achado = pastas.map((pasta) => win32.join(pasta, ...partes)).find((caminho) => existe(caminho));
     if (achado) return achado;
   }
   return null;

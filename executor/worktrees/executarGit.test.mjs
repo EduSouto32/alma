@@ -52,5 +52,8 @@ test("ignora as variáveis GIT_* que redirecionam o git, herdadas do ambiente", 
 
 test("estoura o prazo e sobe como ErroDoGit", () =>
   comRepositorio(async (repo) => {
-    await assert.rejects(executarGit(["rev-parse", "HEAD"], { cwd: repo.raiz, prazoEmMs: 1 }), ErroDoGit);
+    await assert.rejects(
+      executarGit(["cat-file", "--batch"], { cwd: repo.raiz, prazoEmMs: 200 }),
+      (erro) => erro instanceof ErroDoGit && erro.cause?.killed === true,
+    );
   }));
