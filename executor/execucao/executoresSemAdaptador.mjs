@@ -1,4 +1,5 @@
-// Os erros de um plano que tem parte cujo executor ainda não tem adaptador (hoje só o gemini tem). Função pura.
+// Os erros de um plano que tem parte cujo executor principal não tem adaptador. A reserva é opcional e não entra na
+// conta: sem ela, escolherExecutor deixa a parte com o principal ou em espera. Função pura.
 import { PAPEIS } from "../plano/papeis.mjs";
 
 /**

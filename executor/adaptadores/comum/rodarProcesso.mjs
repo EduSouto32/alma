@@ -27,12 +27,13 @@ function rejeitarComORegistroFechado(arquivo, erro, rejeitar) {
  * ainda escrevendo. Se ela ou o fim dos streams não vierem em PRAZO_DE_ENCERRAMENTO_EM_MS, os streams são destruídos e a promise resolve mesmo assim.
  * O sinal, ao abortar, mata a árvore como no prazo (sem prazoEsgotado); um sinal já abortado nem inicia o processo (codigo null).
  * `entrada`, se dada, vai ao stdin e o fecha; se o processo sair sem ler tudo (EPIPE, ou EOF no Windows), isso não é falha: o código e a saída dizem o que houve.
- * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, entrada?: string, sinal?: AbortSignal, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number, iniciar?: typeof spawn, matar?: typeof matarArvore }} pedido
+ * `ambiente`, se dado, substitui o ambiente do processo filho; sem ele, herda o ambiente atual.
+ * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, entrada?: string, ambiente?: NodeJS.ProcessEnv, sinal?: AbortSignal, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number, iniciar?: typeof spawn, matar?: typeof matarArvore }} pedido
  * `iniciar` e `matar` são injetáveis para teste.
  * @returns {Promise<SaidaDoProcesso>} nunca rejeita por código ou prazo; rejeita se o processo não pôde nascer ou o registro não pôde ser escrito
  */
 export function rodarProcesso({
-  comando, argumentos, cwd, prazoEmMs, registro, entrada, sinal,
+  comando, argumentos, cwd, prazoEmMs, registro, entrada, ambiente, sinal,
   tetoDoStdout = TETO_DO_STDOUT_EM_CARACTERES, prazoDeEncerramentoEmMs = PRAZO_DE_ENCERRAMENTO_EM_MS,
   iniciar = spawn, matar = matarArvore,
 }) {
@@ -44,13 +45,15 @@ export function rodarProcesso({
     const arquivo = createWriteStream(registro);
     let filho;
     try {
-      filho = iniciar(comando, argumentos, {
+      const opcoes = {
         cwd,
         shell: false,
         detached: !EH_WINDOWS, // grupo próprio, para matar a árvore
         stdio: [entrada === undefined ? "ignore" : "pipe", "pipe", "pipe"],
         windowsHide: true,
-      });
+      };
+      if (ambiente !== undefined) opcoes.env = ambiente;
+      filho = iniciar(comando, argumentos, opcoes);
     } catch (erro) {
       rejeitarComORegistroFechado(arquivo, erro, rejeitar);
       return;

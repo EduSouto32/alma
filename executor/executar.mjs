@@ -29,6 +29,7 @@ async function principal() {
   await rodarComandoDoExecutor(async ({ raizDoRepo, pastaTemporaria, pastaDasExecucoes, sinal, avisar, aoTerminar }) => {
     const montagem = await montarAdaptadores({ plano });
     aoTerminar(montagem.limpar);
+    for (const aviso of montagem.avisos) avisar(`Aviso: ${aviso}`);
     return executarPlano({
       plano,
       raizDoRepo,

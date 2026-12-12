@@ -11,6 +11,11 @@ test("aponta cada parte cujo executor não tem adaptador", () => {
   assert.match(erros[1], /"c".*testador/);
 });
 
+test("reserva sem adaptador não é erro: só o executor principal é cobrado", () => {
+  const comReserva = { partes: [{ id: "a", papel: "explorar" }, { id: "b", papel: "front" }, { id: "c", papel: "mecanico" }] };
+  assert.deepEqual(executoresSemAdaptador(comReserva, ["gemini"]), []);
+});
+
 test("sem erro quando todos os executores têm adaptador", () => {
   assert.deepEqual(executoresSemAdaptador(plano, ["gemini", "implementador", "testador"]), []);
 });

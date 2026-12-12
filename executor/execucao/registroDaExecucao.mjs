@@ -18,6 +18,8 @@ export const ARQUIVO_DO_REGISTRO = "execucao.json";
  *   log: string | null,
  *   worktree: WorktreeDaParte | null,
  *   sha: string | null,
+ *   executor: string | null,
+ *   motivoDaTroca: string | null,
  * }} TentativaAnterior
  * @typedef {{ pasta: string, branch: string, base: string, tentativa: number }} WorktreeDaParte
  * @typedef {{
@@ -32,6 +34,8 @@ export const ARQUIVO_DO_REGISTRO = "execucao.json";
  *   log: string | null,
  *   worktree: WorktreeDaParte | null,
  *   sha: string | null,
+ *   executor: string | null,
+ *   motivoDaTroca: string | null,
  *   historico: TentativaAnterior[],
  * }} RegistroDaParte
  * @typedef {{
@@ -99,6 +103,8 @@ export function criarRegistroDaExecucao({ id, plano, base, seguirNoLimite = fals
     log: null,
     worktree: null,
     sha: null,
+    executor: null,
+    motivoDaTroca: null,
     historico: [],
   }));
 
@@ -116,12 +122,14 @@ export function criarRegistroDaExecucao({ id, plano, base, seguirNoLimite = fals
 /**
  * Aplica uma mudança de estado de uma parte e devolve um registro novo, sem alterar o original.
  * @param {RegistroDaExecucao} registro
- * @param {{ parte: string, estado: EstadoDaParte, instante: Date | string, resumo?: string | null, log?: string | null, worktree?: WorktreeDaParte | null, sha?: string | null }} mudanca
+ * @param {{ parte: string, estado: EstadoDaParte, instante: Date | string, resumo?: string | null, log?: string | null, worktree?: WorktreeDaParte | null, sha?: string | null, executor?: string | null, motivoDaTroca?: string | null }} mudanca
  *   worktree e sha, quando omitidos, ficam como estavam; ao reiniciar a tentativa (rodando ou pendente) vão para o histórico e começam zerados.
+ *   executor (quem rodou a tentativa) e motivoDaTroca (null se não houve troca) só entram quando a parte vai para "rodando" e
+ *   acompanham a tentativa até o histórico.
  *   Registro antigo, sem esses campos, é lido como null.
  * @returns {RegistroDaExecucao}
  */
-export function atualizarEstadoDaParte(registro, { parte, estado, instante, resumo, log, worktree, sha }) {
+export function atualizarEstadoDaParte(registro, { parte, estado, instante, resumo, log, worktree, sha, executor, motivoDaTroca }) {
   if (typeof registro !== "object" || registro === null || !Array.isArray(registro.partes)) {
     throw new ErroDeExecucao("registro inválido: informe o registro da execução");
   }
@@ -146,6 +154,16 @@ export function atualizarEstadoDaParte(registro, { parte, estado, instante, resu
   const voltandoParaPendente = proximoEstado === "pendente";
   const reiniciandoTentativa = entrandoEmRodando || voltandoParaPendente;
 
+  for (const [campo, valor] of Object.entries({ executor, motivoDaTroca })) {
+    if (valor === undefined || valor === null) continue;
+    if (!entrandoEmRodando) {
+      throw new ErroDeExecucao(`${campo} inválido para parte ${JSON.stringify(parte)}: só entra quando a parte vai para "rodando"`);
+    }
+    if (!textoPreenchido(valor)) {
+      throw new ErroDeExecucao(`${campo} inválido para parte ${JSON.stringify(parte)}: informe um texto preenchido ou null`);
+    }
+  }
+
   if (reiniciandoTentativa && atual.inicio !== null) {
     historico.push({
       estado: atual.estado,
@@ -155,6 +173,8 @@ export function atualizarEstadoDaParte(registro, { parte, estado, instante, resu
       log: atual.log,
       worktree: atual.worktree ?? null,
       sha: atual.sha ?? null,
+      executor: atual.executor ?? null,
+      motivoDaTroca: atual.motivoDaTroca ?? null,
     });
   }
 
@@ -170,6 +190,8 @@ export function atualizarEstadoDaParte(registro, { parte, estado, instante, resu
     log: reiniciandoTentativa ? (log ?? null) : (log !== undefined ? log : atual.log),
     worktree: reiniciandoTentativa ? (worktree ?? null) : (worktree !== undefined ? worktree : (atual.worktree ?? null)),
     sha: reiniciandoTentativa ? (sha ?? null) : (sha !== undefined ? sha : (atual.sha ?? null)),
+    executor: reiniciandoTentativa ? (executor ?? null) : (atual.executor ?? null),
+    motivoDaTroca: reiniciandoTentativa ? (motivoDaTroca ?? null) : (atual.motivoDaTroca ?? null),
     historico,
   };
 

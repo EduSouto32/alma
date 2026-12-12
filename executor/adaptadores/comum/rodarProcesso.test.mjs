@@ -306,3 +306,41 @@ test("EPIPE e EOF do stdin não matam a árvore nem viram falha", () =>
     assert.equal((await promessa).codigo, 0);
     assert.equal(mortes.length, 0);
   }));
+
+// No Windows, o Node repõe sozinho variáveis do sistema (PATH, TEMP...): o que se prova é que a do processo pai não passa.
+test("com ambiente dado, o processo filho não herda as variáveis do pai", () =>
+  comPasta(async (pasta, registro) => {
+    process.env.ALMA_TESTE_HERDADA = "do pai";
+    try {
+      const codigo = "console.log(JSON.stringify([process.env.ALMA_TESTE_AMBIENTE ?? null, process.env.ALMA_TESTE_HERDADA ?? null]))";
+      const saida = await rodarProcesso({ ...node(codigo), cwd: pasta, registro, ambiente: { ALMA_TESTE_AMBIENTE: "isolado" } });
+      assert.equal(saida.codigo, 0);
+      assert.deepEqual(JSON.parse(saida.stdout), ["isolado", null]);
+    } finally {
+      delete process.env.ALMA_TESTE_HERDADA;
+    }
+  }));
+
+test("sem ambiente dado, não passa env ao spawn; com ambiente, repassa exatamente o objeto", () =>
+  comPasta(async (pasta, registro) => {
+    const opcoesSemEnv = await capturarOpcoesDoSpawn(pasta, registro);
+    assert.equal("env" in opcoesSemEnv, false);
+
+    const ambiente = { APENAS_ESTA: "1" };
+    const opcoesComEnv = await capturarOpcoesDoSpawn(pasta, registro, ambiente);
+    assert.equal(opcoesComEnv.env, ambiente);
+  }));
+
+async function capturarOpcoesDoSpawn(pasta, registro, ambiente) {
+  let opcoesRecebidas;
+  const filho = filhoFalso();
+  const promessa = rodarProcesso({
+    comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 5000, registro, ambiente,
+    iniciar: (_comando, _argumentos, opcoes) => { opcoesRecebidas = opcoes; return filho; },
+  });
+  filho.stdout.end();
+  filho.stderr.end();
+  filho.emit("close", 0);
+  await promessa;
+  return opcoesRecebidas;
+}

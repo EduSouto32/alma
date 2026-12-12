@@ -34,6 +34,7 @@ async function principal() {
       montar: async (plano) => {
         const montagem = await montarAdaptadores({ plano });
         aoTerminar(montagem.limpar);
+        for (const aviso of montagem.avisos) avisar(`Aviso: ${aviso}`);
         return montagem;
       },
       sinal,

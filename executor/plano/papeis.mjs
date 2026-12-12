@@ -3,13 +3,15 @@
 
 /**
  * revisaoObrigatoria: "um erro perde dados": o diff passa pelo revisor, sem opção.
- * @typedef {{ executor: string, reserva: string | null, escreve: boolean, revisaoObrigatoria: boolean, descricao: string }} Papel
+ * divideComReserva: as partes do papel se alternam entre o executor e a reserva, mesmo com folga na cota.
+ * @typedef {{ executor: string, reserva: string | null, divideComReserva: boolean, escreve: boolean, revisaoObrigatoria: boolean, descricao: string }} Papel
  * @type {Readonly<Record<string, Papel>>}
  */
 export const PAPEIS = Object.freeze({
   explorar: {
     executor: "gemini",
-    reserva: "explorador",
+    reserva: "opencode",
+    divideComReserva: true,
     escreve: false,
     revisaoObrigatoria: false,
     descricao: "explorar o código, só leitura",
@@ -17,6 +19,7 @@ export const PAPEIS = Object.freeze({
   front: {
     executor: "gemini",
     reserva: "implementador",
+    divideComReserva: false,
     escreve: true,
     revisaoObrigatoria: false,
     descricao: "tela, componente, estado de tela",
@@ -24,6 +27,7 @@ export const PAPEIS = Object.freeze({
   mecanico: {
     executor: "gemini",
     reserva: "implementador",
+    divideComReserva: false,
     escreve: true,
     revisaoObrigatoria: false,
     descricao: "CRUD, endpoint simples, testes comuns, documentação, refatoração mecânica",
@@ -31,6 +35,7 @@ export const PAPEIS = Object.freeze({
   regra: {
     executor: "implementador",
     reserva: null,
+    divideComReserva: false,
     escreve: true,
     revisaoObrigatoria: true,
     descricao: "back com regra de negócio, dados, fiscal, concorrência, integração ou arquitetura",
@@ -38,6 +43,7 @@ export const PAPEIS = Object.freeze({
   "testes-de-dados": {
     executor: "testador",
     reserva: null,
+    divideComReserva: false,
     escreve: true,
     revisaoObrigatoria: true,
     descricao: "testes de código em que um erro perde dados",
