@@ -9,32 +9,32 @@ import { PASTA_DOS_LOGS, caminhosDosLogs } from "./caminhosDosLogs.mjs";
 import { removerSemPerder } from "./removerSemPerder.mjs";
 import { rodarComLimite } from "./rodarComLimite.mjs";
 import { rodarUmaParte } from "./rodarUmaParte.mjs";
-import { PAPEIS } from "../plano/papeis.mjs";
 
 export const MAXIMO_DE_PARTES_SIMULTANEAS = 8;
 
 /**
  * @param {{
- *   partes: import("../plano/validarPlano.mjs").Parte[], contexto: object
- * }} dados contexto: execucao, check, raizDoRepo, branchDaIntegracao, pastaTemporaria, pastaDaExecucao, escritor, filaDoGit,
+ *   escolhidas: ({ parte: import("../plano/validarPlano.mjs").Parte } & import("./escolherExecutor.mjs").Escolha)[], contexto: object
+ * }} dados cada parte vem com o executor escolhido para ela. contexto: execucao, check, raizDoRepo, branchDaIntegracao, pastaTemporaria, pastaDaExecucao, escritor, filaDoGit,
  *   adaptadores, avisar, notas (lista que recebe o que o dono precisa ver), e opcionalmente sinal, maximoSimultaneo,
  *   prazoDoAdaptadorEmMs, prazoDoCheckEmMs, rodarCheck, revisor, prazoDoRevisorEmMs
  * Erro de infraestrutura (registro, worktree, git) sobe depois de as partes já em andamento terminarem; nenhuma nova começa.
  */
-export async function rodarOnda({ partes, contexto }) {
+export async function rodarOnda({ escolhidas, contexto }) {
   await mkdir(path.join(contexto.pastaDaExecucao, PASTA_DOS_LOGS), { recursive: true });
   const base = await resolverBase({ raizDoRepo: contexto.raizDoRepo, base: contexto.branchDaIntegracao });
   const trabalhos = [];
-  for (const parte of partes) {
+  for (const escolhida of escolhidas) {
+    const { parte } = escolhida;
     if (contexto.sinal?.aborted) break;
     try {
       const dadosDoWorktree = { raizDoRepo: contexto.raizDoRepo, execucao: contexto.execucao, parte: parte.id, pastaTemporaria: contexto.pastaTemporaria };
       const registradas = contexto.escritor.registro().partes.find((item) => item.id === parte.id).tentativas;
       const tentativa = await primeiraTentativaLivre({ ...dadosDoWorktree, aPartirDe: registradas + 1 });
       const { pasta, branch } = await criarWorktree({ ...dadosDoWorktree, tentativa, base });
-      trabalhos.push({ parte, worktree: { pasta, branch, base, tentativa } });
+      trabalhos.push({ ...escolhida, worktree: { pasta, branch, base, tentativa } });
     } catch (erro) {
-      trabalhos.push({ parte, falhaNaCriacao: `${erro.name}: ${erro.message}` });
+      trabalhos.push({ ...escolhida, falhaNaCriacao: `${erro.name}: ${erro.message}` });
     }
   }
   const iniciados = new Set();
@@ -66,12 +66,12 @@ async function removerWorktreesSemUso(trabalhos, contexto) {
   }
 }
 
-async function rodarTrabalho({ parte, worktree, falhaNaCriacao }, contexto) {
+async function rodarTrabalho({ parte, executor, motivoDaTroca, worktree, falhaNaCriacao }, contexto) {
   const { escritor } = contexto;
   const tentativa = escritor.registro().partes.find((item) => item.id === parte.id).tentativas + 1;
   const logs = caminhosDosLogs(contexto.pastaDaExecucao, parte.id, tentativa);
-  await escritor.mudarParte(parte.id, "rodando", { log: logs.agy, worktree: worktree ?? null });
-  contexto.avisar(`${parte.id}: rodando`);
+  await escritor.mudarParte(parte.id, "rodando", { log: logs.agy, worktree: worktree ?? null, executor, motivoDaTroca });
+  contexto.avisar(motivoDaTroca ? `${parte.id}: rodando no ${executor} (${motivoDaTroca})` : `${parte.id}: rodando`);
   const desfecho = falhaNaCriacao
     ? { estado: "falhou", resumo: `não deu para criar o worktree: ${falhaNaCriacao}` }
     : await rodarUmaParte({
@@ -83,7 +83,7 @@ async function rodarTrabalho({ parte, worktree, falhaNaCriacao }, contexto) {
         branchDaIntegracao: contexto.branchDaIntegracao,
         raizDoRepo: contexto.raizDoRepo,
         pastaTemporaria: contexto.pastaTemporaria,
-        adaptador: contexto.adaptadores[PAPEIS[parte.papel].executor],
+        adaptador: contexto.adaptadores[executor],
         filaDoGit: contexto.filaDoGit,
         sinal: contexto.sinal,
         prazoDoAdaptadorEmMs: contexto.prazoDoAdaptadorEmMs,

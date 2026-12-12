@@ -10,7 +10,7 @@ import { ErroDeExecucao } from "./erroDeExecucao.mjs";
 import { executarPlano } from "./executarPlano.mjs";
 import { gravarRegistro } from "./gravarRegistro.mjs";
 import { rodarCheck as rodarCheckReal } from "./rodarCheck.mjs";
-import { criarAdaptadorFalso, criarRevisorFalso, criarRepositorioComCheck, parteQueEscreve, parteQueLe, planoDeTeste } from "./execucaoParaTeste.mjs";
+import { criarAdaptadorFalso, criarRevisorFalso, criarRepositorioComCheck, parteQueEscreve, parteQueLe, planoDeTeste, veredito } from "./execucaoParaTeste.mjs";
 import { lerRegistro } from "./lerRegistro.mjs";
 
 const repos = [];
@@ -131,14 +131,101 @@ test("parte que só lê e mexeu em arquivo falha", async () => {
   assert.equal(estados.a, "falhou");
 });
 
-test("cota do Gemini no limite: nenhuma parte roda, código 3, o adaptador não é chamado e o aviso diz quem ficou", async () => {
+/** Um adaptador falso por executor, para saber quem rodou cada parte. */
+function umAdaptadorPorExecutor(roteiro) {
+  const falsos = Object.fromEntries(["gemini", "opencode", "implementador"].map((executor) => [executor, criarAdaptadorFalso(roteiro)]));
+  const porExecutor = (ler) => Object.fromEntries(Object.entries(falsos).map(([executor, falso]) => [executor, ler(falso)]));
+  return {
+    adaptadores: porExecutor((falso) => falso.adaptador),
+    chamadas: () => porExecutor((falso) => [...falso.estado.chamadas].sort()),
+  };
+}
+
+const quemRodou = (registro) => registro.partes.map((parte) => [parte.id, parte.executor, parte.motivoDaTroca]);
+const exploracoes = () => [parteQueLe("a"), parteQueLe("b"), parteQueLe("c")];
+
+test("explorar é dividido entre o gemini e o opencode, sem contar como troca", async () => {
+  const { adaptadores, chamadas } = umAdaptadorPorExecutor();
   const avisos = [];
-  const { resultado, falso, estados } = await rodar([parteQueEscreve("a")], { cota: "gemini-no-limite", avisar: (linha) => avisos.push(linha) });
+  const { resultado, registro } = await rodar(exploracoes(), { adaptadores, avisar: (linha) => avisos.push(linha) });
+  assert.equal(resultado.codigo, 0);
+  assert.deepEqual(chamadas(), { gemini: ["a", "c"], opencode: ["b"], implementador: [] });
+  assert.deepEqual(quemRodou(registro), [["a", "gemini", null], ["b", "opencode", null], ["c", "gemini", null]]);
+  assert.ok(avisos.includes("b: rodando"), avisos.join("\n"));
+});
+
+test("Gemini no limite: explorar vai para o opencode, com o registro e o aviso da troca", async () => {
+  const { adaptadores, chamadas } = umAdaptadorPorExecutor();
+  const avisos = [];
+  const { resultado, registro } = await rodar(exploracoes(), { adaptadores, cota: "gemini-no-limite", avisar: (linha) => avisos.push(linha) });
+  assert.equal(resultado.codigo, 0);
+  assert.deepEqual(chamadas(), { gemini: [], opencode: ["a", "b", "c"], implementador: [] });
+  const troca = "Gemini no limite da cota";
+  assert.deepEqual(quemRodou(registro), [["a", "opencode", troca], ["b", "opencode", null], ["c", "opencode", troca]]);
+  assert.ok(avisos.includes(`a: rodando no opencode (${troca})`), avisos.join("\n"));
+  assert.ok(avisos.includes("b: rodando"), "quem já era do opencode não trocou");
+});
+
+test("Gemini no limite: a parte que escreve vai para o implementador, e a do Claude da mesma onda roda", async () => {
+  const { adaptadores, chamadas } = umAdaptadorPorExecutor({ a: { arquivos: { "a/x.txt": "1" } } });
+  const avisos = [];
+  const { registro, estados, arquivosNaIntegracao } = await rodar(
+    [parteQueEscreve("a"), parteQueEscreve("b", { papel: "regra", revisar: true, arquivos: ["b/"] })],
+    { adaptadores, cota: "gemini-no-limite", avisar: (linha) => avisos.push(linha) },
+  );
+  assert.deepEqual(chamadas(), { gemini: [], opencode: [], implementador: ["a", "b"] });
+  assert.deepEqual(estados, { a: "pronta", b: "aguardando-revisao" });
+  assert.ok(arquivosNaIntegracao.includes("a/x.txt"));
+  assert.deepEqual(quemRodou(registro), [["a", "implementador", "Gemini no limite da cota"], ["b", "implementador", null]]);
+  assert.ok(avisos.includes("a: rodando no implementador (Gemini no limite da cota)"), avisos.join("\n"));
+});
+
+test("a correção pedida pelo revisor usa o mesmo executor da tentativa", async () => {
+  const { adaptadores, chamadas } = umAdaptadorPorExecutor({ a: { arquivos: { "a/x.txt": "1" }, correcao: { arquivos: { "a/y.txt": "2" } } } });
+  const achado = { arquivo: "a/x.txt", linha: 1, defeito: "não valida", correcao: "validar", bloqueia: true };
+  const { estados } = await rodar([parteQueEscreve("a", { revisar: true })], {
+    adaptadores, cota: "gemini-no-limite", revisor: criarRevisorFalso([veredito("FALHOU", [achado]), veredito("PASSOU")]).revisor,
+  });
+  assert.equal(estados.a, "pronta");
+  assert.deepEqual(chamadas(), { gemini: [], opencode: [], implementador: ["a", "a"] });
+});
+
+test("Claude no limite: a parte de regra espera com o motivo e o resto roda", async () => {
+  const { adaptadores, chamadas } = umAdaptadorPorExecutor();
+  const avisos = [];
+  const { resultado, registro, estados } = await rodar(
+    [parteQueLe("a"), parteQueEscreve("b", { papel: "regra", revisar: true, arquivos: ["b/"] })],
+    { adaptadores, cota: "claude-no-limite", avisar: (linha) => avisos.push(linha) },
+  );
   assert.equal(resultado.codigo, 3);
   assert.equal(resultado.situacao, "parou-pela-cota");
-  assert.deepEqual(falso.estado.chamadas, []);
-  assert.equal(estados.a, "pendente");
-  assert.ok(avisos.some((linha) => /a \(Gemini no limite da cota\)/.test(linha)), avisos.join("\n"));
+  assert.deepEqual(estados, { a: "pronta", b: "pendente" });
+  assert.deepEqual(chamadas(), { gemini: ["a"], opencode: [], implementador: [] });
+  assert.equal(estadoDe(registro, "b").resumo, "Claude no limite da cota, e a parte pede revisão");
+  assert.ok(avisos.some((linha) => /b \(Claude no limite da cota, e a parte pede revisão\)/.test(linha)), avisos.join("\n"));
+});
+
+test("os dois no limite: nada roda, nem o que seria do opencode, e nada troca", async () => {
+  const { adaptadores, chamadas } = umAdaptadorPorExecutor();
+  const { resultado, registro } = await rodar([parteQueLe("a"), parteQueLe("b"), parteQueEscreve("c")], { adaptadores, cota: "os-dois-no-limite" });
+  assert.equal(resultado.codigo, 3);
+  assert.deepEqual(chamadas(), { gemini: [], opencode: [], implementador: [] });
+  for (const parte of registro.partes) {
+    assert.deepEqual(
+      [parte.estado, parte.resumo, parte.executor, parte.motivoDaTroca, parte.tentativas],
+      ["pendente", "Claude e Gemini no limite da cota", null, null, 0],
+    );
+  }
+});
+
+test("--seguir-no-limite divide como sempre, sem trocar nem ler a cota", async () => {
+  const { adaptadores, chamadas } = umAdaptadorPorExecutor();
+  const { resultado, registro } = await rodar([parteQueLe("a"), parteQueLe("b"), parteQueEscreve("c")], {
+    adaptadores, seguirNoLimite: true, lerCota: async () => assert.fail("não devia ler a cota"),
+  });
+  assert.equal(resultado.codigo, 0);
+  assert.deepEqual(chamadas(), { gemini: ["a", "c"], opencode: ["b"], implementador: [] });
+  assert.deepEqual(quemRodou(registro), [["a", "gemini", null], ["b", "opencode", null], ["c", "gemini", null]]);
 });
 
 test("cota só do Claude no limite não segura parte do Gemini sem revisão", async () => {
@@ -153,7 +240,7 @@ test("cota do Claude no limite segura a parte do Gemini com revisar: true", asyn
   assert.deepEqual(falso.estado.chamadas, []);
 });
 
-test("Gemini no limite: a parte do Claude da mesma onda roda e a do Gemini fica pendente", async () => {
+test("sem adaptador da reserva, a parte do Gemini espera e a do Claude da mesma onda roda", async () => {
   const { resultado, estados } = await rodar(
     [parteQueLe("a"), parteQueEscreve("b", { papel: "regra", revisar: true, arquivos: ["b/"] })],
     { cota: "gemini-no-limite" },
@@ -422,7 +509,7 @@ test("a parte parada pela cota grava o motivo no resumo e continua pendente, sem
   );
   const [a, b, c] = ["a", "b", "c"].map((id) => registro.partes.find((parte) => parte.id === id));
   assert.deepEqual([a.estado, b.estado, c.estado], ["pendente", "pendente", "pendente"]);
-  assert.equal(a.resumo, "Gemini no limite da cota");
+  assert.equal(a.resumo, "Gemini no limite da cota, e a reserva opencode está indisponível");
   assert.match(b.resumo, /espera "a", pendente pela cota/);
   assert.match(c.resumo, /espera "b", pendente pela cota/);
   assert.deepEqual([a.tentativas, b.tentativas, c.tentativas], [0, 0, 0]);

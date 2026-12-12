@@ -178,10 +178,86 @@ test("junção de outro autor com a mesma mensagem não prova nada", async () =>
   assert.deepEqual(falso.estado.chamadas, ["b"], "b rodou: o commit sem os dois pais e de outro autor não conta como junção");
 });
 
+/** A retomada com um adaptador falso por executor, para saber quem rodou a parte. */
+async function retomarPorExecutor(execucao, { roteiro, ...opcoes } = {}) {
+  const falsos = Object.fromEntries(["gemini", "opencode", "implementador"].map((executor) => [executor, criarAdaptadorFalso(roteiro)]));
+  const porExecutor = (ler) => Object.fromEntries(Object.entries(falsos).map(([executor, falso]) => [executor, ler(falso)]));
+  const retomada = await retomar(execucao, {
+    montar: async () => ({ adaptadores: porExecutor((falso) => falso.adaptador), revisor: criarRevisorFalso().revisor }),
+    ...opcoes,
+  });
+  return { ...retomada, chamadas: porExecutor((falso) => [...falso.estado.chamadas].sort()) };
+}
+
+const quemRodou = (parte) => [parte.executor, parte.motivoDaTroca];
+const TROCA = "Gemini no limite da cota";
+
+/** A parte que foi para o implementador pela troca e falhou. */
+const falhouNaReserva = () => primeiraExecucao([parteQueEscreve("a")], { cota: "gemini-no-limite", roteiro: { a: { lanca: "caiu" } } });
+
+test("a retomada mantém o executor gravado, mesmo com o gemini de volta", async () => {
+  const execucao = await falhouNaReserva();
+  const { chamadas, registro, estados } = await retomarPorExecutor(execucao, { roteiro: { a: { arquivos: { "a/x.txt": "1" } } } });
+  assert.deepEqual(chamadas, { gemini: [], opencode: [], implementador: ["a"] });
+  assert.equal(estados.a, "pronta");
+  assert.deepEqual(quemRodou(registro.partes[0]), ["implementador", TROCA]);
+  assert.deepEqual(quemRodou(registro.partes[0].historico[0]), ["implementador", TROCA]);
+});
+
+test("o executor gravado sobrevive a uma retomada em que a parte só esperou", async () => {
+  const execucao = await falhouNaReserva();
+  const esperou = await retomarPorExecutor(execucao, { cota: "os-dois-no-limite" });
+  assert.equal(esperou.estados.a, "pendente");
+  const { chamadas, registro } = await retomarPorExecutor(execucao);
+  assert.deepEqual(chamadas, { gemini: [], opencode: [], implementador: ["a"] });
+  assert.deepEqual(quemRodou(registro.partes[0]), ["implementador", TROCA]);
+});
+
+test("retomada em que o executor gravado está no limite: a parte é escolhida de novo", async () => {
+  const execucao = await falhouNaReserva();
+  const { chamadas, registro } = await retomarPorExecutor(execucao, { cota: "claude-no-limite" });
+  assert.deepEqual(chamadas, { gemini: ["a"], opencode: [], implementador: [] });
+  assert.deepEqual(quemRodou(registro.partes[0]), ["gemini", null]);
+  assert.deepEqual(quemRodou(registro.partes[0].historico[0]), ["implementador", TROCA]);
+});
+
+test("explorar mantém o opencode gravado, mesmo que a divisão daria o gemini", async () => {
+  const execucao = await primeiraExecucao([parteQueLe("a"), parteQueEscreve("b")], { roteiro: { b: { lanca: "caiu" } } });
+  await comoProcessoMorto(execucao, (parte) => {
+    if (parte.id === "a") Object.assign(parte, { estado: "rodando", executor: "opencode", motivoDaTroca: TROCA });
+  });
+  const { chamadas, registro } = await retomarPorExecutor(execucao);
+  assert.deepEqual(chamadas, { gemini: ["b"], opencode: ["a"], implementador: [] });
+  assert.deepEqual(quemRodou(registro.partes[0]), ["opencode", TROCA]);
+});
+
+test("parte que nunca rodou é escolhida do zero na retomada", async () => {
+  const execucao = await primeiraExecucao([parteQueEscreve("a")], { cota: "os-dois-no-limite" });
+  const { chamadas, registro } = await retomarPorExecutor(execucao, { roteiro: { a: { arquivos: { "a/x.txt": "1" } } } });
+  assert.deepEqual(chamadas, { gemini: ["a"], opencode: [], implementador: [] });
+  assert.deepEqual(quemRodou(registro.partes[0]), ["gemini", null]);
+});
+
+test("retomada com o Gemini no limite: explorar dividido e a parte que escreve vão para as reservas", async () => {
+  const partes = [parteQueLe("a"), parteQueEscreve("b")];
+  const execucao = await primeiraExecucao(partes, { cota: "os-dois-no-limite" });
+  const { chamadas, registro } = await retomarPorExecutor(execucao, { cota: "gemini-no-limite" });
+  assert.deepEqual(chamadas, { gemini: [], opencode: ["a"], implementador: ["b"] });
+  assert.deepEqual(registro.partes.map(quemRodou), [["opencode", TROCA], ["implementador", TROCA]]);
+});
+
+test("retomada: a parte de regra espera com o Claude no limite", async () => {
+  const execucao = await primeiraExecucao([parteQueEscreve("a", { papel: "regra", revisar: true })], { cota: "os-dois-no-limite" });
+  const { chamadas, registro, resultado } = await retomarPorExecutor(execucao, { cota: "claude-no-limite" });
+  assert.equal(resultado.codigo, 3);
+  assert.deepEqual(chamadas, { gemini: [], opencode: [], implementador: [] });
+  assert.equal(registro.partes[0].resumo, "Claude no limite da cota, e a parte pede revisão");
+});
+
 test("retomada pela cota: a parte pendente roda quando a cota volta, e fica pendente de novo se ainda estiver no limite", async () => {
-  const execucao = await primeiraExecucao([parteQueEscreve("a")], { cota: "gemini-no-limite" });
+  const execucao = await primeiraExecucao([parteQueEscreve("a")], { cota: "os-dois-no-limite" });
   assert.equal(execucao.resultado.codigo, 3);
-  const aindaNoLimite = await retomar(execucao, { cota: "gemini-no-limite" });
+  const aindaNoLimite = await retomar(execucao, { cota: "os-dois-no-limite" });
   assert.equal(aindaNoLimite.resultado.codigo, 3);
   assert.equal(aindaNoLimite.resultado.situacao, "parou-pela-cota");
   assert.equal(aindaNoLimite.registro.retomadas.length, 1);
@@ -214,7 +290,7 @@ test("tudo pronto e o check final vermelho: só o check final roda de novo", asy
 });
 
 test("branch de integração ausente: recria da base do registro se nenhuma parte está pronta", async () => {
-  const execucao = await primeiraExecucao([parteQueEscreve("a")], { cota: "gemini-no-limite" });
+  const execucao = await primeiraExecucao([parteQueEscreve("a")], { cota: "os-dois-no-limite" });
   await executarGit(["branch", "-D", `alma/${execucao.id}/_integracao`], { cwd: execucao.repo.raiz });
   const { resultado, registro, estados } = await retomar(execucao, { roteiro: { a: { arquivos: { "a/x.txt": "1" } } } });
   assert.equal(resultado.codigo, 0);

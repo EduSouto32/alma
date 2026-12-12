@@ -17,6 +17,20 @@ test("plano válido sai com 0 e mostra as ondas com quem executa", () => {
   assert.match(stdout, /Onda 2: cancelar-pedido \(implementador\), botao-cancelar \(gemini\)/);
 });
 
+test("as partes de explorar aparecem divididas entre o gemini e o opencode", () => {
+  const pasta = mkdtempSync(join(tmpdir(), "alma-plano-"));
+  try {
+    const caminho = join(pasta, "plano.json");
+    const partes = ["a", "b", "c"].map((id) => ({ id, papel: "explorar", tarefa: `Onde fica ${id}?`, pronto: "A lista." }));
+    writeFileSync(caminho, JSON.stringify({ formato: 1, objetivo: "x", check: "npm test", partes }));
+    const { status, stdout } = rodar(caminho);
+    assert.equal(status, 0);
+    assert.match(stdout, /Onda 1: a \(gemini\), b \(opencode\), c \(gemini\)/);
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});
+
 test("plano inválido sai com 1 e lista os erros", () => {
   const pasta = mkdtempSync(join(tmpdir(), "alma-plano-"));
   try {
