@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { EventEmitter } from "node:events";
@@ -13,6 +15,24 @@ async function comPasta(corpo) {
     await corpo(pasta, path.join(pasta, "registro.log"));
   } finally {
     await rm(pasta, { recursive: true, force: true });
+  }
+}
+
+// Entrega ao corpo os streams de registro que o rodarProcesso abrir.
+async function observandoORegistro(corpo) {
+  const original = fs.createWriteStream;
+  const abertos = [];
+  fs.createWriteStream = (...argumentos) => {
+    const stream = original(...argumentos);
+    abertos.push(stream);
+    return stream;
+  };
+  syncBuiltinESMExports();
+  try {
+    await corpo(abertos);
+  } finally {
+    fs.createWriteStream = original;
+    syncBuiltinESMExports();
   }
 }
 
@@ -86,6 +106,47 @@ test("spawn que lança de forma síncrona rejeita e não deixa o registro aberto
   comPasta(async (pasta, registro) => {
     await assert.rejects(rodarProcesso({ comando: process.execPath, argumentos: ["a\0b"], prazoEmMs: 5000, cwd: pasta, registro }), /null bytes|ERR_INVALID_ARG_VALUE/);
   }));
+
+const spawnQueLanca = (erro) => () => { throw erro; };
+
+test("spawn síncrono que lança só rejeita, com o erro original, depois de o registro fechar", () =>
+  comPasta((pasta, registro) =>
+    observandoORegistro(async (abertos) => {
+      const erroDoSpawn = new Error("spawn quebrou");
+      const promessa = rodarProcesso({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 5000, registro, iniciar: spawnQueLanca(erroDoSpawn) });
+      await assert.rejects(promessa, (erro) => erro === erroDoSpawn);
+      assert.equal(abertos.length, 1);
+      assert.equal(abertos[0].closed, true);
+    })));
+
+test("comando que não existe só rejeita depois de o registro fechar", () =>
+  comPasta((pasta, registro) =>
+    observandoORegistro(async (abertos) => {
+      await assert.rejects(rodarProcesso({ comando: "comando-que-nao-existe-agy", argumentos: [], prazoEmMs: 5000, cwd: pasta, registro }), { code: "ENOENT" });
+      assert.equal(abertos.length, 1);
+      assert.equal(abertos[0].closed, true);
+    })));
+
+test("registro impossível de abrir: o spawn que lança rejeita com o erro do spawn, sem exceção solta", () =>
+  comPasta((pasta) =>
+    observandoORegistro(async (abertos) => {
+      const erroDoSpawn = new Error("spawn quebrou");
+      const registro = path.join(pasta, "nao-existe", "registro.log");
+      const promessa = rodarProcesso({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 5000, registro, iniciar: spawnQueLanca(erroDoSpawn) });
+      await assert.rejects(promessa, (erro) => erro === erroDoSpawn);
+      assert.equal(abertos[0].closed, true);
+    })));
+
+test("falha depois de o registro já ter fechado rejeita na hora, em vez de ficar pendente", () =>
+  comPasta((pasta) =>
+    observandoORegistro(async (abertos) => {
+      const filho = filhoFalso();
+      const registro = path.join(pasta, "nao-existe", "registro.log");
+      const promessa = rodarProcesso({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, iniciar: () => filho, matar: () => {} });
+      await new Promise((r) => abertos[0].once("close", r));
+      filho.emit("close", null);
+      await assert.rejects(promessa, { code: "ENOENT" });
+    })));
 
 test("registro que não pode ser escrito (é uma pasta) rejeita a promise", () =>
   comPasta(async (pasta) => {

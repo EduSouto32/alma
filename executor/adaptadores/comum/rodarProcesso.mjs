@@ -8,6 +8,18 @@ const EH_WINDOWS = process.platform === "win32";
 export const PRAZO_DE_ENCERRAMENTO_EM_MS = 5_000;
 export const TETO_DO_STDOUT_EM_CARACTERES = 16 * 1024 * 1024;
 
+// A abertura do registro é assíncrona: rejeitar antes do "close" deixa o chamador apagar a pasta com ela em andamento,
+// e o erro do stream, sem ouvinte, vira uncaughtException. O erro que sobe é sempre o que causou a falha.
+function rejeitarComORegistroFechado(arquivo, erro, rejeitar) {
+  arquivo.on("error", () => {});
+  if (arquivo.closed) {
+    rejeitar(erro);
+    return;
+  }
+  arquivo.once("close", () => rejeitar(erro));
+  arquivo.destroy();
+}
+
 /**
  * @typedef {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} SaidaDoProcesso
  * O stdout em memória para no teto (o registro em disco guarda tudo); cortado, ele deixa de ser JSON e vira erro de resposta.
@@ -39,8 +51,7 @@ export function rodarProcesso({
         windowsHide: true,
       });
     } catch (erro) {
-      arquivo.destroy();
-      rejeitar(erro);
+      rejeitarComORegistroFechado(arquivo, erro, rejeitar);
       return;
     }
 
@@ -59,8 +70,7 @@ export function rodarProcesso({
       clearTimeout(temporizadorDoEncerramento);
       sinal?.removeEventListener("abort", aoAbortar);
       if (falha) {
-        arquivo.destroy();
-        rejeitar(falha);
+        rejeitarComORegistroFechado(arquivo, falha, rejeitar);
       } else {
         arquivo.end(() => (falha ? rejeitar(falha) : resolver({ codigo, stdout, prazoEsgotado })));
       }
