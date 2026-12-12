@@ -15,6 +15,7 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
 | `skills/` | Skills genéricas (caso de uso de backend, feature de frontend, desenho de tela com os vícios a evitar, revisão de tela), ligadas no Claude, Codex, Gemini/Antigravity e Copilot. O que é de um projeto fica no projeto. |
 | `claude/agents/` | Agentes do Claude Code: `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku), `revisor` (Sonnet, só aponta). |
 | `padroes/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
+| `executor/` | O executor próprio da orquestração, em construção. Por ora, o formato do plano de execução e o validador dele. |
 | `instalar.mjs` | Prepara uma máquina nova. |
 
 ## Como fica numa máquina
@@ -61,6 +62,21 @@ Instale e sincronize sempre da pasta principal do clone, nunca de um worktree: t
 Os perfis de conta do Orca são procurados na pasta de dados dos apps de cada sistema (`%APPDATA%` no Windows, `~/Library/Application Support` no Mac, `~/.config` no Linux). Os testes rodam no Windows, no Linux e no Mac a cada push (GitHub Actions). No dia a dia, só o Windows foi usado de verdade.
 
 Chaves de API ficam fora daqui.
+
+## Plano de execução
+
+Uma entrega dividida entre agentes vira um plano em JSON, e o validador confere as regras do fluxo com agentes antes de qualquer parte rodar:
+
+```bash
+node executor/validar.mjs plano.json
+```
+
+O exemplo completo está em `executor/plano/exemplo.json`. Cada parte tem `id`, `papel`, `tarefa` (até 15 linhas), `pronto` (o critério de pronto) e, conforme o papel, `arquivos` (os arquivos ou pastas que são só dela; uma pasta cobre tudo abaixo dela), `partida` (até 3 caminhos), `dependeDe` e `revisar`. O plano leva o `objetivo` e o `check` do projeto.
+
+- O papel diz quem executa, como na tabela do `CLAUDE.md`: `explorar`, `front` e `mecanico` vão para o Gemini; `regra`, para o implementador; `testes-de-dados`, para o testador. Quem só lê não declara arquivos. Em `regra` e `testes-de-dados`, em que um erro perde dados, `revisar: true` é obrigatório.
+- As ondas não se escrevem: saem de `dependeDe`. Cada parte entra na primeira onda depois das que ela espera.
+- Duas partes que podem rodar juntas (nenhuma espera a outra, nem indiretamente) não tocam o mesmo arquivo, mesmo que caiam em ondas diferentes.
+- Ciclo, id repetido, campo desconhecido, caminho absoluto ou com `..` e arquivo de segredo (`.env`, chaves e certificados) são recusados. Os erros vêm todos de uma vez.
 
 ## Mudar o padrão
 

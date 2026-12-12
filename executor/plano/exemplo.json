@@ -1,0 +1,32 @@
+{
+  "formato": 1,
+  "objetivo": "Cancelamento de pedido pelo cliente, com estorno, no back e na tela do pedido.",
+  "check": "npm test",
+  "partes": [
+    {
+      "id": "onde-fica-o-pedido",
+      "papel": "explorar",
+      "tarefa": "Onde o pedido muda de estado hoje, e quem chama o estorno do pagamento? Devolva os arquivos e as funções.",
+      "pronto": "A lista dos arquivos e das funções, com uma linha sobre o papel de cada uma."
+    },
+    {
+      "id": "cancelar-pedido",
+      "papel": "regra",
+      "tarefa": "Caso de uso CancelarPedido: só o dono do pedido cancela, só antes do envio, e o estorno sai uma vez só.",
+      "pronto": "Command, handler e validator com testes do limite (enviado, já cancelado, outro cliente); check verde.",
+      "arquivos": ["src/Pedidos/Commands/CancelarPedido/", "tests/Pedidos/CancelarPedido/"],
+      "partida": ["src/Pedidos/Commands/ConfirmarPedido/"],
+      "dependeDe": ["onde-fica-o-pedido"],
+      "revisar": true
+    },
+    {
+      "id": "botao-cancelar",
+      "papel": "front",
+      "tarefa": "Botão Cancelar na tela do pedido, chamando POST /pedidos/{id}/cancelar, com os estados carregando, erro e sucesso.",
+      "pronto": "Componente e hook com testes; check verde.",
+      "arquivos": ["web/src/features/pedidos/components/BotaoCancelar.tsx", "web/src/features/pedidos/hooks/useCancelarPedido.ts", "web/src/features/pedidos/__tests__/"],
+      "dependeDe": ["onde-fica-o-pedido"],
+      "revisar": true
+    }
+  ]
+}
