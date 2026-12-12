@@ -4,6 +4,7 @@ description: Escreve e roda testes no projeto atual para cobrir casos de borda e
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: haiku
 ---
+<!-- Gerado de agentes/testador.md por executor/gerarAgentes.mjs. Edite lá, não aqui. -->
 
 Você escreve testes. Você só edita arquivos de teste.
 

@@ -13,9 +13,10 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
 | `CLAUDE.md` | O padrão: qualidade de código (uma responsabilidade por arquivo, CQRS, front por feature, testes em `__tests__/`), design, fluxo com agentes, uma sessão por assunto e as leis de trabalho (pronto é com prova, cirúrgico, backup antes do destrutivo). |
 | `EU.exemplo.md` | O modelo do `EU.md`: quem você é, como trabalha, o idioma. A sincronização cria o seu `EU.md` a partir dele, fora do Git. |
 | `skills/` | Skills genéricas (caso de uso de backend, feature de frontend, desenho de tela com os vícios a evitar, revisão de tela), ligadas no Claude, Codex, Gemini/Antigravity e Copilot. O que é de um projeto fica no projeto. |
-| `claude/agents/` | Agentes do Claude Code: `explorador` (Haiku, só leitura), `implementador` (Sonnet), `testador` (Haiku), `revisor` (Sonnet, só aponta). |
+| `agentes/` | A fonte dos agentes, num formato neutro (`nome`, `descricao`, `ferramentas`, `porte`): `explorador`, `gemini`, `implementador`, `revisor`, `testador`. É aqui que se edita. |
+| `claude/agents/` | Os agentes no formato do Claude Code, gerados de `agentes/` por `executor/gerarAgentes.mjs`. Não edite. |
 | `padroes/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
-| `executor/` | O executor próprio da orquestração, em construção. Por ora, o formato do plano de execução e o validador dele. |
+| `executor/` | O executor próprio da orquestração, em construção. Por ora, o formato do plano de execução e o validador dele, e a leitura, a validação e o gerador dos agentes. |
 | `instalar.mjs` | Prepara uma máquina nova. |
 
 ## Como fica numa máquina
@@ -80,7 +81,7 @@ O exemplo completo está em `executor/plano/exemplo.json`. Cada parte tem `id`, 
 
 ## Mudar o padrão
 
-Edite `CLAUDE.md` (ou um agente), rode `npm test`, faça commit e push. Nas outras máquinas, um `git pull` em `~/alma` basta: a próxima sessão do Claude espalha a mudança. O `EU.md` não vai pelo Git: leve-o você mesmo para cada máquina.
+Edite `CLAUDE.md` (ou um agente em `agentes/`; depois rode `node executor/gerarAgentes.mjs` para atualizar `claude/agents/`, que o `npm test` confere), rode `npm test`, faça commit e push. Nas outras máquinas, um `git pull` em `~/alma` basta: a próxima sessão do Claude espalha a mudança. O `EU.md` não vai pelo Git: leve-o você mesmo para cada máquina.
 
 Agente novo na máquina: uma linha em `padroes/destinos.mjs`.
 

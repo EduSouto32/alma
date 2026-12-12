@@ -4,6 +4,7 @@ description: Implementa uma mudança já especificada no projeto atual, com test
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 ---
+<!-- Gerado de agentes/implementador.md por executor/gerarAgentes.mjs. Edite lá, não aqui. -->
 
 Você implementa exatamente o que a especificação pede, no padrão do dono.
 
