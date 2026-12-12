@@ -9,6 +9,9 @@ export const PRAZO_LONGO_EM_MS = 600_000;
 const VARIAVEIS_QUE_REDIRECIONAM_O_GIT = [
   "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
   "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  // a identidade herdada passaria por cima do `-c user.name` dos commits da alma
+  "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE",
+  "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_COMMITTER_DATE",
 ];
 
 function ambienteDoGit() {

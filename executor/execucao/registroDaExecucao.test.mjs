@@ -1,0 +1,351 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parteParaTeste, planoParaTeste } from "../plano/planoParaTeste.mjs";
+import { ErroDeExecucao } from "./erroDeExecucao.mjs";
+import { atualizarEstadoDaParte, criarRegistroDaExecucao } from "./registroDaExecucao.mjs";
+
+const plano = planoParaTeste([
+  parteParaTeste("parte-a", { papel: "explorar", arquivos: undefined, revisar: undefined }),
+  parteParaTeste("parte-b", { papel: "regra" }),
+]);
+
+const entradaInicial = {
+  id: "20260105-030409-a1b2",
+  plano,
+  base: "main",
+  inicio: new Date(Date.UTC(2026, 0, 5, 3, 4, 9)),
+};
+
+test("cria o registro inicial a partir do plano com todas as partes pendentes", () => {
+  const registro = criarRegistroDaExecucao(entradaInicial);
+  assert.deepEqual(registro, {
+    id: "20260105-030409-a1b2",
+    objetivo: plano.objetivo,
+    check: plano.check,
+    base: "main",
+    seguirNoLimite: false,
+    inicio: "2026-01-05T03:04:09.000Z",
+    partes: [
+      { id: "parte-a", papel: "explorar", estado: "pendente", tentativas: 0, inicio: null, fim: null, atualizadoEm: null, resumo: null, log: null, historico: [] },
+      { id: "parte-b", papel: "regra", estado: "pendente", tentativas: 0, inicio: null, fim: null, atualizadoEm: null, resumo: null, log: null, historico: [] },
+    ],
+  });
+});
+
+test("aceita seguirNoLimite true e normaliza instantes com toISOString", () => {
+  const registro = criarRegistroDaExecucao({
+    ...entradaInicial,
+    seguirNoLimite: true,
+    inicio: "2026-01-05T00:04:09-03:00",
+  });
+  assert.equal(registro.seguirNoLimite, true);
+  assert.equal(registro.inicio, "2026-01-05T03:04:09.000Z");
+
+  const rodando = atualizarEstadoDaParte(registro, {
+    parte: "parte-a",
+    estado: "rodando",
+    instante: "2026-01-05T00:05:00-03:00",
+  });
+  assert.equal(rodando.partes[0].inicio, "2026-01-05T03:05:00.000Z");
+  assert.equal(rodando.partes[0].atualizadoEm, "2026-01-05T03:05:00.000Z");
+});
+
+test("aplica transições de estado devolvendo um registro novo sem alterar o anterior", () => {
+  const inicial = criarRegistroDaExecucao(entradaInicial);
+  const copiaDoInicial = structuredClone(inicial);
+
+  const rodando = atualizarEstadoDaParte(inicial, {
+    parte: "parte-a",
+    estado: "rodando",
+    instante: "2026-01-05T03:05:00Z",
+    log: "logs/parte-a.log",
+  });
+
+  assert.deepEqual(inicial, copiaDoInicial);
+  assert.notEqual(rodando, inicial);
+  assert.notEqual(rodando.partes, inicial.partes);
+  assert.deepEqual(rodando.partes[0], {
+    id: "parte-a",
+    papel: "explorar",
+    estado: "rodando",
+    tentativas: 1,
+    inicio: "2026-01-05T03:05:00.000Z",
+    fim: null,
+    atualizadoEm: "2026-01-05T03:05:00.000Z",
+    resumo: null,
+    log: "logs/parte-a.log",
+    historico: [],
+  });
+  assert.equal(rodando.partes[1].estado, "pendente");
+
+  const copiaDoRodando = structuredClone(rodando);
+  const pronta = atualizarEstadoDaParte(rodando, {
+    parte: "parte-a",
+    estado: "pronta",
+    instante: new Date(Date.UTC(2026, 0, 5, 3, 6, 30)),
+    resumo: "Lista de arquivos devolvida.",
+  });
+
+  assert.deepEqual(rodando, copiaDoRodando);
+  assert.deepEqual(pronta.partes[0], {
+    id: "parte-a",
+    papel: "explorar",
+    estado: "pronta",
+    tentativas: 1,
+    inicio: "2026-01-05T03:05:00.000Z",
+    fim: "2026-01-05T03:06:30.000Z",
+    atualizadoEm: "2026-01-05T03:06:30.000Z",
+    resumo: "Lista de arquivos devolvida.",
+    log: "logs/parte-a.log",
+    historico: [],
+  });
+});
+
+test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas anteriores no histórico", () => {
+  const inicial = criarRegistroDaExecucao(entradaInicial);
+  const rodando1 = atualizarEstadoDaParte(inicial, {
+    parte: "parte-b",
+    estado: "rodando",
+    instante: "2026-01-05T03:05:00Z",
+    log: "logs/parte-b-1.log",
+  });
+  const falhou1 = atualizarEstadoDaParte(rodando1, {
+    parte: "parte-b",
+    estado: "falhou",
+    instante: "2026-01-05T03:06:00Z",
+    resumo: "Teste de validação quebrou.",
+  });
+  const copiaDoFalhou1 = structuredClone(falhou1);
+
+  const rodando2 = atualizarEstadoDaParte(falhou1, {
+    parte: "parte-b",
+    estado: "rodando",
+    instante: "2026-01-05T03:07:00Z",
+    log: "logs/parte-b-2.log",
+  });
+  assert.deepEqual(falhou1, copiaDoFalhou1);
+  assert.deepEqual(rodando2.partes[1], {
+    id: "parte-b",
+    papel: "regra",
+    estado: "rodando",
+    tentativas: 2,
+    inicio: "2026-01-05T03:07:00.000Z",
+    fim: null,
+    atualizadoEm: "2026-01-05T03:07:00.000Z",
+    resumo: null,
+    log: "logs/parte-b-2.log",
+    historico: [
+      {
+        estado: "falhou",
+        inicio: "2026-01-05T03:05:00.000Z",
+        fim: "2026-01-05T03:06:00.000Z",
+        resumo: "Teste de validação quebrou.",
+        log: "logs/parte-b-1.log",
+      },
+    ],
+  });
+
+  const revisao = atualizarEstadoDaParte(rodando2, {
+    parte: "parte-b",
+    estado: "aguardando-revisao",
+    instante: "2026-01-05T03:08:00Z",
+    resumo: "Implementação pronta para revisão.",
+  });
+  const rodando3 = atualizarEstadoDaParte(revisao, {
+    parte: "parte-b",
+    estado: "rodando",
+    instante: "2026-01-05T03:09:00Z",
+    log: "logs/parte-b-3.log",
+  });
+  const revisao2 = atualizarEstadoDaParte(rodando3, {
+    parte: "parte-b",
+    estado: "aguardando-revisao",
+    instante: "2026-01-05T03:10:00Z",
+    resumo: "Correções da revisão aplicadas.",
+  });
+  const pronta = atualizarEstadoDaParte(revisao2, {
+    parte: "parte-b",
+    estado: "pronta",
+    instante: "2026-01-05T03:11:00Z",
+    resumo: "Aprovada na revisão.",
+  });
+
+  assert.deepEqual(pronta.partes[1], {
+    id: "parte-b",
+    papel: "regra",
+    estado: "pronta",
+    tentativas: 3,
+    inicio: "2026-01-05T03:09:00.000Z",
+    fim: "2026-01-05T03:11:00.000Z",
+    atualizadoEm: "2026-01-05T03:11:00.000Z",
+    resumo: "Aprovada na revisão.",
+    log: "logs/parte-b-3.log",
+    historico: [
+      {
+        estado: "falhou",
+        inicio: "2026-01-05T03:05:00.000Z",
+        fim: "2026-01-05T03:06:00.000Z",
+        resumo: "Teste de validação quebrou.",
+        log: "logs/parte-b-1.log",
+      },
+      {
+        estado: "aguardando-revisao",
+        inicio: "2026-01-05T03:07:00.000Z",
+        fim: "2026-01-05T03:08:00.000Z",
+        resumo: "Implementação pronta para revisão.",
+        log: "logs/parte-b-2.log",
+      },
+    ],
+  });
+});
+
+test("bloqueio antes de rodar não cria tentativa nem histórico; bloqueio depois de rodar arquiva a tentativa ao retomar", () => {
+  const inicial = criarRegistroDaExecucao(entradaInicial);
+  const bloqueadaAntes = atualizarEstadoDaParte(inicial, {
+    parte: "parte-b",
+    estado: "bloqueada",
+    instante: "2026-01-05T03:05:00Z",
+    resumo: "Dependência falhou.",
+  });
+  assert.equal(bloqueadaAntes.partes[1].tentativas, 0);
+  assert.equal(bloqueadaAntes.partes[1].inicio, null);
+  assert.equal(bloqueadaAntes.partes[1].fim, null);
+  assert.deepEqual(bloqueadaAntes.partes[1].historico, []);
+
+  const voltouPendente = atualizarEstadoDaParte(bloqueadaAntes, {
+    parte: "parte-b",
+    estado: "pendente",
+    instante: "2026-01-05T03:06:00Z",
+  });
+  assert.equal(voltouPendente.partes[1].tentativas, 0);
+  assert.deepEqual(voltouPendente.partes[1].historico, []);
+
+  const rodando1 = atualizarEstadoDaParte(voltouPendente, {
+    parte: "parte-b",
+    estado: "rodando",
+    instante: "2026-01-05T03:07:00Z",
+    log: "logs/parte-b-1.log",
+  });
+  const bloqueadaDepois = atualizarEstadoDaParte(rodando1, {
+    parte: "parte-b",
+    estado: "bloqueada",
+    instante: "2026-01-05T03:08:00Z",
+    resumo: "Aguardando decisão.",
+  });
+  const pendenteDeNovo = atualizarEstadoDaParte(bloqueadaDepois, {
+    parte: "parte-b",
+    estado: "pendente",
+    instante: "2026-01-05T03:09:00Z",
+  });
+  const rodando2 = atualizarEstadoDaParte(pendenteDeNovo, {
+    parte: "parte-b",
+    estado: "rodando",
+    instante: "2026-01-05T03:10:00Z",
+    log: "logs/parte-b-2.log",
+  });
+
+  assert.equal(rodando2.partes[1].tentativas, 2);
+  assert.deepEqual(rodando2.partes[1].historico, [
+    {
+      estado: "bloqueada",
+      inicio: "2026-01-05T03:07:00.000Z",
+      fim: "2026-01-05T03:08:00.000Z",
+      resumo: "Aguardando decisão.",
+      log: "logs/parte-b-1.log",
+    },
+  ]);
+});
+
+test("registra os demais estados após rodando (falhou, aguardando-revisao, bloqueada) com resumo e log", () => {
+  for (const destino of ["falhou", "aguardando-revisao", "bloqueada"]) {
+    const inicial = criarRegistroDaExecucao(entradaInicial);
+    const rodando = atualizarEstadoDaParte(inicial, {
+      parte: "parte-b",
+      estado: "rodando",
+      instante: "2026-01-05T03:05:00Z",
+    });
+    const final = atualizarEstadoDaParte(rodando, {
+      parte: "parte-b",
+      estado: destino,
+      instante: "2026-01-05T03:07:00Z",
+      resumo: `Terminou em ${destino}`,
+      log: `logs/${destino}.log`,
+    });
+    assert.equal(final.partes[1].estado, destino);
+    assert.equal(final.partes[1].tentativas, 1);
+    assert.equal(final.partes[1].inicio, "2026-01-05T03:05:00.000Z");
+    assert.equal(final.partes[1].fim, "2026-01-05T03:07:00.000Z");
+    assert.equal(final.partes[1].resumo, `Terminou em ${destino}`);
+    assert.equal(final.partes[1].log, `logs/${destino}.log`);
+  }
+});
+
+test("recusa transição inválida de uma parte, citando os dois estados", () => {
+  const inicial = criarRegistroDaExecucao(entradaInicial);
+  assert.throws(
+    () => atualizarEstadoDaParte(inicial, { parte: "parte-a", estado: "pronta", instante: "2026-01-05T03:05:00Z" }),
+    (erro) => erro instanceof ErroDeExecucao && erro.message.includes("pendente") && erro.message.includes("pronta"),
+  );
+
+  const rodando = atualizarEstadoDaParte(inicial, { parte: "parte-a", estado: "rodando", instante: "2026-01-05T03:05:00Z" });
+  const pronta = atualizarEstadoDaParte(rodando, { parte: "parte-a", estado: "pronta", instante: "2026-01-05T03:06:00Z" });
+  assert.throws(
+    () => atualizarEstadoDaParte(pronta, { parte: "parte-a", estado: "rodando", instante: "2026-01-05T03:07:00Z" }),
+    (erro) => erro instanceof ErroDeExecucao && erro.message.includes("pronta") && erro.message.includes("rodando"),
+  );
+});
+
+test("recusa atualizar uma parte inexistente, citando o id dela", () => {
+  const inicial = criarRegistroDaExecucao(entradaInicial);
+  assert.throws(
+    () => atualizarEstadoDaParte(inicial, { parte: "nao-existe", estado: "rodando", instante: "2026-01-05T03:05:00Z" }),
+    (erro) => erro instanceof ErroDeExecucao && erro.message.includes("nao-existe"),
+  );
+});
+
+test("valida o plano com validarPlano e converte os erros em ErroDeExecucao", () => {
+  const casos = [
+    [planoParaTeste([]), /ao menos uma parte/],
+    [planoParaTeste([parteParaTeste("a"), parteParaTeste("a")]), /id repetido/],
+    [planoParaTeste([parteParaTeste("a", { papel: "inexistente" })]), /papel: "inexistente" não existe/],
+    [
+      planoParaTeste([
+        parteParaTeste("a", { dependeDe: ["b"] }),
+        parteParaTeste("b", { dependeDe: ["a"] }),
+      ]),
+      /ciclo/,
+    ],
+    [
+      planoParaTeste([
+        parteParaTeste("a", { arquivos: ["src/x.mjs"] }),
+        parteParaTeste("b", { arquivos: ["src/x.mjs"] }),
+      ]),
+      /podem rodar juntas/,
+    ],
+    [planoParaTeste([parteParaTeste("a")], { formato: 99 }), /formato/],
+  ];
+
+  for (const [planoInvalido, padrao] of casos) {
+    assert.throws(
+      () => criarRegistroDaExecucao({ ...entradaInicial, plano: planoInvalido }),
+      (erro) => erro instanceof ErroDeExecucao && padrao.test(erro.message),
+    );
+  }
+});
+
+test("recusa entradas inválidas na criação e na atualização", () => {
+  assert.throws(() => criarRegistroDaExecucao({ ...entradaInicial, id: "ID Invalido" }), ErroDeExecucao);
+  assert.throws(() => criarRegistroDaExecucao({ ...entradaInicial, base: "  " }), ErroDeExecucao);
+  assert.throws(() => criarRegistroDaExecucao({ ...entradaInicial, seguirNoLimite: "sim" }), ErroDeExecucao);
+  assert.throws(() => criarRegistroDaExecucao({ ...entradaInicial, inicio: "nao-e-data" }), ErroDeExecucao);
+
+  const inicial = criarRegistroDaExecucao(entradaInicial);
+  assert.throws(
+    () => atualizarEstadoDaParte(inicial, { parte: "parte-a", estado: "rodando", instante: new Date("invalida") }),
+    ErroDeExecucao,
+  );
+  assert.throws(
+    () => atualizarEstadoDaParte(inicial, { parte: "parte-a", estado: "rodando", instante: "2026-01-05T03:05:00Z", log: "   " }),
+    ErroDeExecucao,
+  );
+});

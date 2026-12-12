@@ -34,3 +34,14 @@ export function caminhosSeSobrepoem(a, b) {
   const y = normalizarCaminho(b).toLowerCase();
   return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
 }
+
+/**
+ * O item de `arquivos` cobre o caminho? O item cobre ele mesmo e tudo abaixo dele, com ou sem "/" no fim.
+ * Mesma comparação sem caixa de caminhosSeSobrepoem. A raiz (".", "") não cobre nada.
+ */
+export function caminhoCobre(item, caminho) {
+  const base = normalizarCaminho(item).toLowerCase();
+  if (base === "") return false;
+  const alvo = normalizarCaminho(caminho).toLowerCase();
+  return alvo === base || alvo.startsWith(`${base}/`);
+}

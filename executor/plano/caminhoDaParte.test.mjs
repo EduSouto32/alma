@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { caminhosSeSobrepoem, motivoDeCaminhoInvalido, normalizarCaminho } from "./caminhoDaParte.mjs";
+import { caminhoCobre, caminhosSeSobrepoem, motivoDeCaminhoInvalido, normalizarCaminho } from "./caminhoDaParte.mjs";
 
 test("normaliza barra invertida, barras repetidas, espaços e segmentos \".\"", () => {
   assert.equal(normalizarCaminho(".\\src\\\\a.ts"), "src/a.ts");
@@ -42,4 +42,21 @@ test("sem sobreposição: irmãos e prefixo que não é pasta", () => {
   assert.equal(caminhosSeSobrepoem("src/a.ts", "src/b.ts"), false);
   assert.equal(caminhosSeSobrepoem("src/pedido/", "src/pedidos/x.ts"), false);
   assert.equal(caminhosSeSobrepoem("src/a", "src/a.ts"), false);
+});
+
+test("caminhoCobre: arquivo exato e tudo abaixo de uma pasta, com ou sem / no fim", () => {
+  assert.equal(caminhoCobre("src/a.js", "src/a.js"), true);
+  assert.equal(caminhoCobre("src/", "src/x/a.js"), true);
+  assert.equal(caminhoCobre("src", "src/a.js"), true);
+});
+
+test("caminhoCobre: prefixo parcial de nome e o contrário não cobrem", () => {
+  assert.equal(caminhoCobre("src/", "src2/a.js"), false);
+  assert.equal(caminhoCobre("src/a.js", "src"), false);
+});
+
+test("caminhoCobre: ignora caixa e barra invertida, e a raiz não cobre nada", () => {
+  assert.equal(caminhoCobre("src\\", "SRC/a.js"), true);
+  assert.equal(caminhoCobre(".", "a.txt"), false);
+  assert.equal(caminhoCobre("", "a.txt"), false);
 });

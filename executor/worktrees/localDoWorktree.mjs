@@ -4,7 +4,8 @@ import { estaDentro } from "./compararPastas.mjs";
 import { ErroDeWorktree } from "./erroDeWorktree.mjs";
 import { PREFIXO_DA_BRANCH } from "./prefixoDaBranch.mjs";
 
-const ID_VALIDO = /^[a-z0-9][a-z0-9-]*$/;
+/** Forma aceita para o id da execução e da parte ao montar pasta e branch (o plano é mais estrito com o id da parte). */
+export const ID_VALIDO = /^[a-z0-9][a-z0-9-]*$/;
 
 function validarId(nome, valor) {
   if (typeof valor !== "string" || !ID_VALIDO.test(valor)) {

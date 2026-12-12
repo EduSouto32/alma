@@ -1,0 +1,103 @@
+// Roda um processo sem shell, de entrada fechada, com a saída inteira gravada no registro e prazo com morte da árvore.
+// É o executor de processo padrão; os testes injetam outro no lugar dele.
+import { spawn } from "node:child_process";
+import { createWriteStream } from "node:fs";
+import { matarArvore } from "./matarArvore.mjs";
+
+const EH_WINDOWS = process.platform === "win32";
+export const PRAZO_DE_ENCERRAMENTO_EM_MS = 5_000;
+export const TETO_DO_STDOUT_EM_CARACTERES = 16 * 1024 * 1024;
+
+/**
+ * @typedef {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} SaidaDoProcesso
+ * O stdout em memória para no teto (o registro em disco guarda tudo); cortado, ele deixa de ser JSON e vira erro de resposta.
+ * Depois do kill, se os streams não fecharem em PRAZO_DE_ENCERRAMENTO_EM_MS, eles são destruídos e a promise resolve com prazoEsgotado.
+ * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number }} pedido
+ * @returns {Promise<SaidaDoProcesso>} nunca rejeita por código ou prazo; rejeita se o processo não pôde nascer ou o registro não pôde ser escrito
+ */
+export function rodarProcesso({
+  comando, argumentos, cwd, prazoEmMs, registro,
+  tetoDoStdout = TETO_DO_STDOUT_EM_CARACTERES, prazoDeEncerramentoEmMs = PRAZO_DE_ENCERRAMENTO_EM_MS,
+}) {
+  return new Promise((resolver, rejeitar) => {
+    const arquivo = createWriteStream(registro);
+    let filho;
+    try {
+      filho = spawn(comando, argumentos, {
+        cwd,
+        shell: false,
+        detached: !EH_WINDOWS, // grupo próprio, para matar a árvore
+        stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true,
+      });
+    } catch (erro) {
+      arquivo.destroy();
+      rejeitar(erro);
+      return;
+    }
+
+    let stdout = "";
+    let saiu = false;
+    let codigoDaSaida = null;
+    let prazoEsgotado = false;
+    let encerrado = false;
+    let falha = null;
+    let temporizadorDoEncerramento = null;
+
+    const concluir = (codigo) => {
+      if (encerrado) return;
+      encerrado = true;
+      clearTimeout(temporizadorDoPrazo);
+      clearTimeout(temporizadorDoEncerramento);
+      if (falha) {
+        arquivo.destroy();
+        rejeitar(falha);
+      } else {
+        arquivo.end(() => (falha ? rejeitar(falha) : resolver({ codigo, stdout, prazoEsgotado })));
+      }
+    };
+
+    // Depois do kill, ou do "exit" (um neto pode segurar o stdout para sempre), os streams têm um prazo curto para
+    // fechar; passado ele, são destruídos e a promise resolve com o código guardado no "exit" (null se foi morto).
+    const armarEncerramento = () => {
+      if (temporizadorDoEncerramento) return;
+      temporizadorDoEncerramento = setTimeout(() => {
+        filho.stdout.destroy();
+        filho.stderr.destroy();
+        concluir(saiu ? codigoDaSaida : null);
+      }, prazoDeEncerramentoEmMs);
+    };
+    const temporizadorDoPrazo = setTimeout(() => {
+      if (saiu) return;
+      prazoEsgotado = true;
+      matarArvore(filho);
+      armarEncerramento();
+    }, prazoEmMs);
+
+    filho.stdout.setEncoding("utf8");
+    filho.stdout.on("data", (pedaco) => {
+      if (stdout.length < tetoDoStdout) stdout += pedaco.slice(0, tetoDoStdout - stdout.length);
+    });
+    filho.stdout.pipe(arquivo, { end: false });
+    filho.stderr.pipe(arquivo, { end: false });
+    arquivo.on("error", (erro) => {
+      falha ??= erro;
+      filho.stdout.unpipe(arquivo);
+      filho.stderr.unpipe(arquivo);
+      filho.stderr.resume();
+      matarArvore(filho);
+    });
+    filho.on("error", (erro) => {
+      falha ??= erro;
+      concluir(null); // o processo não nasceu: não há "close" a esperar
+    });
+    filho.on("exit", (codigo) => {
+      saiu = true;
+      codigoDaSaida = codigo;
+      clearTimeout(temporizadorDoPrazo);
+      armarEncerramento();
+    });
+    // "close" só vem depois do fim de stdout e stderr, então o registro já tem tudo.
+    filho.on("close", concluir);
+  });
+}
