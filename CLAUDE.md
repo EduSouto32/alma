@@ -117,6 +117,14 @@ Quem faz o quê:
 
 O orquestrador escolhe o papel da parte; a tabela diz quem a executa. Parte que mistura dois papéis vira duas partes. O `gemini` implementa sempre num worktree próprio (`isolation: "worktree"`), um por parte.
 
+**Entrega com três ou mais partes que mudam código roda pelo executor da alma, sem o dono pedir.** Ele é o programa que cumpre as regras abaixo: ondas, worktree por parte, cota, reserva, check e revisor. Com menos partes, ou se o projeto não serve para ele (sem Git, ou com um check que não roda num worktree novo), use os agentes direto e diga ao dono em uma linha por quê.
+
+1. Escreva o plano em `~/memoria/<repo>/planos/<entrega>/plano.json` (formato no README da alma) e confira com `node ~/alma/executor/validar.mjs <plano>`. O `check` roda só os testes da área e instala o que um worktree novo não tem. Parte não apaga arquivo: remoção fica com o orquestrador, depois de promover.
+2. Mostre ao dono as partes em uma tabela e siga. Espere o OK dele só se houver decisão de uma via ou regra fiscal.
+3. Com tudo em commit numa branch da entrega, rode `node ~/alma/executor/executar.mjs <plano>` em segundo plano, na pasta do repositório. Parte do trabalho que não está em commit, ele não vê.
+4. Parou: leia o motivo no registro e resolva a causa antes de `retomar.mjs`, que refaz a parte do zero. Parte em `aguardando-revisao` é do dono: `aprovar.mjs` só com o OK dele.
+5. Concluiu: `promover.mjs` para a branch da entrega, nunca para a principal. Depois, a suíte inteira, como em "Pronto é com prova".
+
 - **Vários executores pequenos, não um grande.** Uma entrega se divide em partes que se entregam sozinhas, cada uma para um executor (o `gemini` ou o `implementador`, ver a tabela) com a tarefa enxuta dela. O que não depende de outra parte roda em paralelo; o que depende, em sequência, com o resultado da anterior. Partes em paralelo nunca mexem nos mesmos arquivos; quando o build ou os testes de uma atrapalham os da outra (o mesmo projeto .NET, por exemplo), cada uma roda num worktree próprio (`isolation: "worktree"`) e o orquestrador junta.
 - **Plano em ondas antes da primeira parte.** O orquestrador escreve as partes com os arquivos que são de cada uma e as agrupa em ondas: numa onda, só partes que não dependem uma da outra e não dividem arquivo, até 8 agentes por vez. O que só lê (exploração, revisão) vai em paralelo sempre que for independente; escrita, só dentro da onda. Arquivo que todas tocam (registro de dependências, mapeamento, migration) fica com uma parte só, na primeira onda.
 - **Confira o que a divisão supõe.** Se o plano parte de uma suposição ("estes são todos os arquivos que tocam X"), uma exploração a prova antes da primeira onda. Conferir cada parte não salva uma divisão errada.
