@@ -7,8 +7,8 @@ const TRANSICOES_ESPERADAS = {
   pendente: ["rodando", "bloqueada"],
   rodando: ["pronta", "falhou", "aguardando-revisao", "bloqueada"],
   pronta: [],
-  falhou: ["rodando"],
-  "aguardando-revisao": ["pronta", "rodando", "falhou"],
+  falhou: ["rodando", "pendente", "pronta"],
+  "aguardando-revisao": ["pronta", "rodando", "falhou", "pendente"],
   bloqueada: ["pendente", "rodando"],
 };
 

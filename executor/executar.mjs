@@ -2,10 +2,10 @@
 // node executor/executar.mjs <plano.json> [--base <ref>] [--seguir-no-limite]
 // Roda o plano. Saída: 0 tudo pronto, 1 falhou, bloqueou, foi interrompido ou deu erro de infraestrutura,
 // 3 parou pela cota, 2 uso errado ou plano recusado.
-import { realpath } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { parseArgs } from "node:util";
+import { abrirRepositorio } from "./abrirRepositorio.mjs";
 import { ErroDeMontagemDosAdaptadores } from "./erroDeMontagemDosAdaptadores.mjs";
+import { ErroDeRepositorio } from "./erroDeRepositorio.mjs";
 import { ErroDeExecucao } from "./execucao/erroDeExecucao.mjs";
 import { executarPlano } from "./execucao/executarPlano.mjs";
 import { ligarInterrupcao } from "./execucao/ligarInterrupcao.mjs";
@@ -13,7 +13,6 @@ import { pastaDasExecucoes } from "./execucao/pastaDasExecucoes.mjs";
 import { limparComAviso } from "./limparComAviso.mjs";
 import { montarAdaptadores } from "./montarAdaptadores.mjs";
 import { lerPlano } from "./plano/lerPlano.mjs";
-import { executarGit } from "./worktrees/executarGit.mjs";
 
 const CODIGO_DE_USO_ERRADO = 2;
 const CODIGO_DE_FALHA = 1;
@@ -43,10 +42,10 @@ async function principal() {
   let raizDoRepo;
   let pastaTemporaria;
   try {
-    raizDoRepo = await realpath((await executarGit(["rev-parse", "--show-toplevel"], { cwd: process.cwd() })).trim());
-    pastaTemporaria = await realpath(tmpdir());
+    ({ raizDoRepo, pastaTemporaria } = await abrirRepositorio());
   } catch (erro) {
-    return recusar(`Não é um repositório git utilizável aqui (${process.cwd()}): ${erro.message}`);
+    if (erro instanceof ErroDeRepositorio) return recusar(erro.message);
+    throw erro;
   }
 
   const controle = new AbortController();

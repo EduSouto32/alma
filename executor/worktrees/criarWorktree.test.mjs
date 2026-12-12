@@ -58,3 +58,19 @@ test("barra base que parece opção do git, sem criar pasta nem branch", async (
   assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", execucao)), false);
   assert.equal((await git(repo.raiz, "branch", "--list", `alma/${execucao}/parte-a`)).trim(), "");
 });
+
+test("com tentativa 2, cria pasta e branch com sufixo .2 e deixa os da tentativa 1 como estão", async () => {
+  const execucao = `exec-${++n}`;
+  const primeira = await criarWorktree(dados(execucao));
+  const segunda = await criarWorktree({ ...dados(execucao), tentativa: 2 });
+  assert.equal(segunda.branch, `alma/${execucao}/parte-a.2`);
+  assert.equal(segunda.pasta, `${primeira.pasta}.2`);
+  assert.equal(existsSync(primeira.pasta), true);
+  assert.equal(existsSync(path.join(segunda.pasta, "a.txt")), true);
+});
+
+test("recusa a tentativa cuja pasta já existe, sem reaproveitá-la", async () => {
+  const execucao = `exec-${++n}`;
+  await mkdir(path.join(path.dirname(repo.raiz), "repo.worktrees", execucao, "parte-a.2"), { recursive: true });
+  await assert.rejects(criarWorktree({ ...dados(execucao), tentativa: 2 }), (e) => e instanceof ErroDeWorktree && /já existe/.test(e.message));
+});

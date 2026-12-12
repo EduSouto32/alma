@@ -26,8 +26,8 @@ test("cria o registro inicial a partir do plano com todas as partes pendentes", 
     seguirNoLimite: false,
     inicio: "2026-01-05T03:04:09.000Z",
     partes: [
-      { id: "parte-a", papel: "explorar", estado: "pendente", tentativas: 0, inicio: null, fim: null, atualizadoEm: null, resumo: null, log: null, historico: [] },
-      { id: "parte-b", papel: "regra", estado: "pendente", tentativas: 0, inicio: null, fim: null, atualizadoEm: null, resumo: null, log: null, historico: [] },
+      { id: "parte-a", papel: "explorar", estado: "pendente", tentativas: 0, inicio: null, fim: null, atualizadoEm: null, resumo: null, log: null, worktree: null, sha: null, historico: [] },
+      { id: "parte-b", papel: "regra", estado: "pendente", tentativas: 0, inicio: null, fim: null, atualizadoEm: null, resumo: null, log: null, worktree: null, sha: null, historico: [] },
     ],
   });
 });
@@ -74,6 +74,8 @@ test("aplica transições de estado devolvendo um registro novo sem alterar o an
     atualizadoEm: "2026-01-05T03:05:00.000Z",
     resumo: null,
     log: "logs/parte-a.log",
+    worktree: null,
+    sha: null,
     historico: [],
   });
   assert.equal(rodando.partes[1].estado, "pendente");
@@ -97,6 +99,8 @@ test("aplica transições de estado devolvendo um registro novo sem alterar o an
     atualizadoEm: "2026-01-05T03:06:30.000Z",
     resumo: "Lista de arquivos devolvida.",
     log: "logs/parte-a.log",
+    worktree: null,
+    sha: null,
     historico: [],
   });
 });
@@ -134,6 +138,8 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
     atualizadoEm: "2026-01-05T03:07:00.000Z",
     resumo: null,
     log: "logs/parte-b-2.log",
+    worktree: null,
+    sha: null,
     historico: [
       {
         estado: "falhou",
@@ -141,6 +147,8 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
         fim: "2026-01-05T03:06:00.000Z",
         resumo: "Teste de validação quebrou.",
         log: "logs/parte-b-1.log",
+        worktree: null,
+        sha: null,
       },
     ],
   });
@@ -180,6 +188,8 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
     atualizadoEm: "2026-01-05T03:11:00.000Z",
     resumo: "Aprovada na revisão.",
     log: "logs/parte-b-3.log",
+    worktree: null,
+    sha: null,
     historico: [
       {
         estado: "falhou",
@@ -187,6 +197,8 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
         fim: "2026-01-05T03:06:00.000Z",
         resumo: "Teste de validação quebrou.",
         log: "logs/parte-b-1.log",
+        worktree: null,
+        sha: null,
       },
       {
         estado: "aguardando-revisao",
@@ -194,6 +206,8 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
         fim: "2026-01-05T03:08:00.000Z",
         resumo: "Implementação pronta para revisão.",
         log: "logs/parte-b-2.log",
+        worktree: null,
+        sha: null,
       },
     ],
   });
@@ -252,6 +266,8 @@ test("bloqueio antes de rodar não cria tentativa nem histórico; bloqueio depoi
       fim: "2026-01-05T03:08:00.000Z",
       resumo: "Aguardando decisão.",
       log: "logs/parte-b-1.log",
+      worktree: null,
+      sha: null,
     },
   ]);
 });
@@ -368,4 +384,52 @@ test("anotarEsperaDaParte recusa parte inexistente, parte que não está pendent
   assert.throws(() => anotarEsperaDaParte(registro, { parte: "parte-a", motivo: " ", instante }), ErroDeExecucao);
   const rodando = atualizarEstadoDaParte(registro, { parte: "parte-a", estado: "rodando", instante });
   assert.throws(() => anotarEsperaDaParte(rodando, { parte: "parte-a", motivo: "m", instante }), /só parte pendente/);
+});
+
+const WORKTREE = { pasta: "/r.worktrees/e/parte-b", branch: "alma/e/parte-b", base: "abc", tentativa: 1 };
+const mudar = (registro, estado, extras = {}, minuto = 5) =>
+  atualizarEstadoDaParte(registro, { parte: "parte-b", estado, instante: `2026-01-05T03:0${minuto}:00Z`, ...extras });
+
+test("o worktree entra com o rodando, o sha entra no desfecho e os dois ficam quando o estado muda sem informá-los", () => {
+  const rodando = mudar(criarRegistroDaExecucao(entradaInicial), "rodando", { worktree: WORKTREE });
+  assert.deepEqual(rodando.partes[1].worktree, WORKTREE);
+  assert.equal(rodando.partes[1].sha, null);
+  const aguardando = mudar(rodando, "aguardando-revisao", { sha: "def" }, 6);
+  assert.deepEqual([aguardando.partes[1].worktree, aguardando.partes[1].sha], [WORKTREE, "def"]);
+  const pronta = mudar(aguardando, "pronta", { resumo: "ok" }, 7);
+  assert.deepEqual([pronta.partes[1].worktree, pronta.partes[1].sha], [WORKTREE, "def"]);
+});
+
+test("ao reiniciar a tentativa (rodando ou pendente) worktree e sha vão para o histórico e são zerados", () => {
+  const falhou = mudar(mudar(criarRegistroDaExecucao(entradaInicial), "rodando", { worktree: WORKTREE }), "falhou", { sha: "def" }, 6);
+  const rodando2 = mudar(falhou, "rodando", { worktree: { ...WORKTREE, tentativa: 2 } }, 7);
+  assert.deepEqual([rodando2.partes[1].historico[0].worktree, rodando2.partes[1].historico[0].sha], [WORKTREE, "def"]);
+  assert.equal(rodando2.partes[1].worktree.tentativa, 2);
+  assert.equal(rodando2.partes[1].sha, null);
+
+  const pendente = mudar(falhou, "pendente", {}, 7);
+  assert.deepEqual([pendente.partes[1].worktree, pendente.partes[1].sha], [null, null]);
+  assert.deepEqual([pendente.partes[1].historico[0].worktree, pendente.partes[1].historico[0].sha], [WORKTREE, "def"]);
+  const semWorktree = mudar(pendente, "rodando", {}, 8);
+  assert.equal(semWorktree.partes[1].worktree, null);
+});
+
+test("falhou → pronta (junção feita e não gravada) mantém worktree e sha; aguardando-revisao → pendente zera", () => {
+  const falhou = mudar(mudar(criarRegistroDaExecucao(entradaInicial), "rodando", { worktree: WORKTREE }), "falhou", { sha: "def" }, 6);
+  const pronta = mudar(falhou, "pronta", {}, 7);
+  assert.deepEqual([pronta.partes[1].estado, pronta.partes[1].sha], ["pronta", "def"]);
+  const aguardando = mudar(mudar(criarRegistroDaExecucao(entradaInicial), "rodando", { worktree: WORKTREE }), "aguardando-revisao", { sha: "def" }, 6);
+  const pendente = mudar(aguardando, "pendente", {}, 7);
+  assert.deepEqual([pendente.partes[1].estado, pendente.partes[1].worktree, pendente.partes[1].sha, pendente.partes[1].historico.length], ["pendente", null, null, 1]);
+});
+
+test("registro antigo, sem worktree nem sha, continua legível e entra no histórico como null", () => {
+  const antigo = criarRegistroDaExecucao(entradaInicial);
+  for (const parte of antigo.partes) { delete parte.worktree; delete parte.sha; }
+  const rodando = mudar(antigo, "rodando");
+  assert.deepEqual([rodando.partes[1].worktree, rodando.partes[1].sha], [null, null]);
+  const falhou = mudar(rodando, "falhou", {}, 6);
+  assert.deepEqual([falhou.partes[1].worktree, falhou.partes[1].sha], [null, null]);
+  const rodando2 = mudar(falhou, "rodando", {}, 7);
+  assert.deepEqual([rodando2.partes[1].historico[0].worktree, rodando2.partes[1].historico[0].sha], [null, null]);
 });

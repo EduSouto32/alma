@@ -7,7 +7,7 @@ import { criarWorktree } from "../worktrees/criarWorktree.mjs";
 import { executarGit } from "../worktrees/executarGit.mjs";
 import { registrarTrabalhoDaParte } from "../worktrees/registrarTrabalhoDaParte.mjs";
 import { criarRepositorioParaTeste } from "../worktrees/repositorioParaTeste.mjs";
-import { juntarEConcluir } from "./desfechosDaParte.mjs";
+import { aguardandoRevisao, juntarEConcluir } from "./desfechosDaParte.mjs";
 
 const repos = [];
 after(() => Promise.all(repos.map((repo) => repo.limpar())));
@@ -35,4 +35,16 @@ test("junção feita nunca vira falha: se a limpeza do worktree lança depois de
   assert.equal(desfecho.estado, "pronta");
   assert.match(desfecho.nota, /já está na integração, mas o worktree não saiu: Error: pasta em uso/);
   assert.equal(await executarGit(["show", `${branchDaIntegracao}:b.txt`], { cwd: repo.raiz }), "b\n");
+});
+
+test("o desfecho de parte pronta leva o sha registrado", async () => {
+  const { sha, dados } = await prepararParte();
+  const desfecho = await juntarEConcluir({ ...dados, filaDoGit: (tarefa) => tarefa() }, "resumo", "log", sha);
+  assert.equal(desfecho.sha, sha);
+});
+
+test("aguardando-revisao leva o sha quando existe e não leva a chave quando não existe", () => {
+  const dados = { parte: { id: "a" }, worktree: { pasta: "p", branch: "alma/e/a" } };
+  assert.equal(aguardandoRevisao(dados, "r", "log", "abc").sha, "abc");
+  assert.equal("sha" in aguardandoRevisao(dados, "r", "log"), false);
 });

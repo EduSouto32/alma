@@ -44,7 +44,7 @@ async function concluirParteQueLe(dados, resposta) {
 async function concluirParteQueEscreve(dados, resposta) {
   const { parte, logs } = dados;
   const registrado = await registrarTrabalho(dados);
-  const falhaDoCheck = await conferirCheck(dados, logs.check);
+  const falhaDoCheck = await conferirCheck(dados, logs.check, registrado.sha);
   if (falhaDoCheck) return falhaDoCheck;
   const resumo = [comPendente(resposta), registrado.commitou ? null : "sem mudança nos arquivos"].filter(Boolean).join("\n");
   if (parte.revisar === true) return revisarParte(dados, { resumo, registrado });

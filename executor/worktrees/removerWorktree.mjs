@@ -30,8 +30,8 @@ async function pastaReal(pasta) {
 }
 
 /** @returns {Promise<{ ignorados: string[] }>} os arquivos ignorados que foram apagados junto */
-export async function removerWorktree({ raizDoRepo, execucao, parte, pastaTemporaria, base, git = executarGit }) {
-  const { pasta, branch } = localDoWorktree({ raizDoRepo, execucao, parte, pastaTemporaria });
+export async function removerWorktree({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa, base, git = executarGit }) {
+  const { pasta, branch } = localDoWorktree({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa });
   const shaDaBase = await resolverBase({ raizDoRepo, base, git });
 
   const existentes = await listarWorktreesDaAlma({ raizDoRepo, git });

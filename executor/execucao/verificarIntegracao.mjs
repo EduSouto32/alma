@@ -2,6 +2,7 @@
 import { criarWorktree } from "../worktrees/criarWorktree.mjs";
 import { caminhoDoLogDoCheckFinal } from "./caminhosDosLogs.mjs";
 import { descreverFalhaDoCheck } from "./descreverFalhaDoCheck.mjs";
+import { primeiraTentativaLivre } from "../worktrees/primeiraTentativaLivre.mjs";
 import { removerSemPerder } from "./removerSemPerder.mjs";
 import { PRAZO_DO_CHECK_EM_MS, rodarCheck as rodarCheckPadrao } from "./rodarCheck.mjs";
 
@@ -23,13 +24,15 @@ export async function verificarIntegracao({
   const log = caminhoDoLogDoCheckFinal(pastaDaExecucao);
   const parte = idDoWorktreeDoCheck(idsDasPartes);
   let pasta = null;
+  let tentativa = 1;
   try {
-    ({ pasta } = await criarWorktree({ raizDoRepo, execucao, parte, pastaTemporaria, base: branchDaIntegracao }));
+    tentativa = await primeiraTentativaLivre({ raizDoRepo, execucao, parte, pastaTemporaria });
+    ({ pasta } = await criarWorktree({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa, base: branchDaIntegracao }));
     const resultado = await rodarCheck({ comando: check, cwd: pasta, log, prazoEmMs, sinal });
     if (resultado.abortado || resultado.codigo !== 0 || resultado.prazoEsgotado) {
       return { verde: false, log, motivo: descreverFalhaDoCheck(resultado, log, prazoEmMs), nota: `worktree do check final mantido em ${pasta}` };
     }
-    const nota = await filaDoGit(() => removerSemPerder({ raizDoRepo, execucao, parte, pastaTemporaria, base: branchDaIntegracao }));
+    const nota = await filaDoGit(() => removerSemPerder({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa, base: branchDaIntegracao }));
     return { verde: true, log, motivo: null, nota };
   } catch (erro) {
     return { verde: false, log, motivo: `${erro.name}: ${erro.message}`, nota: pasta && `worktree do check final mantido em ${pasta}` };

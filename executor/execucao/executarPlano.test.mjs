@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { criarWorktree } from "../worktrees/criarWorktree.mjs";
 import { executarGit } from "../worktrees/executarGit.mjs";
 import { ErroDeExecucao } from "./erroDeExecucao.mjs";
 import { executarPlano } from "./executarPlano.mjs";
@@ -470,4 +471,49 @@ test("interrupção depois de uma parte adiada pela cota: interrompida, não par
   assert.equal(estados.d, "pendente");
   assert.equal(resultado.situacao, "interrompida");
   assert.equal(resultado.codigo, 1);
+});
+
+test("grava o plano em plano.json antes do primeiro registro, e o registro leva worktree e sha de cada parte", async () => {
+  const partes = [parteQueEscreve("a")];
+  const { resultado, registro } = await rodar(partes, { roteiro: { a: { arquivos: { "a/x.txt": "1" } } } });
+  assert.deepEqual(JSON.parse(await readFile(path.join(resultado.pastaDaExecucao, "plano.json"), "utf8")), planoDeTeste(partes));
+  const parte = registro.partes[0];
+  assert.equal(parte.worktree.tentativa, 1);
+  assert.equal(parte.worktree.branch, `alma/${resultado.id}/a`);
+  assert.match(parte.sha, /^[0-9a-f]{40}$/);
+});
+
+test("worktree deixado por um processo morto (sem registro) não é reaproveitado: a parte usa a tentativa seguinte", async () => {
+  const repo = await criarRepositorioComCheck();
+  repos.push(repo);
+  const id = "20260105-030409-a1b2";
+  const sobra = await criarWorktree({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao: id, parte: "a", base: "main" });
+  const falso = criarAdaptadorFalso({ a: { arquivos: { "a/x.txt": "1" } } });
+  const resultado = await executarPlano({
+    plano: planoDeTeste([parteQueEscreve("a")]), raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria,
+    pastaDasExecucoes: repo.pastaDasExecucoes, adaptadores: { gemini: falso.adaptador, implementador: falso.adaptador },
+    base: "main", lerCota: async () => "normal", gerarId: () => id, revisor: criarRevisorFalso().revisor,
+  });
+  const registro = await lerRegistro(resultado.pastaDaExecucao);
+  assert.equal(resultado.codigo, 0);
+  assert.equal(registro.partes[0].worktree.tentativa, 2);
+  assert.equal(registro.partes[0].worktree.branch, `alma/${id}/a.2`);
+  assert.equal(existsSync(sobra.pasta), true, "o worktree da sobra continua onde estava");
+  assert.equal(existsSync(`${sobra.pasta}.2`), false, "o da tentativa 2 saiu depois da junção");
+});
+
+test("sobra do check final de um processo morto não é reaproveitada: o check roda na tentativa seguinte e só ela é removida", async () => {
+  const repo = await criarRepositorioComCheck();
+  repos.push(repo);
+  const id = "20260105-030409-c3d4";
+  const sobra = await criarWorktree({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao: id, parte: "check-final", base: "main" });
+  const falso = criarAdaptadorFalso({ a: { arquivos: { "a/x.txt": "1" } } });
+  const resultado = await executarPlano({
+    plano: planoDeTeste([parteQueEscreve("a")]), raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria,
+    pastaDasExecucoes: repo.pastaDasExecucoes, adaptadores: { gemini: falso.adaptador, implementador: falso.adaptador },
+    base: "main", lerCota: async () => "normal", gerarId: () => id, revisor: criarRevisorFalso().revisor,
+  });
+  assert.equal(resultado.codigo, 0);
+  assert.equal(existsSync(sobra.pasta), true);
+  assert.equal(existsSync(`${sobra.pasta}.2`), false);
 });

@@ -3,6 +3,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { criarWorktree } from "../worktrees/criarWorktree.mjs";
+import { primeiraTentativaLivre } from "../worktrees/primeiraTentativaLivre.mjs";
 import { resolverBase } from "../worktrees/resolverBase.mjs";
 import { PASTA_DOS_LOGS, caminhosDosLogs } from "./caminhosDosLogs.mjs";
 import { removerSemPerder } from "./removerSemPerder.mjs";
@@ -27,14 +28,11 @@ export async function rodarOnda({ partes, contexto }) {
   for (const parte of partes) {
     if (contexto.sinal?.aborted) break;
     try {
-      const { pasta, branch } = await criarWorktree({
-        raizDoRepo: contexto.raizDoRepo,
-        execucao: contexto.execucao,
-        parte: parte.id,
-        pastaTemporaria: contexto.pastaTemporaria,
-        base,
-      });
-      trabalhos.push({ parte, worktree: { pasta, branch, base } });
+      const dadosDoWorktree = { raizDoRepo: contexto.raizDoRepo, execucao: contexto.execucao, parte: parte.id, pastaTemporaria: contexto.pastaTemporaria };
+      const registradas = contexto.escritor.registro().partes.find((item) => item.id === parte.id).tentativas;
+      const tentativa = await primeiraTentativaLivre({ ...dadosDoWorktree, aPartirDe: registradas + 1 });
+      const { pasta, branch } = await criarWorktree({ ...dadosDoWorktree, tentativa, base });
+      trabalhos.push({ parte, worktree: { pasta, branch, base, tentativa } });
     } catch (erro) {
       trabalhos.push({ parte, falhaNaCriacao: `${erro.name}: ${erro.message}` });
     }
@@ -53,13 +51,14 @@ export async function rodarOnda({ partes, contexto }) {
 
 /** Interrupção ou erro de infraestrutura: o worktree de quem nem começou não tem trabalho e sai. */
 async function removerWorktreesSemUso(trabalhos, contexto) {
-  for (const { parte } of trabalhos) {
+  for (const { parte, worktree } of trabalhos) {
     const nota = await contexto.filaDoGit(() =>
       removerSemPerder({
         raizDoRepo: contexto.raizDoRepo,
         execucao: contexto.execucao,
         parte: parte.id,
         pastaTemporaria: contexto.pastaTemporaria,
+        tentativa: worktree.tentativa,
         base: contexto.branchDaIntegracao,
       }),
     );
@@ -71,7 +70,7 @@ async function rodarTrabalho({ parte, worktree, falhaNaCriacao }, contexto) {
   const { escritor } = contexto;
   const tentativa = escritor.registro().partes.find((item) => item.id === parte.id).tentativas + 1;
   const logs = caminhosDosLogs(contexto.pastaDaExecucao, parte.id, tentativa);
-  await escritor.mudarParte(parte.id, "rodando", { log: logs.agy });
+  await escritor.mudarParte(parte.id, "rodando", { log: logs.agy, worktree: worktree ?? null });
   contexto.avisar(`${parte.id}: rodando`);
   const desfecho = falhaNaCriacao
     ? { estado: "falhou", resumo: `não deu para criar o worktree: ${falhaNaCriacao}` }
@@ -94,6 +93,6 @@ async function rodarTrabalho({ parte, worktree, falhaNaCriacao }, contexto) {
         prazoDoRevisorEmMs: contexto.prazoDoRevisorEmMs,
       });
   if (desfecho.nota) contexto.notas.push(`${parte.id}: ${desfecho.nota}`);
-  await escritor.mudarParte(parte.id, desfecho.estado, { resumo: desfecho.resumo, log: desfecho.log });
+  await escritor.mudarParte(parte.id, desfecho.estado, { resumo: desfecho.resumo, log: desfecho.log, sha: desfecho.sha });
   contexto.avisar(`${parte.id}: ${desfecho.estado}`);
 }

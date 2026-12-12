@@ -3,10 +3,9 @@
 import { validarPlano } from "../plano/validarPlano.mjs";
 import { ErroDeExecucao } from "./erroDeExecucao.mjs";
 import { transicionarEstado } from "./estadoDaParte.mjs";
+import { FORMA_DO_ID } from "./formaDoIdDaExecucao.mjs";
 
 export const ARQUIVO_DO_REGISTRO = "execucao.json";
-
-const FORMA_DO_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /**
  * @typedef {import("./estadoDaParte.mjs").EstadoDaParte} EstadoDaParte
@@ -17,7 +16,10 @@ const FORMA_DO_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
  *   fim: string | null,
  *   resumo: string | null,
  *   log: string | null,
+ *   worktree: WorktreeDaParte | null,
+ *   sha: string | null,
  * }} TentativaAnterior
+ * @typedef {{ pasta: string, branch: string, base: string, tentativa: number }} WorktreeDaParte
  * @typedef {{
  *   id: string,
  *   papel: string,
@@ -28,6 +30,8 @@ const FORMA_DO_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
  *   atualizadoEm: string | null,
  *   resumo: string | null,
  *   log: string | null,
+ *   worktree: WorktreeDaParte | null,
+ *   sha: string | null,
  *   historico: TentativaAnterior[],
  * }} RegistroDaParte
  * @typedef {{
@@ -93,6 +97,8 @@ export function criarRegistroDaExecucao({ id, plano, base, seguirNoLimite = fals
     atualizadoEm: null,
     resumo: null,
     log: null,
+    worktree: null,
+    sha: null,
     historico: [],
   }));
 
@@ -110,10 +116,12 @@ export function criarRegistroDaExecucao({ id, plano, base, seguirNoLimite = fals
 /**
  * Aplica uma mudança de estado de uma parte e devolve um registro novo, sem alterar o original.
  * @param {RegistroDaExecucao} registro
- * @param {{ parte: string, estado: EstadoDaParte, instante: Date | string, resumo?: string | null, log?: string | null }} mudanca
+ * @param {{ parte: string, estado: EstadoDaParte, instante: Date | string, resumo?: string | null, log?: string | null, worktree?: WorktreeDaParte | null, sha?: string | null }} mudanca
+ *   worktree e sha, quando omitidos, ficam como estavam; ao reiniciar a tentativa (rodando ou pendente) vão para o histórico e começam zerados.
+ *   Registro antigo, sem esses campos, é lido como null.
  * @returns {RegistroDaExecucao}
  */
-export function atualizarEstadoDaParte(registro, { parte, estado, instante, resumo, log }) {
+export function atualizarEstadoDaParte(registro, { parte, estado, instante, resumo, log, worktree, sha }) {
   if (typeof registro !== "object" || registro === null || !Array.isArray(registro.partes)) {
     throw new ErroDeExecucao("registro inválido: informe o registro da execução");
   }
@@ -145,6 +153,8 @@ export function atualizarEstadoDaParte(registro, { parte, estado, instante, resu
       fim: atual.fim,
       resumo: atual.resumo,
       log: atual.log,
+      worktree: atual.worktree ?? null,
+      sha: atual.sha ?? null,
     });
   }
 
@@ -158,6 +168,8 @@ export function atualizarEstadoDaParte(registro, { parte, estado, instante, resu
     atualizadoEm: instanteNormalizado,
     resumo: reiniciandoTentativa ? (resumo ?? null) : (resumo !== undefined ? resumo : atual.resumo),
     log: reiniciandoTentativa ? (log ?? null) : (log !== undefined ? log : atual.log),
+    worktree: reiniciandoTentativa ? (worktree ?? null) : (worktree !== undefined ? worktree : (atual.worktree ?? null)),
+    sha: reiniciandoTentativa ? (sha ?? null) : (sha !== undefined ? sha : (atual.sha ?? null)),
     historico,
   };
 

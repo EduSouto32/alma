@@ -11,8 +11,10 @@ export const TRANSICOES_DE_ESTADO = Object.freeze({
   pendente: Object.freeze(["rodando", "bloqueada"]),
   rodando: Object.freeze(["pronta", "falhou", "aguardando-revisao", "bloqueada"]),
   pronta: Object.freeze([]),
-  falhou: Object.freeze(["rodando"]),
-  "aguardando-revisao": Object.freeze(["pronta", "rodando", "falhou"]),
+  // falhou → pendente: o dono manda retomar. falhou → pronta: a junção aconteceu, mas o registro não chegou a gravá-la.
+  falhou: Object.freeze(["rodando", "pendente", "pronta"]),
+  // aguardando-revisao → pendente: o dono manda refazer a parte do zero numa tentativa nova.
+  "aguardando-revisao": Object.freeze(["pronta", "rodando", "falhou", "pendente"]),
   bloqueada: Object.freeze(["pendente", "rodando"]),
 });
 

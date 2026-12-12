@@ -14,19 +14,25 @@ function validarId(nome, valor) {
 }
 
 /**
- * @param {{ raizDoRepo: string, execucao: string, parte: string, pastaTemporaria: string }} entrada
+ * A tentativa 1 mantém o nome da parte; da 2 em diante, pasta e branch ganham o sufixo `.<n>` (o "." não existe nos ids,
+ * então nunca colide com outra parte). O worktree de uma tentativa anterior nunca é reaproveitado.
+ * @param {{ raizDoRepo: string, execucao: string, parte: string, pastaTemporaria: string, tentativa?: number }} entrada
  * @returns {{ pasta: string, branch: string }}
  */
-export function localDoWorktree({ raizDoRepo, execucao, parte, pastaTemporaria }) {
+export function localDoWorktree({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa = 1 }) {
   validarId("execucao", execucao);
   validarId("parte", parte);
+  if (!Number.isInteger(tentativa) || tentativa < 1) {
+    throw new ErroDeWorktree(`tentativa inválida (${JSON.stringify(tentativa)}): use um inteiro a partir de 1`);
+  }
+  const nome = tentativa === 1 ? parte : `${parte}.${tentativa}`;
   if (typeof pastaTemporaria !== "string" || pastaTemporaria.trim() === "") {
     throw new ErroDeWorktree("pastaTemporaria inválida: informe o caminho da pasta temporária do sistema");
   }
   const raiz = path.resolve(raizDoRepo);
-  const pasta = path.join(path.dirname(raiz), `${path.basename(raiz)}.worktrees`, execucao, parte);
+  const pasta = path.join(path.dirname(raiz), `${path.basename(raiz)}.worktrees`, execucao, nome);
   if (estaDentro(pastaTemporaria, pasta)) {
     throw new ErroDeWorktree(`a pasta ${pasta} fica dentro da pasta temporária ${pastaTemporaria}, que o sandbox libera para escrita`);
   }
-  return { pasta, branch: `${PREFIXO_DA_BRANCH}${execucao}/${parte}` };
+  return { pasta, branch: `${PREFIXO_DA_BRANCH}${execucao}/${nome}` };
 }

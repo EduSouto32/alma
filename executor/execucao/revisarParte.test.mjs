@@ -16,6 +16,7 @@ after(() => Promise.all(repos.map((repo) => repo.limpar())));
 
 const achado = { arquivo: "a/x.txt", linha: 3, defeito: "não valida a entrada", correcao: "validar", bloqueia: true };
 const observacao = { arquivo: "a/x.txt", linha: null, defeito: "nome pouco claro", correcao: "renomear", bloqueia: false };
+const SHA = /^[0-9a-f]{40}$/;
 const parteA = (mudancas = {}) => parteQueEscreve("a", { revisar: true, ...mudancas });
 const roteiroDeA = (correcao) => ({ a: { arquivos: { "a/x.txt": "1" }, ...(correcao && { correcao }) } });
 
@@ -90,6 +91,7 @@ test("correção que não muda nada, ou que a re-revisão não aprova: aguardand
   const semMudar = await rodar([parteA()], { roteiro: roteiroDeA({}), respostas: [veredito("FALHOU", [achado])] });
   assert.equal(semMudar.parte.estado, "aguardando-revisao");
   assert.match(semMudar.parte.resumo, /correção: não mudou nada/);
+  assert.match(semMudar.parte.sha, SHA);
   assert.equal(existsSync(semMudar.worktree), true);
   assert.ok(!semMudar.arquivosNaIntegracao.includes("a/x.txt"));
 
@@ -99,6 +101,7 @@ test("correção que não muda nada, ou que a re-revisão não aprova: aguardand
     });
     assert.equal(parte.estado, "aguardando-revisao");
     assert.match(parte.resumo, new RegExp(`re-revisão: ${segunda}`));
+    assert.match(parte.sha, SHA);
     assert.ok(!arquivosNaIntegracao.includes("a/x.txt"));
   }
 });
@@ -123,6 +126,7 @@ test("NAO_PROVADO, erro do revisor e resposta inválida: aguardando-revisao com 
   const naoProvado = await rodar([parteA()], { roteiro: roteiroDeA(), respostas: [veredito("NAO_PROVADO", [], "não deu para rodar")] });
   assert.equal(naoProvado.parte.estado, "aguardando-revisao");
   assert.match(naoProvado.parte.resumo, /revisão: NAO_PROVADO[\s\S]*não conferido: não deu para rodar/);
+  assert.match(naoProvado.parte.sha, SHA);
   assert.ok(!naoProvado.arquivosNaIntegracao.includes("a/x.txt"));
   assert.equal(existsSync(naoProvado.worktree), true);
   const branch = `alma/${naoProvado.resultado.id}/a`;
@@ -134,16 +138,19 @@ test("NAO_PROVADO, erro do revisor e resposta inválida: aguardando-revisao com 
   const comErro = await rodar([parteA()], { roteiro: roteiroDeA(), respostas: [new Error("revisor fora do ar")] });
   assert.equal(comErro.parte.estado, "aguardando-revisao");
   assert.match(comErro.parte.resumo, /erro do revisor \(normal\): Error: revisor fora do ar/);
+  assert.match(comErro.parte.sha, SHA);
 
   const invalida = await rodar([parteA()], { roteiro: roteiroDeA(), respostas: [{ veredito: "TALVEZ" }] });
   assert.equal(invalida.parte.estado, "aguardando-revisao");
   assert.match(invalida.parte.resumo, /resposta inválida do revisor/);
+  assert.match(invalida.parte.sha, SHA);
 });
 
 test("parte sem mudança nenhuma: aguardando-revisao e o revisor nem é chamado", async () => {
   const { parte, revisorFalso } = await rodar([parteA()], { roteiro: {}, respostas: [veredito("PASSOU")] });
   assert.equal(parte.estado, "aguardando-revisao");
   assert.match(parte.resumo, /não mudou nada/);
+  assert.match(parte.sha, SHA);
   assert.equal(revisorFalso.chamadas.length, 0);
 });
 
@@ -199,6 +206,12 @@ test("plano com revisar: true e sem revisor: recusado antes de criar qualquer co
 const commitarNo = (pasta, mensagem) =>
   executarGit(["-c", "user.name=intruso", "-c", "user.email=intruso@example.com", "commit", "--allow-empty", "-m", mensagem], { cwd: pasta });
 
+test("check vermelho depois do registro: falhou, e o commit registrado fica no registro para a retomada", async () => {
+  const { parte } = await rodar([parteA({ arquivos: ["FALHA.txt"] })], { roteiro: { a: { arquivos: { "FALHA.txt": "x" } } }, respostas: [veredito("PASSOU")] });
+  assert.equal(parte.estado, "falhou");
+  assert.match(parte.sha, SHA);
+});
+
 test("a branch andou depois do registro (commit durante a revisão): não junta o que não foi revisado; com revisão fica aguardando-revisao", async () => {
   const { parte, arquivosNaIntegracao, worktree, resultado, repo } = await rodar([parteA()], {
     roteiro: roteiroDeA(),
@@ -206,6 +219,7 @@ test("a branch andou depois do registro (commit durante a revisão): não junta 
   });
   assert.equal(parte.estado, "aguardando-revisao");
   assert.match(parte.resumo, /não juntada: a branch alma\/.*está em/);
+  assert.match(parte.sha, SHA);
   assert.ok(!arquivosNaIntegracao.includes("a/x.txt"));
   assert.equal(existsSync(worktree), true);
   assert.ok((await executarGit(["branch", "--list", `alma/${resultado.id}/a`], { cwd: repo.raiz })).includes(`alma/${resultado.id}/a`));

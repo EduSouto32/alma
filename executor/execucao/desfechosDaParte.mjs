@@ -5,7 +5,8 @@ import { removerSemPerder } from "./removerSemPerder.mjs";
 
 /**
  * nota: o que o dono precisa saber do worktree que ficou (a lista do que sobrou), para a saída final.
- * @typedef {{ estado: "pronta" | "falhou" | "bloqueada" | "aguardando-revisao", resumo: string, log?: string, nota?: string }} DesfechoDaParte
+ * sha: o commit registrado da parte, quando existe; o registro o guarda para a retomada.
+ * @typedef {{ estado: "pronta" | "falhou" | "bloqueada" | "aguardando-revisao", resumo: string, log?: string, nota?: string, sha?: string }} DesfechoDaParte
  */
 
 export const RESUMO_DA_INTERRUPCAO = "interrompida";
@@ -27,12 +28,13 @@ export function interrompida(dados, log, erro) {
 }
 
 /** Worktree e branch ficam para a revisão (ou para o dono); a razão vai no resumo. */
-export function aguardandoRevisao(dados, resumo, log) {
+export function aguardandoRevisao(dados, resumo, log, sha) {
   const { parte, worktree } = dados;
   return {
     estado: "aguardando-revisao",
     resumo: `${resumo}\nbranch ${worktree.branch} mantida para a revisão`,
     log,
+    ...(sha && { sha }),
     nota: `worktree mantido em ${worktree.pasta} (parte ${parte.id}: aguardando a revisão, branch ${worktree.branch})`,
   };
 }
@@ -53,7 +55,7 @@ export async function juntarEConcluir(dados, resumo, log, shaRegistrado) {
   } catch (erro) {
     if (!(erro instanceof ErroDeBranchForaDoRegistrado)) throw erro;
     const comRazao = `${resumo}\nnão juntada: ${erro.message}`;
-    return dados.parte.revisar === true ? aguardandoRevisao(dados, comRazao, log) : { ...mantida(dados, comRazao, "falhou"), log };
+    return dados.parte.revisar === true ? aguardandoRevisao(dados, comRazao, log, shaRegistrado) : { ...mantida(dados, comRazao, "falhou"), log, sha: shaRegistrado };
   }
   let nota;
   try {
@@ -61,7 +63,7 @@ export async function juntarEConcluir(dados, resumo, log, shaRegistrado) {
   } catch (erro) {
     nota = `a parte já está na integração, mas o worktree não saiu: ${erro.name}: ${erro.message} (${dados.worktree.pasta})`;
   }
-  return { estado: "pronta", resumo: [resumo, nota].filter(Boolean).join("\n"), log, ...(nota && { nota }) };
+  return { estado: "pronta", resumo: [resumo, nota].filter(Boolean).join("\n"), log, sha: shaRegistrado, ...(nota && { nota }) };
 }
 
 export function removerWorktreeDaParte(dados) {
@@ -71,6 +73,7 @@ export function removerWorktreeDaParte(dados) {
       execucao: dados.execucao,
       parte: dados.parte.id,
       pastaTemporaria: dados.pastaTemporaria,
+      tentativa: dados.worktree.tentativa,
       base: dados.branchDaIntegracao,
     }),
   );

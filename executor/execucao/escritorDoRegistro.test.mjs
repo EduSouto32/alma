@@ -88,3 +88,11 @@ test("anotarEspera grava o motivo na parte pendente e a mantém pendente", async
   assert.deepEqual([depois.partes[0].estado, depois.partes[0].resumo, depois.partes[0].tentativas], ["pendente", "Gemini no limite da cota", 0]);
   assert.equal(gravados.length, 1);
 });
+
+test("mudarParte repassa worktree e sha para o registro", async () => {
+  const escritor = escritorComGravador(async () => {});
+  const worktree = { pasta: "p", branch: "alma/e/a", base: "abc", tentativa: 2 };
+  await escritor.mudarParte("a", "rodando", { log: "a.log", worktree });
+  const depois = await escritor.mudarParte("a", "aguardando-revisao", { sha: "def" });
+  assert.deepEqual([depois.partes[0].worktree, depois.partes[0].sha], [worktree, "def"]);
+});

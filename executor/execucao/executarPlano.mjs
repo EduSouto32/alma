@@ -11,6 +11,7 @@ import { executoresSemAdaptador } from "./executoresSemAdaptador.mjs";
 import { criarFilaSerial } from "./filaSerial.mjs";
 import { gerarIdDaExecucao } from "./gerarIdDaExecucao.mjs";
 import { iasDaParteNoLimite } from "./iasDaParteNoLimite.mjs";
+import { gravarPlano } from "./gravarPlano.mjs";
 import { gravarRegistro } from "./gravarRegistro.mjs";
 import { lerDecisaoDaCota } from "./lerDecisaoDaCota.mjs";
 import { partesAdiadasPorDependencia } from "./partesAdiadasPorDependencia.mjs";
@@ -59,6 +60,7 @@ export async function executarPlano({
   const inicio = agora();
   const id = gerarId(inicio);
   const pastaDaExecucao = path.join(pastaDasExecucoes, id);
+  await gravarPlano(pastaDaExecucao, plano);
   const escritor = criarEscritorDoRegistro({
     pasta: pastaDaExecucao,
     registro: criarRegistroDaExecucao({ id, plano, base: shaDaBase, seguirNoLimite, inicio }),

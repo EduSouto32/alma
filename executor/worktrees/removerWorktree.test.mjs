@@ -165,3 +165,20 @@ test("recusa quando a branch está num worktree que não é o da pasta do contra
     await repo.limpar();
   }
 });
+
+test("com tentativa 2, remove só o worktree e a branch dela; o da tentativa 1 fica", () =>
+  comWorktree(async ({ repo, dados, pasta, branch }) => {
+    const segunda = await criarWorktree({ ...dados, tentativa: 2 });
+    await removerWorktree({ ...dados, tentativa: 2, base: "main" });
+    assert.equal(existsSync(segunda.pasta), false);
+    assert.equal(await existeBranch(repo, segunda.branch), false);
+    assert.equal(existsSync(pasta), true);
+    assert.equal(await existeBranch(repo, branch), true);
+  }));
+
+test("sem informar a tentativa, não mexe no worktree da tentativa 2", () =>
+  comWorktree(async ({ dados }) => {
+    const segunda = await criarWorktree({ ...dados, tentativa: 2 });
+    await removerWorktree({ ...dados, base: "main" });
+    assert.equal(existsSync(segunda.pasta), true);
+  }));

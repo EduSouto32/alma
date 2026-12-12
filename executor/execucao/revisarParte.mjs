@@ -30,18 +30,18 @@ async function revisar(dados, { resumo, registrado }, passo) {
   const { parte, worktree, logs } = dados;
   // "Já estava registrado" (a revisão roda) é diferente de "nada mudou desde a base" (não há o que revisar).
   if (!registrado.commitou && !registrado.jaRegistrado) {
-    return aguardandoRevisao(dados, `${resumo}\nrevisão não rodou: a parte não mudou nada`, logs.check);
+    return aguardandoRevisao(dados, `${resumo}\nrevisão não rodou: a parte não mudou nada`, logs.check, registrado.sha);
   }
   passo.log = logs.diff;
   const diff = await lerDiffDaParte({ pasta: worktree.pasta, de: worktree.base, ate: registrado.sha, arquivo: logs.diff });
   const modo = PAPEIS[parte.papel].revisaoObrigatoria ? "adversarial" : "normal";
   passo.log = logs.revisao;
-  const primeira = await consultarRevisor(dados, { parte, diff, modo, achadosAnteriores: [] }, logs.revisao);
+  const primeira = await consultarRevisor(dados, { parte, diff, modo, achadosAnteriores: [] }, logs.revisao, registrado.sha);
   if (primeira.desfecho) return primeira.desfecho;
 
   const resumoDaRevisao = `${resumo}\n${descreverRevisao("revisão", primeira.revisao)}`;
   if (primeira.revisao.veredito === "PASSOU") return juntarEConcluir(dados, resumoDaRevisao, logs.revisao, registrado.sha);
-  if (primeira.revisao.veredito !== "FALHOU") return aguardandoRevisao(dados, resumoDaRevisao, logs.revisao);
+  if (primeira.revisao.veredito !== "FALHOU") return aguardandoRevisao(dados, resumoDaRevisao, logs.revisao, registrado.sha);
   return corrigirEReverRevisar(dados, { resumo: resumoDaRevisao, shaAnterior: registrado.sha, achados: bloqueantes(primeira.revisao) }, passo);
 }
 
@@ -62,34 +62,34 @@ async function corrigirEReverRevisar(dados, { resumo, shaAnterior, achados }, pa
     return { ...mantida(dados, `${resumo}\na correção mexeu fora do pedido: ${resposta.arquivosSemPedido.join(", ")}`, "falhou"), log: logs.correcao };
   }
   const registrado = await registrarTrabalho(dados);
-  if (!registrado.commitou) return aguardandoRevisao(dados, `${resumo}\ncorreção: não mudou nada`, logs.correcao);
+  if (!registrado.commitou) return aguardandoRevisao(dados, `${resumo}\ncorreção: não mudou nada`, logs.correcao, shaAnterior);
   passo.log = logs.checkDaCorrecao;
-  const falhaDoCheck = await conferirCheck(dados, logs.checkDaCorrecao);
+  const falhaDoCheck = await conferirCheck(dados, logs.checkDaCorrecao, registrado.sha);
   if (falhaDoCheck) return { ...falhaDoCheck, resumo: `${resumo}\ncorreção: ${falhaDoCheck.resumo}` };
 
   passo.log = logs.diffDaCorrecao;
   const diff = await lerDiffDaParte({ pasta: worktree.pasta, de: shaAnterior, ate: registrado.sha, arquivo: logs.diffDaCorrecao });
   passo.log = logs.reRevisao;
-  const segunda = await consultarRevisor(dados, { parte, diff, modo: "re-revisao", achadosAnteriores: achados }, logs.reRevisao);
+  const segunda = await consultarRevisor(dados, { parte, diff, modo: "re-revisao", achadosAnteriores: achados }, logs.reRevisao, registrado.sha);
   if (segunda.desfecho) return { ...segunda.desfecho, resumo: `${resumo}\n${segunda.desfecho.resumo}` };
   const resumoFinal = `${resumo}\n${descreverRevisao("re-revisão", segunda.revisao)}`;
   if (segunda.revisao.veredito === "PASSOU") return juntarEConcluir(dados, resumoFinal, logs.reRevisao, registrado.sha);
-  return aguardandoRevisao(dados, resumoFinal, logs.reRevisao);
+  return aguardandoRevisao(dados, resumoFinal, logs.reRevisao, registrado.sha);
 }
 
 /** @returns {Promise<{ revisao: object } | { desfecho: import("./desfechosDaParte.mjs").DesfechoDaParte }>} */
-async function consultarRevisor(dados, pedido, log) {
+async function consultarRevisor(dados, pedido, log, sha) {
   let revisao;
   try {
     revisao = await dados.revisor(pedido, { pasta: dados.worktree.pasta, registro: log, prazoEmMs: dados.prazoDoRevisorEmMs, sinal: dados.sinal });
   } catch (erro) {
     if (dados.sinal?.aborted) return { desfecho: interrompida(dados, log, erro) };
-    return { desfecho: aguardandoRevisao(dados, `erro do revisor (${pedido.modo}): ${erro.name}: ${erro.message}`, log) };
+    return { desfecho: aguardandoRevisao(dados, `erro do revisor (${pedido.modo}): ${erro.name}: ${erro.message}`, log, sha) };
   }
   if (dados.sinal?.aborted) return { desfecho: interrompida(dados, log) };
   const problema = validarRespostaDoRevisor(revisao);
   if (problema) {
-    return { desfecho: aguardandoRevisao(dados, `resposta inválida do revisor (${pedido.modo}): ${problema}`, log) };
+    return { desfecho: aguardandoRevisao(dados, `resposta inválida do revisor (${pedido.modo}): ${problema}`, log, sha) };
   }
   return { revisao };
 }
