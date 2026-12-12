@@ -9,7 +9,8 @@ export const PRAZO_DE_ENCERRAMENTO_DO_CHECK_EM_MS = 5_000;
 const EH_WINDOWS = process.platform === "win32";
 
 /**
- * Passado o prazo (ou abortado o sinal) a árvore é morta; se o exit não vier em prazoDeEncerramentoEmMs, resolve mesmo assim.
+ * Passado o prazo (ou abortado o sinal) a árvore é morta, e só resolve com o exit e a resposta do `matar`; se não vierem em
+ * prazoDeEncerramentoEmMs, resolve mesmo assim.
  * @param {{ comando: string, cwd: string, log: string, prazoEmMs?: number, sinal?: AbortSignal,
  *           prazoDeEncerramentoEmMs?: number, iniciar?: typeof spawn, matar?: typeof matarArvore }} dados
  * @returns {Promise<{ codigo: number | null, prazoEsgotado: boolean, abortado: boolean }>}
@@ -31,6 +32,8 @@ export function rodarCheck({
     let temporizadorDoPrazo = null;
     let temporizadorDoEncerramento = null;
     let filho = null;
+    let morte = null;
+    let codigoDaSaida = null;
 
     // Única saída: fecha o log e resolve (ou rejeita) uma vez só, venha o evento que vier primeiro.
     const concluir = (acao) => {
@@ -43,9 +46,9 @@ export function rodarCheck({
       acao();
     };
     const encerrarArvore = () => {
-      matar(filho);
+      morte ??= Promise.resolve(matar(filho));
       temporizadorDoEncerramento ??= setTimeout(
-        () => concluir(() => resolver({ codigo: null, prazoEsgotado, abortado })),
+        () => concluir(() => resolver({ codigo: codigoDaSaida, prazoEsgotado, abortado })),
         prazoDeEncerramentoEmMs,
       );
     };
@@ -73,6 +76,10 @@ export function rodarCheck({
     }, prazoEmMs);
     sinal?.addEventListener("abort", aoAbortar, { once: true });
     filho.on("error", (erro) => concluir(() => rejeitar(erro)));
-    filho.on("exit", (codigo) => concluir(() => resolver({ codigo, prazoEsgotado, abortado })));
+    filho.on("exit", async (codigo) => {
+      codigoDaSaida = codigo;
+      if (morte) await morte;
+      concluir(() => resolver({ codigo, prazoEsgotado, abortado }));
+    });
   });
 }

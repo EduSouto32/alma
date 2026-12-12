@@ -86,6 +86,38 @@ test("se a morte não faz o exit chegar, o segundo prazo resolve com prazoEsgota
     assert.equal(await esperarMorrer(filho.pid), true);
   }));
 
+test("abortado, só resolve quando a morte da árvore responde, mesmo com o exit já recebido", () =>
+  comPasta(async (pasta, log) => {
+    const filho = new EventEmitter();
+    const controle = new AbortController();
+    let confirmarMorte;
+    let resolvida = false;
+    const promessa = rodarCheck({
+      comando: "x", cwd: pasta, log, sinal: controle.signal, iniciar: () => filho,
+      matar: () => new Promise((resolver) => { confirmarMorte = resolver; }),
+    });
+    promessa.then(() => { resolvida = true; });
+    controle.abort();
+    filho.emit("exit", 1);
+    await new Promise((resolver) => setTimeout(resolver, 100));
+    assert.equal(resolvida, false, "devolveu com a árvore possivelmente viva");
+    confirmarMorte(true);
+    assert.deepEqual(await promessa, { codigo: 1, prazoEsgotado: false, abortado: true });
+  }));
+
+test("morte da árvore que nunca responde não prende: o prazo de encerramento resolve com o código do exit", () =>
+  comPasta(async (pasta, log) => {
+    const filho = new EventEmitter();
+    const controle = new AbortController();
+    const promessa = rodarCheck({
+      comando: "x", cwd: pasta, log, sinal: controle.signal, prazoDeEncerramentoEmMs: 50,
+      iniciar: () => filho, matar: () => new Promise(() => {}),
+    });
+    controle.abort();
+    filho.emit("exit", 1);
+    assert.deepEqual(await promessa, { codigo: 1, prazoEsgotado: false, abortado: true });
+  }));
+
 test("error seguido de exit rejeita uma vez só e não fecha o log duas vezes", () =>
   comPasta(async (pasta, log) => {
     const filho = new EventEmitter();

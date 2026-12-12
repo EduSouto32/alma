@@ -4,7 +4,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
+import { createServer } from "node:net";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { rodarProcesso } from "./rodarProcesso.mjs";
@@ -37,7 +38,6 @@ async function observandoORegistro(corpo) {
 }
 
 const node = (codigo, opcoes = {}) => ({ comando: process.execPath, argumentos: ["-e", codigo], prazoEmMs: 20_000, ...opcoes });
-const vivo = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 test("devolve o código e o stdout, e grava stdout e stderr inteiros no registro", () =>
   comPasta(async (pasta, registro) => {
@@ -62,15 +62,68 @@ test("argumento com metacaracteres de shell chega inteiro ao processo", () =>
     assert.equal(saida.stdout.trim(), argumento);
   }));
 
-test("passou do prazo, mata o processo e a árvore dele", () =>
+// O neto é reconhecido pela conexão que ele mantém, que só fecha quando ele morre: o PID não serve, porque o sistema o reaproveita.
+test("mata o processo e a árvore dele", { timeout: 30_000 }, () =>
   comPasta(async (pasta, registro) => {
-    const neto = 'const n = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" }); console.log(n.pid); setTimeout(() => {}, 60000)';
-    const saida = await rodarProcesso({ ...node(neto, { prazoEmMs: 1500 }), cwd: pasta, registro });
+    const servidor = createServer().listen(0, "127.0.0.1");
+    await once(servidor, "listening");
+    const controle = new AbortController();
+    const conectou = once(servidor, "connection", { signal: AbortSignal.timeout(15_000) });
+    const neto = `require("node:net").connect(${servidor.address().port}, "127.0.0.1"); setTimeout(() => {}, 60000)`;
+    const pai = `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(neto)}], { stdio: "ignore" }); setTimeout(() => {}, 60000)`;
+    const promessa = rodarProcesso({ ...node(pai, { prazoEmMs: 60_000 }), cwd: pasta, registro, sinal: controle.signal });
+    let conexao;
+    try {
+      [conexao] = await conectou;
+      const netoMorreu = new Promise((resolver) => { conexao.on("error", () => {}).on("close", () => resolver(true)).resume(); });
+      controle.abort();
+      await promessa;
+      const desistiu = new Promise((resolver) => setTimeout(resolver, 5000, false).unref());
+      assert.equal(await Promise.race([netoMorreu, desistiu]), true, "o processo neto sobreviveu");
+    } finally {
+      controle.abort();
+      await promessa;
+      conexao?.destroy();
+      servidor.close();
+    }
+  }));
+
+test("passou do prazo, manda matar a árvore e diz prazoEsgotado", () =>
+  comPasta(async (pasta, registro) => {
+    const filho = filhoFalso();
+    const mortes = [];
+    const matar = (f) => { mortes.push(f); f.emit("exit", 1); f.emit("close", 1); return Promise.resolve(true); };
+    const saida = await rodarProcesso({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20, registro, iniciar: () => filho, matar });
+    assert.deepEqual(mortes, [filho]);
     assert.equal(saida.prazoEsgotado, true);
-    const pidDoNeto = Number(saida.stdout.trim());
-    assert.ok(pidDoNeto > 0);
-    await new Promise((r) => setTimeout(r, 500));
-    assert.equal(vivo(pidDoNeto), false, "o processo neto sobreviveu ao prazo");
+  }));
+
+test("depois do kill, só resolve quando a morte da árvore responde, mesmo com o filho já fechado", () =>
+  comPasta(async (pasta, registro) => {
+    const filho = filhoFalso();
+    let confirmarMorte;
+    let resolvida = false;
+    const controle = new AbortController();
+    const promessa = rodarProcesso({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, sinal: controle.signal, iniciar: () => filho, matar: () => new Promise((r) => { confirmarMorte = r; }) });
+    promessa.then(() => { resolvida = true; });
+    controle.abort();
+    filho.emit("exit", 1);
+    filho.emit("close", 1);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(resolvida, false, "devolveu com a árvore possivelmente viva");
+    confirmarMorte(true);
+    assert.equal((await promessa).codigo, 1);
+  }));
+
+test("morte da árvore que nunca responde não prende: o prazo de encerramento resolve com o código do exit", () =>
+  comPasta(async (pasta, registro) => {
+    const filho = filhoFalso();
+    const controle = new AbortController();
+    const promessa = rodarProcesso({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, sinal: controle.signal, prazoDeEncerramentoEmMs: 50, iniciar: () => filho, matar: () => new Promise(() => {}) });
+    controle.abort();
+    filho.emit("exit", 1);
+    filho.emit("close", 1);
+    assert.equal((await promessa).codigo, 1);
   }));
 
 test("comando que não existe rejeita, em vez de ficar pendente", () =>
