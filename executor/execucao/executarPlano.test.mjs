@@ -5,6 +5,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { criarWorktree } from "../worktrees/criarWorktree.mjs";
 import { executarGit } from "../worktrees/executarGit.mjs";
+import { encontroDe } from "./encontroParaTeste.mjs";
 import { ErroDeExecucao } from "./erroDeExecucao.mjs";
 import { executarPlano } from "./executarPlano.mjs";
 import { gravarRegistro } from "./gravarRegistro.mjs";
@@ -56,7 +57,8 @@ test("duas ondas: junta as partes na integração, roda o check final e deixa a 
 
 test("respeita o máximo de partes ao mesmo tempo", async () => {
   const partes = Array.from({ length: 6 }, (_, i) => parteQueLe(`p${i}`));
-  const roteiro = Object.fromEntries(partes.map((parte) => [parte.id, { espera: 60 }]));
+  const encontro = encontroDe(3);
+  const roteiro = Object.fromEntries(partes.map((parte) => [parte.id, { aoRodar: encontro }]));
   const { falso, resultado } = await rodar(partes, { roteiro, maximoSimultaneo: 3 });
   assert.equal(resultado.codigo, 0);
   assert.equal(falso.estado.maximoSimultaneo, 3);
@@ -64,7 +66,8 @@ test("respeita o máximo de partes ao mesmo tempo", async () => {
 
 test("sem limite explícito, roda até 8 ao mesmo tempo", async () => {
   const partes = Array.from({ length: 10 }, (_, i) => parteQueLe(`p${i}`));
-  const roteiro = Object.fromEntries(partes.map((parte) => [parte.id, { espera: 80 }]));
+  const encontro = encontroDe(8);
+  const roteiro = Object.fromEntries(partes.map((parte) => [parte.id, { aoRodar: encontro }]));
   const { falso } = await rodar(partes, { roteiro });
   assert.equal(falso.estado.maximoSimultaneo, 8);
 });
