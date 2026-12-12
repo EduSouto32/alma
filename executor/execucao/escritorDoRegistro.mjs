@@ -4,7 +4,7 @@
 import { setTimeout as esperarPadrao } from "node:timers/promises";
 import { criarFilaSerial } from "./filaSerial.mjs";
 import { gravarRegistro } from "./gravarRegistro.mjs";
-import { atualizarEstadoDaParte } from "./registroDaExecucao.mjs";
+import { anotarEsperaDaParte, atualizarEstadoDaParte } from "./registroDaExecucao.mjs";
 
 export const TENTATIVAS_DE_GRAVACAO = 3;
 const ESPERA_ENTRE_TENTATIVAS_EM_MS = 50;
@@ -41,6 +41,8 @@ export function criarEscritorDoRegistro({
     /** @param {string} parte  @param {import("./estadoDaParte.mjs").EstadoDaParte} estado  @param {{ resumo?: string | null, log?: string | null }} [detalhes] */
     mudarParte: (parte, estado, { resumo, log } = {}) =>
       persistir((r) => atualizarEstadoDaParte(r, { parte, estado, instante: agora(), resumo, log })),
+    /** Grava por que a parte continua pendente (cota, dependência adiada), sem transição de estado. */
+    anotarEspera: (parte, motivo) => persistir((r) => anotarEsperaDaParte(r, { parte, motivo, instante: agora() })),
     /** Campos do registro fora das partes (integração, situação, check final). */
     acrescentar: (campos) => persistir((r) => ({ ...r, ...campos })),
   };

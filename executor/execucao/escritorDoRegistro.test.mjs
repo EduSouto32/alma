@@ -80,3 +80,11 @@ test("transição inválida sobe sem gravar nada", async () => {
   const escritor = escritorComGravador(async () => assert.fail("não deveria gravar"));
   await assert.rejects(escritor.mudarParte("a", "pronta"), /transição de estado inválida/);
 });
+
+test("anotarEspera grava o motivo na parte pendente e a mantém pendente", async () => {
+  const gravados = [];
+  const escritor = escritorComGravador(async (pasta, registro) => { gravados.push(registro); });
+  const depois = await escritor.anotarEspera("a", "Gemini no limite da cota");
+  assert.deepEqual([depois.partes[0].estado, depois.partes[0].resumo, depois.partes[0].tentativas], ["pendente", "Gemini no limite da cota", 0]);
+  assert.equal(gravados.length, 1);
+});

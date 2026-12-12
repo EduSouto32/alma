@@ -15,3 +15,10 @@ test("não bloqueia quem não tem dependência nem quem depende só de partes pr
   const estados = new Map([["a", "pronta"]]);
   assert.deepEqual(partesBloqueadasPorDependencia(["b", "d"], partes, estados), []);
 });
+
+test("dependência só pendente não bloqueia; falha ou bloqueio junto com pendente bloqueia", () => {
+  assert.deepEqual(partesBloqueadasPorDependencia(["b"], partes, new Map([["a", "pendente"]])), []);
+  assert.deepEqual(partesBloqueadasPorDependencia(["c"], partes, new Map([["a", "pendente"], ["b", "falhou"]])), [
+    { id: "c", motivo: 'depende de "b" (falhou), que não ficou pronta' },
+  ]);
+});

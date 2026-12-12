@@ -16,7 +16,7 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
 | `agentes/` | A fonte dos agentes, num formato neutro (`nome`, `descricao`, `ferramentas`, `porte`): `explorador`, `gemini`, `implementador`, `opencode`, `revisor`, `testador`. É aqui que se edita. |
 | `claude/agents/` | Os agentes no formato do Claude Code, gerados de `agentes/` por `executor/gerarAgentes.mjs`. Não edite. |
 | `padroes/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
-| `executor/` | O executor próprio da orquestração, em construção: o formato do plano e o validador, o gerador dos agentes e o comando que roda um plano com o Gemini. Os papéis do Claude e a revisão ainda não rodam por ele. |
+| `executor/` | O executor próprio da orquestração: o formato do plano e o validador, o gerador dos agentes e o comando que roda um plano com o Gemini e o Claude, com revisão automática. |
 | `instalar.mjs` | Prepara uma máquina nova. |
 
 ## Como fica numa máquina
@@ -80,9 +80,12 @@ Para rodar o plano, dentro do repositório do projeto:
 node ~/alma/executor/executar.mjs plano.json [--base <ref>] [--seguir-no-limite]
 ```
 
-Cada onda roda até 8 partes ao mesmo tempo, cada uma num worktree próprio. O que passa no `check` é juntado na branch `alma/<execucao>/_integracao`; a sua branch nunca é tocada, e juntar a integração nela é com você. Parte com `revisar: true` para em `aguardando-revisao`. O registro e os logs ficam em `<repo>.execucoes/<execucao>/`, ao lado do repositório. Saída: 0 tudo pronto, 1 algo falhou, ficou bloqueado ou foi interrompido, 2 uso errado ou plano recusado, 3 parou pela cota (`--seguir-no-limite` ignora a cota e fica gravado no registro).
+Cada onda roda até 8 partes ao mesmo tempo, cada uma num worktree próprio. O que passa no `check` é juntado na branch `alma/<execucao>/_integracao`; a sua branch nunca é tocada, e juntar a integração nela é com você. Quem roda cada parte e a revisão estão logo abaixo. O registro e os logs ficam em `<repo>.execucoes/<execucao>/`, ao lado do repositório. Saída: 0 tudo pronto, 1 algo falhou, ficou bloqueado ou foi interrompido, 2 uso errado ou plano recusado, 3 parou pela cota (`--seguir-no-limite` ignora a cota e fica gravado no registro).
 
 - O papel diz quem executa, como na tabela do `CLAUDE.md`: `explorar`, `front` e `mecanico` vão para o Gemini; `regra`, para o implementador; `testes-de-dados`, para o testador. Quem só lê não declara arquivos. Em `regra` e `testes-de-dados`, em que um erro perde dados, `revisar: true` é obrigatório.
+- Quem roda: o Gemini pelo `agy`, e o implementador, o testador e o revisor pelo `claude` em modo restrito, com só o `check` do plano e a leitura do git no terminal. O padrão que o Claude recebe é o `CLAUDE.md` com o `EU.md` no lugar da importação, gravado numa pasta temporária do sistema e apagado no fim, normal ou interrompido (se a remoção falhar, só avisa e o resultado e o código de saída ficam como estão).
+- Revisão automática, nas partes com `revisar: true`: o revisor lê o diff depois do `check` e marca cada achado como bloqueia ou não. Só bloqueia o que faz a parte descumprir a tarefa ou o `pronto`, perde dados, abre falha de segurança ou quebra o padrão nos arquivos dela; melhoria e o que pede mexer fora dos arquivos dela são observações e não reprovam. `PASSOU` (com ou sem observações) junta a parte na integração. `FALHOU`, que exige um achado que bloqueia, volta uma vez para o mesmo executor corrigir só esses achados, e passa por uma re-revisão que julga só eles e o que a correção trouxe. Qualquer outra coisa (`NAO_PROVADO`, segunda falha, resposta fora do formato) para a parte em `aguardando-revisao`, com o worktree mantido para você ver.
+- A cota vale por IA: Gemini no limite não trava a parte que é do Claude, nem o contrário, e a parte que precisa da IA parada espera. Se nada pode rodar, sai com o código 3; `--seguir-no-limite` ignora.
 - As ondas não se escrevem: saem de `dependeDe`. Cada parte entra na primeira onda depois das que ela espera.
 - Duas partes que podem rodar juntas (nenhuma espera a outra, nem indiretamente) não tocam o mesmo arquivo, mesmo que caiam em ondas diferentes.
 - Ciclo, id repetido, campo desconhecido, caminho absoluto ou com `..` e arquivo de segredo (`.env`, chaves e certificados) são recusados. Os erros vêm todos de uma vez.

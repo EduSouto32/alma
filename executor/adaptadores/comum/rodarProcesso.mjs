@@ -1,4 +1,4 @@
-// Roda um processo sem shell, de entrada fechada, com a saída inteira gravada no registro e prazo com morte da árvore.
+// Roda um processo sem shell, de entrada fechada (ou com o texto de `entrada`, que vai e fecha), com a saída inteira gravada no registro e prazo com morte da árvore.
 // É o executor de processo padrão; os testes injetam outro no lugar dele.
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
@@ -13,12 +13,15 @@ export const TETO_DO_STDOUT_EM_CARACTERES = 16 * 1024 * 1024;
  * O stdout em memória para no teto (o registro em disco guarda tudo); cortado, ele deixa de ser JSON e vira erro de resposta.
  * Depois do kill, se os streams não fecharem em PRAZO_DE_ENCERRAMENTO_EM_MS, eles são destruídos e a promise resolve com prazoEsgotado.
  * O sinal, ao abortar, mata a árvore como no prazo (sem prazoEsgotado); um sinal já abortado nem inicia o processo (codigo null).
- * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, sinal?: AbortSignal, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number }} pedido
+ * `entrada`, se dada, vai ao stdin e o fecha; se o processo sair sem ler tudo (EPIPE, ou EOF no Windows), isso não é falha: o código e a saída dizem o que houve.
+ * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, entrada?: string, sinal?: AbortSignal, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number, iniciar?: typeof spawn, matar?: typeof matarArvore }} pedido
+ * `iniciar` e `matar` são injetáveis para teste.
  * @returns {Promise<SaidaDoProcesso>} nunca rejeita por código ou prazo; rejeita se o processo não pôde nascer ou o registro não pôde ser escrito
  */
 export function rodarProcesso({
-  comando, argumentos, cwd, prazoEmMs, registro, sinal,
+  comando, argumentos, cwd, prazoEmMs, registro, entrada, sinal,
   tetoDoStdout = TETO_DO_STDOUT_EM_CARACTERES, prazoDeEncerramentoEmMs = PRAZO_DE_ENCERRAMENTO_EM_MS,
+  iniciar = spawn, matar = matarArvore,
 }) {
   return new Promise((resolver, rejeitar) => {
     if (sinal?.aborted) {
@@ -28,11 +31,11 @@ export function rodarProcesso({
     const arquivo = createWriteStream(registro);
     let filho;
     try {
-      filho = spawn(comando, argumentos, {
+      filho = iniciar(comando, argumentos, {
         cwd,
         shell: false,
         detached: !EH_WINDOWS, // grupo próprio, para matar a árvore
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: [entrada === undefined ? "ignore" : "pipe", "pipe", "pipe"],
         windowsHide: true,
       });
     } catch (erro) {
@@ -75,15 +78,25 @@ export function rodarProcesso({
     };
     const aoAbortar = () => {
       if (saiu) return;
-      matarArvore(filho);
+      matar(filho);
       armarEncerramento();
     };
     const temporizadorDoPrazo = setTimeout(() => {
       if (saiu) return;
       prazoEsgotado = true;
-      matarArvore(filho);
+      matar(filho);
       armarEncerramento();
     }, prazoEmMs);
+
+    if (entrada !== undefined) {
+      filho.stdin.on("error", (erro) => {
+        if (erro.code !== "EPIPE" && erro.code !== "EOF") {
+          falha ??= erro;
+          if (!saiu) matar(filho); // se já saiu, não há o que matar
+        }
+      });
+      filho.stdin.end(entrada);
+    }
 
     filho.stdout.setEncoding("utf8");
     filho.stdout.on("data", (pedaco) => {
@@ -96,7 +109,7 @@ export function rodarProcesso({
       filho.stdout.unpipe(arquivo);
       filho.stderr.unpipe(arquivo);
       filho.stderr.resume();
-      matarArvore(filho);
+      matar(filho);
     });
     filho.on("error", (erro) => {
       falha ??= erro;

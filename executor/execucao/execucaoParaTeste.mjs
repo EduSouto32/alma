@@ -33,10 +33,12 @@ export async function criarRepositorioComCheck() {
  * @param {Record<string, { arquivos?: Record<string, string>, status?: string, lanca?: string, espera?: number }>} roteiro
  */
 export function criarAdaptadorFalso(roteiro = {}) {
-  const estado = { chamadas: [], simultaneas: 0, maximoSimultaneo: 0 };
+  const estado = { chamadas: [], correcoes: [], simultaneas: 0, maximoSimultaneo: 0 };
   const adaptador = async (parte, { pasta, sinal }) => {
-    const passo = roteiro[parte.id] ?? {};
+    // com `correcao` (os achados da revisão) o passo é o `correcao` do roteiro da parte
+    const passo = (parte.correcao ? roteiro[parte.id]?.correcao : roteiro[parte.id]) ?? {};
     estado.chamadas.push(parte.id);
+    if (parte.correcao) estado.correcoes.push(parte.correcao);
     estado.simultaneas++;
     estado.maximoSimultaneo = Math.max(estado.maximoSimultaneo, estado.simultaneas);
     try {
@@ -54,6 +56,23 @@ export function criarAdaptadorFalso(roteiro = {}) {
   };
   return { adaptador, estado };
 }
+
+/**
+ * Um revisor no lugar do agy do Claude. `respostas` é a sequência de respostas, uma por chamada: objeto, Error (lança)
+ * ou função (pedido, opcoes) => resposta. Depois da última, repete a última. Guarda os pedidos recebidos.
+ */
+export function criarRevisorFalso(respostas = []) {
+  const chamadas = [];
+  const revisor = async (pedido, opcoes) => {
+    chamadas.push({ pedido, opcoes });
+    const resposta = respostas[Math.min(chamadas.length - 1, respostas.length - 1)] ?? veredito("NAO_PROVADO");
+    if (resposta instanceof Error) throw resposta;
+    return typeof resposta === "function" ? resposta(pedido, opcoes) : resposta;
+  };
+  return { revisor, chamadas };
+}
+
+export const veredito = (nome, achados = [], naoConferido = "") => ({ veredito: nome, achados, naoConferido });
 
 /** Parte do gemini que escreve (papel "mecanico"), com a pasta dela. */
 export function parteQueEscreve(id, mudancas = {}) {

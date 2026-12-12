@@ -10,9 +10,10 @@ import { ErroDeExecucao } from "./erroDeExecucao.mjs";
 import { executoresSemAdaptador } from "./executoresSemAdaptador.mjs";
 import { criarFilaSerial } from "./filaSerial.mjs";
 import { gerarIdDaExecucao } from "./gerarIdDaExecucao.mjs";
-import { geminiNoLimite } from "./geminiNoLimite.mjs";
+import { iasDaParteNoLimite } from "./iasDaParteNoLimite.mjs";
 import { gravarRegistro } from "./gravarRegistro.mjs";
 import { lerDecisaoDaCota } from "./lerDecisaoDaCota.mjs";
+import { partesAdiadasPorDependencia } from "./partesAdiadasPorDependencia.mjs";
 import { partesBloqueadasPorDependencia } from "./partesBloqueadasPorDependencia.mjs";
 import { criarRegistroDaExecucao } from "./registroDaExecucao.mjs";
 import { rodarOnda } from "./rodarOnda.mjs";
@@ -28,6 +29,7 @@ export const MOTIVO_DA_INTERRUPCAO = "interrompida por sinal";
  *   adaptadores: Record<string, Function>,
  *   base?: string, seguirNoLimite?: boolean, sinal?: AbortSignal,
  *   lerCota?: () => Promise<string>, agora?: () => Date, gerarId?: (data: Date) => string, avisar?: (linha: string) => void,
+ *   revisor?: Function, prazoDoRevisorEmMs?: number,
  *   gravar?: typeof gravarRegistro, maximoSimultaneo?: number, prazoDoAdaptadorEmMs?: number, prazoDoCheckEmMs?: number, rodarCheck?: Function
  * }} dados raizDoRepo e pastaTemporaria já com o caminho real (realpath)
  * @returns {Promise<{ id: string, pastaDaExecucao: string, branchDaIntegracao: string | null, situacao: string, codigo: number, motivo: string | null, notas: string[] }>}
@@ -37,12 +39,16 @@ export const MOTIVO_DA_INTERRUPCAO = "interrompida por sinal";
 export async function executarPlano({
   plano, raizDoRepo, pastaTemporaria, pastaDasExecucoes, adaptadores, base = "HEAD", seguirNoLimite = false, sinal,
   lerCota = lerDecisaoDaCota, agora = () => new Date(), gerarId = gerarIdDaExecucao, avisar = () => {},
-  gravar, maximoSimultaneo, prazoDoAdaptadorEmMs, prazoDoCheckEmMs, rodarCheck,
+  gravar, maximoSimultaneo, prazoDoAdaptadorEmMs, prazoDoCheckEmMs, rodarCheck, revisor, prazoDoRevisorEmMs,
 }) {
   const validacao = validarPlano(plano);
   if (!validacao.valido) throw new ErroDeExecucao(`plano inválido: ${validacao.erros.join("; ")}`);
   const semAdaptador = executoresSemAdaptador(plano, Object.keys(adaptadores));
   if (semAdaptador.length > 0) throw new ErroDeExecucao(`o plano tem partes sem adaptador: ${semAdaptador.join("; ")}`);
+  const paraRevisar = plano.partes.filter((parte) => parte.revisar === true).map((parte) => parte.id);
+  if (paraRevisar.length > 0 && typeof revisor !== "function") {
+    throw new ErroDeExecucao(`o plano tem partes com revisar: true (${paraRevisar.join(", ")}), mas nenhum revisor foi configurado`);
+  }
   let shaDaBase;
   try {
     shaDaBase = await resolverBase({ raizDoRepo, base });
@@ -74,6 +80,7 @@ export async function executarPlano({
     const contexto = {
       execucao: id, check: plano.check, raizDoRepo, branchDaIntegracao, pastaTemporaria, pastaDaExecucao,
       escritor, filaDoGit, adaptadores, avisar, notas, sinal, maximoSimultaneo, prazoDoAdaptadorEmMs, prazoDoCheckEmMs, rodarCheck,
+      revisor, prazoDoRevisorEmMs,
     };
     paradaPelaCota = await rodarAsOndas({ plano, ondas: validacao.ondas, contexto, escritor, seguirNoLimite, lerCota, avisar });
     const todasProntas = escritor.registro().partes.every((parte) => parte.estado === "pronta");
@@ -94,11 +101,16 @@ export async function executarPlano({
   });
 }
 
-/** @returns {Promise<boolean>} true se parou pela cota */
+/**
+ * Antes de cada onda, as partes cuja IA está no limite (e as que dependem de parte pendente) não rodam e ficam pendentes;
+ * as outras seguem. Falha ou bloqueio na dependência vence a espera: a parte fica bloqueada.
+ * @returns {Promise<boolean>} true se alguma parte ficou pendente pela cota
+ */
 async function rodarAsOndas({ plano, ondas, contexto, escritor, seguirNoLimite, lerCota, avisar }) {
   const partesPorId = new Map(plano.partes.map((parte) => [parte.id, parte]));
+  let paradaPelaCota = false;
   for (const [indice, onda] of ondas.entries()) {
-    if (contexto.sinal?.aborted) return false;
+    if (contexto.sinal?.aborted) return paradaPelaCota;
     const estados = new Map(escritor.registro().partes.map((parte) => [parte.id, parte.estado]));
     const bloqueadas = partesBloqueadasPorDependencia(onda, plano.partes, estados);
     for (const { id, motivo } of bloqueadas) {
@@ -106,15 +118,35 @@ async function rodarAsOndas({ plano, ondas, contexto, escritor, seguirNoLimite, 
       avisar(`${id}: bloqueada (${motivo})`);
     }
     const idsBloqueados = new Set(bloqueadas.map((bloqueada) => bloqueada.id));
-    const aRodar = onda.filter((parte) => !idsBloqueados.has(parte)).map((parte) => partesPorId.get(parte));
-    if (aRodar.length === 0) continue;
-    if (!seguirNoLimite && geminiNoLimite(await lerCota())) {
-      avisar(`onda ${indice + 1}: o Gemini está no limite da cota; parando (use --seguir-no-limite para continuar)`);
-      return true;
+    const candidatas = onda.filter((parte) => !idsBloqueados.has(parte));
+    const adiadas = partesAdiadasPorDependencia(candidatas, plano.partes, estados);
+    const idsAdiados = new Set(adiadas.map((adiada) => adiada.id));
+    const queDevemRodar = candidatas.filter((parte) => !idsAdiados.has(parte)).map((parte) => partesPorId.get(parte));
+    let aRodar = queDevemRodar;
+    const seguram = [];
+    const esperas = adiadas.map(({ id, motivo }) => ({ id, motivo }));
+    if (queDevemRodar.length > 0 && !seguirNoLimite) {
+      const decisao = await lerCota();
+      aRodar = [];
+      for (const parte of queDevemRodar) {
+        const ias = iasDaParteNoLimite(decisao, parte);
+        if (ias.length === 0) aRodar.push(parte);
+        else {
+          const motivo = `${ias.join(" e ")} no limite da cota`;
+          seguram.push(`${parte.id} (${motivo})`);
+          esperas.push({ id: parte.id, motivo });
+        }
+      }
     }
-    await rodarOnda({ partes: aRodar, contexto });
+    if (seguram.length > 0) {
+      avisar(`onda ${indice + 1}: ficam pendentes pela cota: ${seguram.join(", ")} (use --seguir-no-limite para rodar assim mesmo)`);
+    }
+    if (adiadas.length > 0) avisar(`onda ${indice + 1}: esperam parte pendente pela cota: ${adiadas.map(({ id, motivo }) => `${id} (${motivo})`).join(", ")}`);
+    for (const { id, motivo } of esperas) await escritor.anotarEspera(id, motivo);
+    paradaPelaCota ||= esperas.length > 0;
+    if (aRodar.length > 0) await rodarOnda({ partes: aRodar, contexto });
   }
-  return false;
+  return paradaPelaCota;
 }
 
 /**

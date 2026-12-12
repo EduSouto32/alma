@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { textoDeAgente } from "./agenteParaTeste.mjs";
-import { paraClaude } from "./paraClaude.mjs";
+import { ferramentasDoClaude, modeloDoClaude, paraClaude } from "./paraClaude.mjs";
 import { validarAgente } from "./validarAgente.mjs";
 
 const agenteCom = (trocas) => validarAgente(textoDeAgente(trocas), "exemplo").agente;
@@ -23,4 +23,10 @@ test("o frontmatter vem seguido do aviso de arquivo gerado e do corpo", () => {
     "---\nname: exemplo\ndescription: Faz o exemplo.\ntools: Read, Grep, Glob\nmodel: haiku\n---\n" +
       "<!-- Gerado de agentes/exemplo.md por executor/gerarAgentes.mjs. Edite lá, não aqui. -->\n\nVocê faz o trabalho.\n",
   );
+});
+
+test("ferramentasDoClaude e modeloDoClaude dão a lista e o modelo que o arquivo do agente usa", () => {
+  const agente = agenteCom({ ferramentas: "buscar, terminal", porte: "leve" });
+  assert.deepEqual(ferramentasDoClaude(agente), ["Grep", "Glob", "Bash"]);
+  assert.equal(modeloDoClaude(agente), "haiku");
 });

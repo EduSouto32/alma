@@ -4,9 +4,11 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { criarBranchDeIntegracao } from "./criarBranchDeIntegracao.mjs";
 import { criarWorktree } from "./criarWorktree.mjs";
+import { ErroDeBranchForaDoRegistrado } from "./erroDeBranchForaDoRegistrado.mjs";
 import { ErroDeConflitoNaJuncao } from "./erroDeConflitoNaJuncao.mjs";
 import { ErroDeWorktree } from "./erroDeWorktree.mjs";
 import { ErroDoGit } from "./erroDoGit.mjs";
+import { localDoWorktree } from "./localDoWorktree.mjs";
 import { executarGit } from "./executarGit.mjs";
 import { juntarParteNaIntegracao } from "./juntarParteNaIntegracao.mjs";
 import { IDENTIDADE_DA_ALMA } from "./identidadeDaAlma.mjs";
@@ -150,4 +152,29 @@ test("integração inexistente: erro tipado", async () => {
 test("branch da parte inexistente: erro tipado", async () => {
   const { integracao } = await novaExecucao();
   await assert.rejects(juntar(integracao, "alma/x/parte-z"), (e) => e instanceof ErroDeWorktree && /não existe/.test(e.message));
+});
+
+test("com o sha registrado: junta esse commit; se a branch andou depois, recusa com erro tipado e não junta", async () => {
+  const { execucao, integracao } = await novaExecucao();
+  const parte = await parteComArquivo(execucao, "parte-a", "b.txt", "b\n");
+  const registrado = (await git("rev-parse", parte)).trim();
+  const antes = (await git("rev-parse", integracao)).trim();
+  const worktree = localDoWorktree({ raizDoRepo: repo.raiz, execucao, parte: "parte-a", pastaTemporaria: repo.pastaTemporaria }).pasta;
+  await writeFile(path.join(worktree, "intruso.txt"), "i\n");
+  await executarGit(["add", "."], { cwd: worktree });
+  await executarGit([...IDENTIDADE_DA_ALMA, "commit", "-m", "depois do registro"], { cwd: worktree });
+  await assert.rejects(
+    juntarParteNaIntegracao({ raizDoRepo: repo.raiz, branchDaIntegracao: integracao, branchDaParte: parte, shaDaParte: registrado, mensagem: "junta" }),
+    (erro) => erro instanceof ErroDeBranchForaDoRegistrado && erro.registrado === registrado,
+  );
+  assert.equal((await git("rev-parse", integracao)).trim(), antes);
+});
+
+test("com o sha registrado e a branch nele: junta", async () => {
+  const { execucao, integracao } = await novaExecucao();
+  const parte = await parteComArquivo(execucao, "parte-a", "b.txt", "b\n");
+  const registrado = (await git("rev-parse", parte)).trim();
+  const resultado = await juntarParteNaIntegracao({ raizDoRepo: repo.raiz, branchDaIntegracao: integracao, branchDaParte: parte, shaDaParte: registrado, mensagem: "junta" });
+  assert.equal(resultado.juntou, true);
+  assert.equal((await git("show", `${integracao}:b.txt`)), "b\n");
 });

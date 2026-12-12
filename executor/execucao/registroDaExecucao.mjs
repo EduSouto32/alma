@@ -166,3 +166,26 @@ export function atualizarEstadoDaParte(registro, { parte, estado, instante, resu
     partes: registro.partes.map((item, i) => (i === indice ? atualizada : { ...item, historico: clonarHistorico(item.historico) })),
   };
 }
+
+/**
+ * Grava o motivo pelo qual uma parte continua pendente (cota, dependência adiada). Não é transição: o estado
+ * fica "pendente", a tentativa não conta e o resumo é limpo quando a parte passa a rodar.
+ * @param {RegistroDaExecucao} registro
+ * @param {{ parte: string, motivo: string, instante: Date | string }} espera
+ * @returns {RegistroDaExecucao}
+ */
+export function anotarEsperaDaParte(registro, { parte, motivo, instante }) {
+  const indice = registro.partes.findIndex((item) => item.id === parte);
+  if (indice === -1) {
+    throw new ErroDeExecucao(`parte ${JSON.stringify(parte)} não existe na execução ${JSON.stringify(registro.id)}`);
+  }
+  if (registro.partes[indice].estado !== "pendente") {
+    throw new ErroDeExecucao(`só parte pendente espera: a parte ${JSON.stringify(parte)} está ${JSON.stringify(registro.partes[indice].estado)}`);
+  }
+  if (!textoPreenchido(motivo)) throw new ErroDeExecucao(`motivo da espera inválido para a parte ${JSON.stringify(parte)}: informe um texto`);
+  const atualizadoEm = normalizarInstante(instante, "instante");
+  return {
+    ...registro,
+    partes: registro.partes.map((item, i) => (i === indice ? { ...item, resumo: motivo, atualizadoEm } : item)),
+  };
+}

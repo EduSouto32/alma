@@ -17,7 +17,7 @@ export const MAXIMO_DE_PARTES_SIMULTANEAS = 8;
  *   partes: import("../plano/validarPlano.mjs").Parte[], contexto: object
  * }} dados contexto: execucao, check, raizDoRepo, branchDaIntegracao, pastaTemporaria, pastaDaExecucao, escritor, filaDoGit,
  *   adaptadores, avisar, notas (lista que recebe o que o dono precisa ver), e opcionalmente sinal, maximoSimultaneo,
- *   prazoDoAdaptadorEmMs, prazoDoCheckEmMs, rodarCheck
+ *   prazoDoAdaptadorEmMs, prazoDoCheckEmMs, rodarCheck, revisor, prazoDoRevisorEmMs
  * Erro de infraestrutura (registro, worktree, git) sobe depois de as partes já em andamento terminarem; nenhuma nova começa.
  */
 export async function rodarOnda({ partes, contexto }) {
@@ -90,6 +90,8 @@ async function rodarTrabalho({ parte, worktree, falhaNaCriacao }, contexto) {
         prazoDoAdaptadorEmMs: contexto.prazoDoAdaptadorEmMs,
         prazoDoCheckEmMs: contexto.prazoDoCheckEmMs,
         rodarCheck: contexto.rodarCheck,
+        revisor: contexto.revisor,
+        prazoDoRevisorEmMs: contexto.prazoDoRevisorEmMs,
       });
   if (desfecho.nota) contexto.notas.push(`${parte.id}: ${desfecho.nota}`);
   await escritor.mudarParte(parte.id, desfecho.estado, { resumo: desfecho.resumo, log: desfecho.log });

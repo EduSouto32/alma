@@ -3,8 +3,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { ErroDePrazoDoAgy, ErroDeRegistroDentroDaPastaDoAgy, ErroDeRespostaDoAgy, ErroDeSaidaDoAgy } from "./errosDoAgy.mjs";
-import { ESQUEMA_DA_RESPOSTA } from "./esquemaDaResposta.mjs";
+import { ErroDePrazoDoAdaptador, ErroDeRegistroDentroDaPastaDoAdaptador, ErroDeRespostaDoAdaptador, ErroDeSaidaDoAdaptador } from "../comum/errosDoAdaptador.mjs";
+import { ESQUEMA_DA_RESPOSTA } from "../comum/esquemaDaResposta.mjs";
 import { rodarNoAgy } from "./rodarNoAgy.mjs";
 
 const leitura = { papel: "explorar", tarefa: "Onde fica X?", pronto: "A lista." };
@@ -64,21 +64,21 @@ test("em leitura, devolve os arquivos que mudaram sem pedido", () =>
     assert.deepEqual(resultado.arquivosSemPedido, ["src/a.js"]);
   }));
 
-test("prazo esgotado sobe como ErroDePrazoDoAgy, e em leitura o erro leva o que mudou", () =>
+test("prazo esgotado sobe como ErroDePrazoDoAdaptador, e em leitura o erro leva o que mudou", () =>
   comRegistro(async (pasta, registro) => {
     const estados = ["", " M x.js\0"];
     await assert.rejects(
       rodarNoAgy(leitura, { pasta, registro, prazoEmMs: 50, executarProcesso: executorFalso({ codigo: null, stdout: "", prazoEsgotado: true }).executar, lerStatus: async () => estados.shift() }),
-      (erro) => erro instanceof ErroDePrazoDoAgy && erro.prazoEmMs === 50 && erro.registro === registro && erro.arquivosSemPedido.join() === "x.js",
+      (erro) => erro instanceof ErroDePrazoDoAdaptador && erro.prazoEmMs === 50 && erro.registro === registro && erro.arquivosSemPedido.join() === "x.js",
     );
   }));
 
 test("saída não-zero e saída malformada sobem tipadas", () =>
   comRegistro(async (pasta, registro) => {
     const opcoes = (saida) => ({ pasta, registro, executarProcesso: executorFalso(saida).executar, lerStatus: async () => "" });
-    await assert.rejects(rodarNoAgy(leitura, opcoes({ codigo: 1, stdout: "", prazoEsgotado: false })), ErroDeSaidaDoAgy);
-    await assert.rejects(rodarNoAgy(leitura, opcoes({ codigo: 0, stdout: "lixo", prazoEsgotado: false })), ErroDeRespostaDoAgy);
-    await assert.rejects(rodarNoAgy(escrita, opcoes({ codigo: 0, stdout: "{}", prazoEsgotado: false })), ErroDeRespostaDoAgy);
+    await assert.rejects(rodarNoAgy(leitura, opcoes({ codigo: 1, stdout: "", prazoEsgotado: false })), ErroDeSaidaDoAdaptador);
+    await assert.rejects(rodarNoAgy(leitura, opcoes({ codigo: 0, stdout: "lixo", prazoEsgotado: false })), ErroDeRespostaDoAdaptador);
+    await assert.rejects(rodarNoAgy(escrita, opcoes({ codigo: 0, stdout: "{}", prazoEsgotado: false })), ErroDeRespostaDoAdaptador);
   }));
 
 test("papel desconhecido é erro antes de rodar qualquer coisa", () =>
@@ -92,7 +92,7 @@ test("registro dentro da pasta da parte é recusado antes de rodar ou gravar o e
   comRegistro(async (pasta) => {
     const { executar, chamadas } = executorFalso(sucesso);
     const registro = path.join(pasta, "registro.log");
-    await assert.rejects(rodarNoAgy(leitura, { pasta, registro, executarProcesso: executar, lerStatus: async () => "" }), ErroDeRegistroDentroDaPastaDoAgy);
+    await assert.rejects(rodarNoAgy(leitura, { pasta, registro, executarProcesso: executar, lerStatus: async () => "" }), ErroDeRegistroDentroDaPastaDoAdaptador);
     assert.equal(chamadas.length, 0);
   }));
 
@@ -102,7 +102,7 @@ test("falha ao ler o status depois do erro não esconde o erro original: a mensa
     const lerStatus = async () => { if (++leituras === 2) throw new Error("git quebrou"); return ""; };
     await assert.rejects(
       rodarNoAgy(leitura, { pasta, registro, executarProcesso: executorFalso({ codigo: 7, stdout: "", prazoEsgotado: false }).executar, lerStatus }),
-      (erro) => erro instanceof ErroDeSaidaDoAgy && erro.codigo === 7 && /código 7/.test(erro.message) && /git quebrou/.test(erro.message),
+      (erro) => erro instanceof ErroDeSaidaDoAdaptador && erro.codigo === 7 && /código 7/.test(erro.message) && /git quebrou/.test(erro.message),
     );
   }));
 

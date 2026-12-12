@@ -37,7 +37,8 @@ const moverBranch = (git, pasta, novo, antigo, motivo) => git(["update-ref", "-m
 /**
  * @param {{ pasta: string, base: string, arquivos: string[], mensagem: string, git?: typeof executarGit }} dados
  *   base: o SHA de onde a parte saiu; tudo o que mudou desde ele é conferido
- * @returns {Promise<{ commitou: false } | { commitou: true, sha: string, caminhos: string[] }>}
+ * @returns {Promise<{ commitou: false, jaRegistrado: boolean, sha: string } | { commitou: true, sha: string, caminhos: string[] }>}
+ *   sem commit novo, `sha` é onde a parte está: a base (nada mudou desde ela) ou o commit que já estava registrado (`jaRegistrado`)
  * @throws {ErroDeParteForaDoEscopo}
  */
 export async function registrarTrabalhoDaParte({ pasta, base, arquivos, mensagem, git = executarGit }) {
@@ -64,10 +65,12 @@ export async function registrarTrabalhoDaParte({ pasta, base, arquivos, mensagem
 
   if (arvore === arvoreDaBase) {
     if (headAntigo !== baseResolvida) await moverBranch(git, pasta, baseResolvida, headAntigo, "alma: parte sem mudança, volta para a base");
-    return { commitou: false };
+    return { commitou: false, jaRegistrado: false, sha: baseResolvida };
   }
   const [autorDoHead, ...paisDoHead] = linhaDoHead.split(" ");
-  if (arvore === arvoreDoHead && autorDoHead === EMAIL_DA_ALMA && paisDoHead.join() === baseResolvida) return { commitou: false };
+  if (arvore === arvoreDoHead && autorDoHead === EMAIL_DA_ALMA && paisDoHead.join() === baseResolvida) {
+    return { commitou: false, jaRegistrado: true, sha: headAntigo };
+  }
 
   const sha = (await git([...IDENTIDADE_DA_ALMA, "commit-tree", arvore, "-p", baseResolvida, "-m", mensagem], { cwd: pasta })).trim();
   await moverBranch(git, pasta, sha, headAntigo, mensagem);

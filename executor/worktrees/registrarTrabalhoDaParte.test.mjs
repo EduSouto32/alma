@@ -74,9 +74,9 @@ test("registra modificação e remoção de arquivos listados", async () => {
   assert.equal((await registrar(parte, ["a.txt"])).commitou, true);
 });
 
-test("nada mudou: não commita", async () => {
+test("nada mudou: não commita e diz que não estava registrado, com a base como sha", async () => {
   const parte = await novaParte();
-  assert.deepEqual(await registrar(parte, ["a.txt"]), { commitou: false });
+  assert.deepEqual(await registrar(parte, ["a.txt"]), { commitou: false, jaRegistrado: false, sha: parte.base });
   assert.equal((await git(parte.pasta, "rev-parse", "HEAD")).trim(), parte.base);
 });
 
@@ -148,15 +148,15 @@ test("agente que desfaz tudo: a branch volta para a base e nada é commitado", a
   await writeFile(path.join(parte.pasta, "a.txt"), "mudou\n");
   await commitarPeloAgente(parte, "agente 1");
   await git(parte.pasta, "revert", "--no-edit", "HEAD");
-  assert.deepEqual(await registrar(parte, ["a.txt"]), { commitou: false });
+  assert.deepEqual(await registrar(parte, ["a.txt"]), { commitou: false, jaRegistrado: false, sha: parte.base });
   assert.equal((await git(parte.pasta, "rev-parse", "HEAD")).trim(), parte.base);
 });
 
-test("registrar de novo sem mudança não cria outro commit", async () => {
+test("registrar de novo sem mudança não cria outro commit e devolve o sha já registrado", async () => {
   const parte = await novaParte();
   await writeFile(path.join(parte.pasta, "a.txt"), "mudou\n");
   const primeiro = await registrar(parte, ["a.txt"]);
-  assert.deepEqual(await registrar(parte, ["a.txt"]), { commitou: false });
+  assert.deepEqual(await registrar(parte, ["a.txt"]), { commitou: false, jaRegistrado: true, sha: primeiro.sha });
   assert.equal((await git(parte.pasta, "rev-parse", "HEAD")).trim(), primeiro.sha);
 });
 

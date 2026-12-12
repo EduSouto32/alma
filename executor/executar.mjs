@@ -5,11 +5,13 @@
 import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { parseArgs } from "node:util";
-import { rodarNoAgy } from "./adaptadores/agy/rodarNoAgy.mjs";
+import { ErroDeMontagemDosAdaptadores } from "./erroDeMontagemDosAdaptadores.mjs";
 import { ErroDeExecucao } from "./execucao/erroDeExecucao.mjs";
 import { executarPlano } from "./execucao/executarPlano.mjs";
 import { ligarInterrupcao } from "./execucao/ligarInterrupcao.mjs";
 import { pastaDasExecucoes } from "./execucao/pastaDasExecucoes.mjs";
+import { limparComAviso } from "./limparComAviso.mjs";
+import { montarAdaptadores } from "./montarAdaptadores.mjs";
 import { lerPlano } from "./plano/lerPlano.mjs";
 import { executarGit } from "./worktrees/executarGit.mjs";
 
@@ -48,14 +50,22 @@ async function principal() {
   }
 
   const controle = new AbortController();
-  const desligar = ligarInterrupcao(controle);
+  const desligar = ligarInterrupcao(controle); // antes de montar: interromper durante a montagem também apaga a pasta temporária
+  let montagem;
   try {
+    try {
+      montagem = await montarAdaptadores({ plano });
+    } catch (erro) {
+      if (erro instanceof ErroDeMontagemDosAdaptadores) return recusar(erro.message);
+      throw erro;
+    }
     const resultado = await executarPlano({
       plano,
       raizDoRepo,
       pastaTemporaria,
       pastaDasExecucoes: pastaDasExecucoes(raizDoRepo),
-      adaptadores: { gemini: rodarNoAgy },
+      adaptadores: montagem.adaptadores,
+      revisor: montagem.revisor,
       base: argumentos.values.base,
       seguirNoLimite: argumentos.values["seguir-no-limite"],
       sinal: controle.signal,
@@ -71,6 +81,7 @@ async function principal() {
     process.exitCode = CODIGO_DE_FALHA;
   } finally {
     desligar();
+    if (montagem) await limparComAviso(montagem.limpar, (linha) => console.error(linha));
   }
 }
 

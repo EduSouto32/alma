@@ -26,3 +26,14 @@ test("erro de infraestrutura é incompleta com código 1, mesmo com tudo pronto 
   assert.deepEqual(situacaoDaExecucao({ ...base, erroDeInfra: true }), { situacao: "incompleta", codigo: 1 });
   assert.deepEqual(situacaoDaExecucao({ ...base, erroDeInfra: true, paradaPelaCota: true }), { situacao: "incompleta", codigo: 1 });
 });
+
+test("parte falhou e outra parou pela cota: incompleta, código 1", () => {
+  const dados = { ...base, paradaPelaCota: true, checkFinal: null };
+  assert.deepEqual(situacaoDaExecucao({ ...dados, estados: ["falhou", "pendente"] }), { situacao: "incompleta", codigo: 1 });
+  assert.deepEqual(situacaoDaExecucao({ ...dados, estados: ["pronta", "bloqueada", "pendente"] }), { situacao: "incompleta", codigo: 1 });
+  assert.deepEqual(situacaoDaExecucao({ ...dados, estados: ["aguardando-revisao", "pendente"] }), { situacao: "incompleta", codigo: 1 });
+});
+
+test("parou pela cota com partes só prontas e pendentes: código 3", () => {
+  assert.deepEqual(situacaoDaExecucao({ ...base, paradaPelaCota: true, checkFinal: null, estados: ["pronta", "pendente"] }), { situacao: "parou-pela-cota", codigo: 3 });
+});

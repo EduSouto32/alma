@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ErroDePromptGrandeDemaisDoAgy } from "./errosDoAgy.mjs";
-import { tamanhoDaLinhaDeComando } from "./tamanhoDaLinhaDeComando.mjs";
-import { montarArgumentos, TETO_DA_LINHA_DE_COMANDO } from "./montarArgumentos.mjs";
+import { ErroDePromptGrandeDemaisDoAdaptador } from "../comum/errosDoAdaptador.mjs";
+import { tamanhoDaLinhaDeComando } from "../comum/tamanhoDaLinhaDeComando.mjs";
+import { TETO_DA_LINHA_DE_COMANDO } from "../comum/validarTamanhoDaLinha.mjs";
+import { montarArgumentos } from "./montarArgumentos.mjs";
 
 const base = { prompt: "o prompt; $(x) \"q\"", arquivoDoEsquema: "esquema.json" };
 
@@ -31,7 +32,7 @@ test("modo desconhecido é erro", () => {
   assert.throws(() => montarArgumentos({ ...base, modo: "auto" }), /modo desconhecido/);
 });
 
-test("a linha montada no teto exato passa; um caractere a mais é ErroDePromptGrandeDemaisDoAgy", () => {
+test("a linha montada no teto exato passa; um caractere a mais é ErroDePromptGrandeDemaisDoAdaptador", () => {
   assert.equal(TETO_DA_LINHA_DE_COMANDO, 24_000);
   const linha = (prompt) => tamanhoDaLinhaDeComando(montarArgumentos({ ...base, modo: "leitura", prompt: "x" }).map((a, i) => (i === 1 ? prompt : a)));
   const folga = TETO_DA_LINHA_DE_COMANDO - linha("a") + 1; // o que o prompt pode ocupar na linha
@@ -40,7 +41,7 @@ test("a linha montada no teto exato passa; um caractere a mais é ErroDePromptGr
   assert.doesNotThrow(() => montarArgumentos({ ...base, modo: "leitura", prompt: promptNoTeto }));
   assert.throws(
     () => montarArgumentos({ ...base, modo: "leitura", prompt: promptNoTeto + "a" }),
-    (erro) => erro instanceof ErroDePromptGrandeDemaisDoAgy && erro.tamanho === TETO_DA_LINHA_DE_COMANDO + 1 && erro.teto === TETO_DA_LINHA_DE_COMANDO,
+    (erro) => erro instanceof ErroDePromptGrandeDemaisDoAdaptador && erro.tamanho === TETO_DA_LINHA_DE_COMANDO + 1 && erro.teto === TETO_DA_LINHA_DE_COMANDO,
   );
 });
 
@@ -51,10 +52,10 @@ test("prompt cheio de aspas conta o escape: no limite exato passa, um caractere 
   const promptNoTeto = '"'.repeat(aspas) + "a".repeat(contribuicao - 2 - 2 * aspas);
   assert.equal(linha(promptNoTeto), TETO_DA_LINHA_DE_COMANDO);
   assert.doesNotThrow(() => montarArgumentos({ ...base, modo: "leitura", prompt: promptNoTeto }));
-  assert.throws(() => montarArgumentos({ ...base, modo: "leitura", prompt: promptNoTeto + "a" }), ErroDePromptGrandeDemaisDoAgy);
+  assert.throws(() => montarArgumentos({ ...base, modo: "leitura", prompt: promptNoTeto + "a" }), ErroDePromptGrandeDemaisDoAdaptador);
 });
 
 test("só o tamanho do prompt não basta: 13 mil aspas têm 13 mil caracteres e estouram a linha", () => {
-  assert.throws(() => montarArgumentos({ ...base, modo: "leitura", prompt: '"'.repeat(13_000) }), ErroDePromptGrandeDemaisDoAgy);
+  assert.throws(() => montarArgumentos({ ...base, modo: "leitura", prompt: '"'.repeat(13_000) }), ErroDePromptGrandeDemaisDoAdaptador);
   assert.doesNotThrow(() => montarArgumentos({ ...base, modo: "leitura", prompt: "a".repeat(13_000) }));
 });

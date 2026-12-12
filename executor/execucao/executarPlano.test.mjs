@@ -8,7 +8,7 @@ import { ErroDeExecucao } from "./erroDeExecucao.mjs";
 import { executarPlano } from "./executarPlano.mjs";
 import { gravarRegistro } from "./gravarRegistro.mjs";
 import { rodarCheck as rodarCheckReal } from "./rodarCheck.mjs";
-import { criarAdaptadorFalso, criarRepositorioComCheck, parteQueEscreve, parteQueLe, planoDeTeste } from "./execucaoParaTeste.mjs";
+import { criarAdaptadorFalso, criarRevisorFalso, criarRepositorioComCheck, parteQueEscreve, parteQueLe, planoDeTeste } from "./execucaoParaTeste.mjs";
 import { lerRegistro } from "./lerRegistro.mjs";
 
 const repos = [];
@@ -25,9 +25,10 @@ async function rodar(partes, { roteiro, cota = "normal", aoCriarRepositorio, ...
     raizDoRepo: repo.raiz,
     pastaTemporaria: repo.pastaTemporaria,
     pastaDasExecucoes: repo.pastaDasExecucoes,
-    adaptadores: { gemini: falso.adaptador },
+    adaptadores: { gemini: falso.adaptador, implementador: falso.adaptador },
     base: "main",
     lerCota: async () => cota,
+    revisor: criarRevisorFalso().revisor,
     ...opcoes,
   });
   const registro = await lerRegistro(resultado.pastaDaExecucao);
@@ -126,17 +127,67 @@ test("parte que só lê e mexeu em arquivo falha", async () => {
   assert.equal(estados.a, "falhou");
 });
 
-test("cota do Gemini no limite: para antes da primeira onda com código 3 e não chama o adaptador", async () => {
-  const { resultado, falso, estados } = await rodar([parteQueEscreve("a")], { cota: "gemini-no-limite" });
+test("cota do Gemini no limite: nenhuma parte roda, código 3, o adaptador não é chamado e o aviso diz quem ficou", async () => {
+  const avisos = [];
+  const { resultado, falso, estados } = await rodar([parteQueEscreve("a")], { cota: "gemini-no-limite", avisar: (linha) => avisos.push(linha) });
   assert.equal(resultado.codigo, 3);
   assert.equal(resultado.situacao, "parou-pela-cota");
   assert.deepEqual(falso.estado.chamadas, []);
   assert.equal(estados.a, "pendente");
+  assert.ok(avisos.some((linha) => /a \(Gemini no limite da cota\)/.test(linha)), avisos.join("\n"));
 });
 
-test("cota só do Claude no limite não para o executor, que só chama o Gemini", async () => {
+test("cota só do Claude no limite não segura parte do Gemini sem revisão", async () => {
   const { resultado } = await rodar([parteQueLe("a")], { cota: "claude-no-limite" });
   assert.equal(resultado.codigo, 0);
+});
+
+test("cota do Claude no limite segura a parte do Gemini com revisar: true", async () => {
+  const { resultado, estados, falso } = await rodar([parteQueEscreve("a", { revisar: true })], { cota: "claude-no-limite" });
+  assert.equal(resultado.codigo, 3);
+  assert.equal(estados.a, "pendente");
+  assert.deepEqual(falso.estado.chamadas, []);
+});
+
+test("Gemini no limite: a parte do Claude da mesma onda roda e a do Gemini fica pendente", async () => {
+  const { resultado, estados } = await rodar(
+    [parteQueLe("a"), parteQueEscreve("b", { papel: "regra", revisar: true, arquivos: ["b/"] })],
+    { cota: "gemini-no-limite" },
+  );
+  assert.equal(estados.a, "pendente");
+  assert.equal(estados.b, "aguardando-revisao");
+  assert.equal(resultado.codigo, 1, "a parte do Claude espera revisão: incompleta vale mais que parou pela cota");
+});
+
+test("quem depende de parte pendente pela cota também fica pendente, e o que não depende segue nas ondas seguintes", async () => {
+  const { resultado, estados } = await rodar(
+    [parteQueLe("a"), parteQueLe("b", { dependeDe: ["a"] }), parteQueEscreve("c", { papel: "regra", revisar: true, arquivos: ["c/"] }), parteQueLe("d", { dependeDe: ["c"] })],
+    { cota: "gemini-no-limite" },
+  );
+  assert.equal(resultado.codigo, 1);
+  assert.equal(estados.a, "pendente");
+  assert.equal(estados.b, "pendente");
+  assert.equal(estados.c, "aguardando-revisao");
+  assert.equal(estados.d, "bloqueada");
+});
+
+test("falha numa parte e outra parada pela cota: incompleta, código 1", async () => {
+  const { resultado, estados } = await rodar(
+    [parteQueLe("a"), parteQueEscreve("b", { papel: "regra", revisar: true, arquivos: ["b/"] })],
+    { cota: "claude-no-limite", roteiro: { a: { semPedido: ["x.js"] } } },
+  );
+  assert.equal(estados.a, "falhou");
+  assert.equal(estados.b, "pendente");
+  assert.equal(resultado.situacao, "incompleta");
+  assert.equal(resultado.codigo, 1);
+});
+
+test("dependência de uma que falhou e de uma pendente pela cota: bloqueada, não pendente", async () => {
+  const { estados } = await rodar(
+    [parteQueLe("a"), parteQueEscreve("b", { papel: "regra", revisar: true, arquivos: ["b/"] }), parteQueLe("c", { dependeDe: ["a", "b"] })],
+    { cota: "claude-no-limite", roteiro: { a: { semPedido: ["x.js"] } } },
+  );
+  assert.equal(estados.c, "bloqueada");
 });
 
 test("--seguir-no-limite segue com o Gemini no limite e fica gravado no registro", async () => {
@@ -358,4 +409,65 @@ test("falha de gravação no meio da onda: o worktree de quem não começou sai"
   const { repo, resultado, estados } = await rodar([parteQueLe("a"), parteQueLe("b")], { gravar, maximoSimultaneo: 1 });
   assert.equal(estados.b, "pendente");
   assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", resultado.id, "b")), false);
+});
+
+test("a parte parada pela cota grava o motivo no resumo e continua pendente, sem tentativa", async () => {
+  const { registro } = await rodar(
+    [parteQueLe("a"), parteQueLe("b", { dependeDe: ["a"] }), parteQueLe("c", { dependeDe: ["b"] })],
+    { cota: "gemini-no-limite" },
+  );
+  const [a, b, c] = ["a", "b", "c"].map((id) => registro.partes.find((parte) => parte.id === id));
+  assert.deepEqual([a.estado, b.estado, c.estado], ["pendente", "pendente", "pendente"]);
+  assert.equal(a.resumo, "Gemini no limite da cota");
+  assert.match(b.resumo, /espera "a", pendente pela cota/);
+  assert.match(c.resumo, /espera "b", pendente pela cota/);
+  assert.deepEqual([a.tentativas, b.tentativas, c.tentativas], [0, 0, 0]);
+});
+
+test("a cota que não pôde ser lida na primeira onda: incompleta, nenhum adaptador chamado e registro fechado", async () => {
+  const { resultado, falso, registro, estados } = await rodar([parteQueLe("a")], {
+    lerCota: async () => { throw new Error("cota fora do ar"); },
+  });
+  assert.equal(resultado.codigo, 1);
+  assert.deepEqual(falso.estado.chamadas, []);
+  assert.equal(registro.situacao, "incompleta");
+  assert.match(registro.motivo, /cota fora do ar/);
+  assert.ok(registro.fim);
+  assert.equal(estados.a, "pendente");
+});
+
+test("com --seguir-no-limite a cota nem é lida", async () => {
+  let leituras = 0;
+  await rodar([parteQueLe("a")], { seguirNoLimite: true, lerCota: async () => { leituras++; return "os-dois-no-limite"; } });
+  assert.equal(leituras, 0);
+});
+
+test("onda inteira bloqueada pela falha de uma dependência: a cota não é lida de novo", async () => {
+  let leituras = 0;
+  const { estados } = await rodar([parteQueLe("a"), parteQueLe("b", { dependeDe: ["a"] })], {
+    roteiro: { a: { semPedido: ["x.js"] } }, lerCota: async () => { leituras++; return "normal"; },
+  });
+  assert.deepEqual(estados, { a: "falhou", b: "bloqueada" });
+  assert.equal(leituras, 1);
+});
+
+test("onda inteira adiada por dependência pendente: a cota não é lida de novo", async () => {
+  let leituras = 0;
+  const { estados } = await rodar([parteQueLe("a"), parteQueLe("b", { dependeDe: ["a"] })], {
+    lerCota: async () => { leituras++; return "gemini-no-limite"; },
+  });
+  assert.deepEqual(estados, { a: "pendente", b: "pendente" });
+  assert.equal(leituras, 1);
+});
+
+test("interrupção depois de uma parte adiada pela cota: interrompida, não parou-pela-cota", async () => {
+  const controle = new AbortController();
+  const { resultado, estados } = await rodar(
+    [parteQueLe("a"), parteQueEscreve("c", { papel: "regra", revisar: true, arquivos: ["c/"] }), parteQueLe("d", { dependeDe: ["c"] })],
+    { cota: "gemini-no-limite", sinal: controle.signal, roteiro: { c: { aoRodar: async () => controle.abort() } } },
+  );
+  assert.equal(estados.a, "pendente");
+  assert.equal(estados.d, "pendente");
+  assert.equal(resultado.situacao, "interrompida");
+  assert.equal(resultado.codigo, 1);
 });

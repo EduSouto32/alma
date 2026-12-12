@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { rodarProcesso } from "./rodarProcesso.mjs";
 
@@ -125,4 +127,68 @@ test("sinal já abortado nem inicia o processo", () =>
     const saida = await rodarProcesso({ ...node('require("fs").writeFileSync("rodou.txt", "x")'), cwd: pasta, registro, sinal: AbortSignal.abort() });
     assert.deepEqual(saida, { codigo: null, stdout: "", prazoEsgotado: false });
     await assert.rejects(readFile(path.join(pasta, "rodou.txt")), { code: "ENOENT" });
+  }));
+
+test("a entrada dada chega inteira ao stdin do processo, com acentos e sem limite de linha de comando", () =>
+  comPasta(async (pasta, registro) => {
+    const entrada = `ação\n${"x".repeat(200_000)}`;
+    const codigo = 'let t = ""; process.stdin.setEncoding("utf8").on("data", (p) => (t += p)).on("end", () => console.log(t.length + ":" + t.slice(0, 4)))';
+    const saida = await rodarProcesso({ ...node(codigo), cwd: pasta, registro, entrada });
+    assert.equal(saida.stdout.trim(), `${entrada.length}:ação`);
+  }));
+
+test("processo que sai sem ler a entrada (EPIPE) não é falha: devolve o código dele", () =>
+  comPasta(async (pasta, registro) => {
+    const saida = await rodarProcesso({ ...node("process.exit(4)"), cwd: pasta, registro, entrada: "y".repeat(5_000_000) });
+    assert.equal(saida.codigo, 4);
+  }));
+
+function filhoFalso() {
+  const filho = new EventEmitter();
+  filho.pid = 123;
+  filho.stdin = new PassThrough();
+  filho.stdout = new PassThrough();
+  filho.stderr = new PassThrough();
+  return filho;
+}
+
+test("erro do stdin que não é EPIPE/EOF mata a árvore se o processo ainda não saiu", () =>
+  comPasta(async (pasta, registro) => {
+    const filho = filhoFalso();
+    const mortes = [];
+    const promessa = rodarProcesso({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, entrada: "e", iniciar: () => filho, matar: (f) => mortes.push(f) });
+    filho.stdin.emit("error", Object.assign(new Error("disco"), { code: "EIO" }));
+    assert.equal(mortes.length, 1);
+    filho.stdout.end();
+    filho.stderr.end();
+    filho.emit("close", null);
+    await assert.rejects(promessa, /disco/);
+  }));
+
+test("erro do stdin depois de o processo sair não mata a árvore", () =>
+  comPasta(async (pasta, registro) => {
+    const filho = filhoFalso();
+    const mortes = [];
+    const promessa = rodarProcesso({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, entrada: "e", iniciar: () => filho, matar: (f) => mortes.push(f) });
+    filho.emit("exit", 0);
+    filho.stdin.emit("error", Object.assign(new Error("disco"), { code: "EIO" }));
+    assert.equal(mortes.length, 0);
+    filho.stdout.end();
+    filho.stderr.end();
+    filho.emit("close", 0);
+    await assert.rejects(promessa, /disco/);
+  }));
+
+test("EPIPE e EOF do stdin não matam a árvore nem viram falha", () =>
+  comPasta(async (pasta, registro) => {
+    const filho = filhoFalso();
+    const mortes = [];
+    const promessa = rodarProcesso({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, entrada: "e", iniciar: () => filho, matar: (f) => mortes.push(f) });
+    filho.stdin.emit("error", Object.assign(new Error("a"), { code: "EPIPE" }));
+    filho.stdin.emit("error", Object.assign(new Error("b"), { code: "EOF" }));
+    filho.stdout.end();
+    filho.stderr.end();
+    filho.emit("close", 0);
+    assert.equal((await promessa).codigo, 0);
+    assert.equal(mortes.length, 0);
   }));

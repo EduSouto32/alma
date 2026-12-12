@@ -1,6 +1,6 @@
 // Interpreta o stdout do agy (--output-format json): o structured_output no formato do esquema. Função pura.
-import { ErroDeRespostaDoAgy, ErroDeSaidaDoAgy, ErroDePrazoDoAgy } from "./errosDoAgy.mjs";
-import { STATUS_DA_RESPOSTA } from "./esquemaDaResposta.mjs";
+import { ErroDePrazoDoAdaptador, ErroDeRespostaDoAdaptador, ErroDeSaidaDoAdaptador } from "../comum/errosDoAdaptador.mjs";
+import { motivoDaRespostaInvalida } from "../comum/esquemaDaResposta.mjs";
 
 /**
  * @param {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} saida
@@ -8,24 +8,17 @@ import { STATUS_DA_RESPOSTA } from "./esquemaDaResposta.mjs";
  * @returns {{ status: string, resumo: string, pendente: string }}
  */
 export function interpretarSaida(saida, { registro, prazoEmMs }) {
-  if (saida.prazoEsgotado) throw new ErroDePrazoDoAgy(prazoEmMs, registro);
-  if (saida.codigo !== 0) throw new ErroDeSaidaDoAgy(saida.codigo, registro);
+  if (saida.prazoEsgotado) throw new ErroDePrazoDoAdaptador("agy", prazoEmMs, registro);
+  if (saida.codigo !== 0) throw new ErroDeSaidaDoAdaptador("agy", saida.codigo, registro);
 
   let documento;
   try {
     documento = JSON.parse(saida.stdout);
   } catch (erro) {
-    throw new ErroDeRespostaDoAgy(`o stdout não é JSON (${erro.message})`, registro);
+    throw new ErroDeRespostaDoAdaptador("agy", `o stdout não é JSON (${erro.message})`, registro);
   }
   const resposta = documento?.structured_output;
-  if (resposta === null || typeof resposta !== "object" || Array.isArray(resposta)) {
-    throw new ErroDeRespostaDoAgy("falta o structured_output", registro);
-  }
-  if (!STATUS_DA_RESPOSTA.includes(resposta.status)) {
-    throw new ErroDeRespostaDoAgy(`status inválido: ${JSON.stringify(resposta.status)}`, registro);
-  }
-  if (typeof resposta.resumo !== "string" || typeof resposta.pendente !== "string") {
-    throw new ErroDeRespostaDoAgy("resumo e pendente precisam ser texto", registro);
-  }
+  const motivo = motivoDaRespostaInvalida(resposta);
+  if (motivo) throw new ErroDeRespostaDoAdaptador("agy", motivo, registro);
   return { status: resposta.status, resumo: resposta.resumo, pendente: resposta.pendente };
 }

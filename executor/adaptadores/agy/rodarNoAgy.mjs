@@ -2,16 +2,17 @@
 // O registro (e o esquema ao lado dele) é único por parte e por tentativa: quem chama dá um caminho novo a cada execução,
 // porque o registro anterior é sobrescrito. Ele fica FORA da pasta da parte, onde o Gemini lê, escreve e o diff enxerga.
 import { writeFile } from "node:fs/promises";
-import { arquivosSemPedido } from "./arquivosSemPedido.mjs";
-import { ErroDoAgy } from "./errosDoAgy.mjs";
-import { ESQUEMA_DA_RESPOSTA } from "./esquemaDaResposta.mjs";
+import { AVISO_FIXO } from "./avisoFixo.mjs";
+import { anexarArquivosSemPedido } from "../comum/anexarArquivosSemPedido.mjs";
+import { arquivosSemPedido } from "../comum/arquivosSemPedido.mjs";
+import { ESQUEMA_DA_RESPOSTA } from "../comum/esquemaDaResposta.mjs";
 import { interpretarSaida } from "./interpretarSaida.mjs";
-import { lerStatusDaPasta } from "./lerStatusDaPasta.mjs";
+import { lerStatusDaPasta } from "../comum/lerStatusDaPasta.mjs";
 import { montarArgumentos } from "./montarArgumentos.mjs";
-import { montarPrompt } from "./montarPrompt.mjs";
-import { modoDoPapel } from "./modosDoAgy.mjs";
-import { rodarProcesso } from "./rodarProcesso.mjs";
-import { validarRegistroForaDaPasta } from "./validarRegistroForaDaPasta.mjs";
+import { montarPrompt } from "../comum/montarPrompt.mjs";
+import { modoDoPapel } from "../comum/modoDoPapel.mjs";
+import { rodarProcesso } from "../comum/rodarProcesso.mjs";
+import { validarRegistroForaDaPasta } from "../comum/validarRegistroForaDaPasta.mjs";
 
 export const PRAZO_PADRAO_EM_MS = 600_000;
 
@@ -22,18 +23,18 @@ export const PRAZO_PADRAO_EM_MS = 600_000;
  *   executarProcesso?: typeof rodarProcesso, lerStatus?: (pasta: string) => Promise<string>
  * }} opcoes pasta é onde o Gemini trabalha; registro é o arquivo da saída inteira (o esquema vai ao lado, em <registro>.esquema.json)
  * @returns {Promise<{ modo: string, status: string, resumo: string, pendente: string, registro: string, arquivosSemPedido: string[] }>}
- * @throws {ErroDePrazoDoAgy | ErroDeSaidaDoAgy | ErroDeRespostaDoAgy}
+ * @throws {ErroDePrazoDoAdaptador | ErroDeSaidaDoAdaptador | ErroDeRespostaDoAdaptador}
  */
 export async function rodarNoAgy(parte, {
   pasta, registro, prazoEmMs = PRAZO_PADRAO_EM_MS, comando = "agy", sinal,
   executarProcesso = rodarProcesso, lerStatus = lerStatusDaPasta,
 }) {
   const modo = modoDoPapel(parte.papel);
-  validarRegistroForaDaPasta(registro, pasta);
+  validarRegistroForaDaPasta(registro, pasta, "agy");
   const arquivoDoEsquema = `${registro}.esquema.json`;
   await writeFile(arquivoDoEsquema, JSON.stringify(ESQUEMA_DA_RESPOSTA));
 
-  const argumentos = montarArgumentos({ prompt: montarPrompt(parte, modo), modo, arquivoDoEsquema });
+  const argumentos = montarArgumentos({ prompt: montarPrompt(parte, modo, AVISO_FIXO), modo, arquivoDoEsquema });
   const statusAntes = modo === "leitura" ? await lerStatus(pasta) : null;
 
   const saida = await executarProcesso({ comando, argumentos, cwd: pasta, prazoEmMs, registro, sinal });
@@ -44,13 +45,7 @@ export async function rodarNoAgy(parte, {
   try {
     resposta = interpretarSaida(saida, { registro, prazoEmMs });
   } catch (erro) {
-    if (erro instanceof ErroDoAgy) {
-      try {
-        erro.arquivosSemPedido = await mudou();
-      } catch (erroDoStatus) {
-        erro.message += `; e a leitura do status do git depois da execução também falhou: ${erroDoStatus.message}`;
-      }
-    }
+    await anexarArquivosSemPedido(erro, mudou);
     throw erro;
   }
   return { modo, ...resposta, registro, arquivosSemPedido: await mudou() };

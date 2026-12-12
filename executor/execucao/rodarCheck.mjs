@@ -2,7 +2,7 @@
 // num log e prazo com morte da árvore de processos. O log é um arquivo (sem pipe), então o exit basta para terminar.
 import { spawn } from "node:child_process";
 import { closeSync, openSync, writeSync } from "node:fs";
-import { matarArvore } from "../adaptadores/agy/matarArvore.mjs";
+import { matarArvore } from "../adaptadores/comum/matarArvore.mjs";
 
 export const PRAZO_DO_CHECK_EM_MS = 600_000;
 export const PRAZO_DE_ENCERRAMENTO_DO_CHECK_EM_MS = 5_000;

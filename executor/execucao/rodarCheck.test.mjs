@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { matarArvore } from "../adaptadores/agy/matarArvore.mjs";
+import { matarArvore } from "../adaptadores/comum/matarArvore.mjs";
 import { rodarCheck } from "./rodarCheck.mjs";
 
 async function comPasta(corpo) {

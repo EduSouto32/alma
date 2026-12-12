@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parteParaTeste, planoParaTeste } from "../plano/planoParaTeste.mjs";
 import { ErroDeExecucao } from "./erroDeExecucao.mjs";
-import { atualizarEstadoDaParte, criarRegistroDaExecucao } from "./registroDaExecucao.mjs";
+import { anotarEsperaDaParte, atualizarEstadoDaParte, criarRegistroDaExecucao } from "./registroDaExecucao.mjs";
 
 const plano = planoParaTeste([
   parteParaTeste("parte-a", { papel: "explorar", arquivos: undefined, revisar: undefined }),
@@ -348,4 +348,24 @@ test("recusa entradas inválidas na criação e na atualização", () => {
     () => atualizarEstadoDaParte(inicial, { parte: "parte-a", estado: "rodando", instante: "2026-01-05T03:05:00Z", log: "   " }),
     ErroDeExecucao,
   );
+});
+
+test("anotarEsperaDaParte grava o motivo na parte pendente sem mudar estado nem contar tentativa, e rodar limpa o resumo", () => {
+  const registro = criarRegistroDaExecucao(entradaInicial);
+  const instante = new Date(Date.UTC(2026, 0, 5, 3, 5, 0));
+  const esperando = anotarEsperaDaParte(registro, { parte: "parte-b", motivo: "Claude no limite da cota", instante });
+  const parte = esperando.partes[1];
+  assert.deepEqual([parte.estado, parte.tentativas, parte.resumo, parte.historico], ["pendente", 0, "Claude no limite da cota", []]);
+  assert.equal(registro.partes[1].resumo, null, "o registro original não muda");
+  const rodando = atualizarEstadoDaParte(esperando, { parte: "parte-b", estado: "rodando", instante });
+  assert.deepEqual([rodando.partes[1].resumo, rodando.partes[1].tentativas], [null, 1]);
+});
+
+test("anotarEsperaDaParte recusa parte inexistente, parte que não está pendente e motivo vazio", () => {
+  const registro = criarRegistroDaExecucao(entradaInicial);
+  const instante = new Date(Date.UTC(2026, 0, 5, 3, 5, 0));
+  assert.throws(() => anotarEsperaDaParte(registro, { parte: "x", motivo: "m", instante }), /não existe/);
+  assert.throws(() => anotarEsperaDaParte(registro, { parte: "parte-a", motivo: " ", instante }), ErroDeExecucao);
+  const rodando = atualizarEstadoDaParte(registro, { parte: "parte-a", estado: "rodando", instante });
+  assert.throws(() => anotarEsperaDaParte(rodando, { parte: "parte-a", motivo: "m", instante }), /só parte pendente/);
 });

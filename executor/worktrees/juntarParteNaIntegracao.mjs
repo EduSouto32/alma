@@ -1,4 +1,5 @@
 // Junta a branch da parte na de integração sem checkout: merge-tree, commit-tree e update-ref com o valor antigo.
+import { ErroDeBranchForaDoRegistrado } from "./erroDeBranchForaDoRegistrado.mjs";
 import { ErroDeConflitoNaJuncao } from "./erroDeConflitoNaJuncao.mjs";
 import { ErroDeWorktree } from "./erroDeWorktree.mjs";
 import { ErroDoGit } from "./erroDoGit.mjs";
@@ -46,17 +47,23 @@ async function mesclar(git, { raizDoRepo, integracao, parte, branchDaParte, bran
 }
 
 /**
- * @param {{ raizDoRepo: string, branchDaIntegracao: string, branchDaParte: string, mensagem: string,
+ * Com `shaDaParte`, junta exatamente esse commit (o que foi registrado e conferido) e recusa se a branch não estiver nele.
+ * @param {{ raizDoRepo: string, branchDaIntegracao: string, branchDaParte: string, shaDaParte?: string, mensagem: string,
  *           limiteDeTentativas?: number, git?: typeof executarGit, esperar?: (tentativa: number) => Promise<void> }} dados
  * @returns {Promise<{ juntou: false } | { juntou: true, sha: string }>}
  * @throws {ErroDeConflitoNaJuncao}
+ * @throws {ErroDeBranchForaDoRegistrado}
  */
-export async function juntarParteNaIntegracao({ raizDoRepo, branchDaIntegracao, branchDaParte, mensagem, limiteDeTentativas = LIMITE_DE_TENTATIVAS, git = executarGit, esperar = esperarComJitter }) {
+export async function juntarParteNaIntegracao({ raizDoRepo, branchDaIntegracao, branchDaParte, shaDaParte, mensagem, limiteDeTentativas = LIMITE_DE_TENTATIVAS, git = executarGit, esperar = esperarComJitter }) {
   if (typeof mensagem !== "string" || mensagem.trim() === "") throw new ErroDeWorktree("informe a mensagem da junção");
   let ultimoErro;
   for (let tentativa = 1; tentativa <= limiteDeTentativas; tentativa++) {
     const integracao = await lerBranch(git, raizDoRepo, branchDaIntegracao, "de integração");
-    const parte = await lerBranch(git, raizDoRepo, branchDaParte, "da parte");
+    const naBranch = await lerBranch(git, raizDoRepo, branchDaParte, "da parte");
+    if (shaDaParte !== undefined && naBranch !== shaDaParte) {
+      throw new ErroDeBranchForaDoRegistrado({ branchDaParte, registrado: shaDaParte, atual: naBranch });
+    }
+    const parte = naBranch;
     if (await jaEstaJunta(git, raizDoRepo, parte, integracao)) return { juntou: false };
 
     const arvore = await mesclar(git, { raizDoRepo, integracao, parte, branchDaParte, branchDaIntegracao });
