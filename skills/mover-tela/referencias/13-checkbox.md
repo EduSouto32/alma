@@ -6,20 +6,20 @@ Para uma escolha múltipla que nasce de um clique e vale só ali: marcar opçõe
 
 ## Gatilhos (HTML e estado)
 
-Comece pelo `input type="checkbox"` nativo dentro de um `<label>`; o navegador já entrega foco, teclado e leitor de tela. Só customize se o desenho exigir, e então espelhe o estado em `data-checked="true|false"` no contêiner para o CSS reagir, mantendo o input real no DOM, acessível (não `display: none`):
+Comece pelo `input type="checkbox"` nativo dentro de um `<label>`; o navegador já entrega foco, teclado e leitor de tela. Só customize se o desenho exigir, mantendo o input real no DOM, acessível (não `display: none`). O CSS lê `:checked` do próprio input, então marcar funciona sem JS:
 
 ```html
 <label class="caixa">
   <input type="checkbox" class="caixa__input" checked>
   <span class="caixa__marca" aria-hidden="true">
-    <svg viewBox="0 0 16 16"><path class="caixa__check" d="M3 8.5l3.5 3.5L13 5"/></svg>
+    <svg viewBox="0 0 16 16"><path class="caixa__check" d="M3 8.5l3.5 3.5L13 5" pathLength="100"/></svg>
   </span>
   <span class="caixa__texto">Concordo com os termos</span>
 </label>
 ```
 
-- O estado visual vem de `data-checked` no contêiner ou de `:checked` no input, via seletor irmão; não dependa de classe trocada por JS solto.
-- O check é SVG com `stroke-dasharray`/`stroke-dashoffset`; o comprimento do traço é medido uma vez pelo `pathLength` ou pelo `getTotalLength()`.
+- O estado visual vem de `:checked`, via seletor irmão: `.caixa__marca` vem logo depois do input. Não espelhe o estado em atributo nem classe, que ficam para trás quando o usuário clica.
+- O check é SVG com `stroke-dasharray`/`stroke-dashoffset`; `pathLength="100"` normaliza o comprimento do traço.
 - O input nativo continua focável e operável; o visual é a camada por cima, não um substituto.
 
 ## Como (com os tokens)
@@ -27,6 +27,25 @@ Comece pelo `input type="checkbox"` nativo dentro de um `<label>`; o navegador j
 Ao marcar, a caixa preenche primeiro (cor de fundo, borda) e só então o traço se desenha, em sequência — não ao mesmo tempo. Ao desmarcar, seja mais rápido e mais simples: a caixa esvazia e o traço pode sumir por opacidade, sem percorrer o caminho de volta.
 
 ```css
+.caixa {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.caixa__input {
+  position: absolute;
+  width: 18px; height: 18px;
+  margin: 0;
+  opacity: 0;
+}
+.caixa__input:focus-visible + .caixa__marca {
+  outline: 2px solid var(--cor-acento);
+  outline-offset: 2px;
+}
+
 .caixa__marca {
   display: grid; place-items: center;
   width: 18px; height: 18px;
@@ -36,7 +55,7 @@ Ao marcar, a caixa preenche primeiro (cor de fundo, borda) e só então o traço
   transition: background-color var(--mov-duracao-rapida) var(--mov-ease-padrao),
               border-color var(--mov-duracao-rapida) var(--mov-ease-padrao);
 }
-.caixa[data-checked="true"] .caixa__marca {
+.caixa__input:checked + .caixa__marca {
   background: var(--cor-acento);
   border-color: var(--cor-acento);
 }
@@ -47,18 +66,23 @@ Ao marcar, a caixa preenche primeiro (cor de fundo, borda) e só então o traço
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: var(--traco, 22);
-  stroke-dashoffset: var(--traco, 22);
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  opacity: 0;
+  transition: opacity var(--mov-duracao-micro) var(--mov-ease-padrao),
+              stroke-dashoffset 0s var(--mov-duracao-micro);
 }
-.caixa[data-checked="true"] .caixa__check {
-  transition: stroke-dashoffset var(--mov-duracao-rapida) var(--mov-ease-padrao)
-              var(--mov-duracao-micro);
+.caixa__input:checked + .caixa__marca .caixa__check {
+  opacity: 1;
   stroke-dashoffset: 0;
+  transition: opacity 0s var(--mov-duracao-micro),
+              stroke-dashoffset var(--mov-duracao-rapida) var(--mov-ease-padrao)
+              var(--mov-duracao-micro);
 }
 ```
 
 - O preenchimento deve começar antes do traço; o pequeno atraso (`--mov-duracao-micro`) no `stroke-dashoffset` garante que o check apareça sobre a caixa já colorida, não sobre o vazio.
-- Desmarcando, o traço volta por opacidade curta e a cor some junto, em `--mov-duracao-micro` a `--mov-duracao-rapida`; nada de redesenhar o caminho ao contrário.
+- Desmarcando, o traço some por opacidade em `--mov-duracao-micro` e só depois volta ao início, invisível; a cor some junto. Nada de redesenhar o caminho ao contrário.
 
 ## Não faça
 
@@ -80,7 +104,7 @@ Ao marcar, a caixa preenche primeiro (cor de fundo, borda) e só então o traço
 ```css
 @media (prefers-reduced-motion: reduce) {
   .caixa__marca, .caixa__check,
-  .caixa[data-checked="true"] .caixa__check {
+  .caixa__input:checked + .caixa__marca .caixa__check {
     transition: none;
   }
 }

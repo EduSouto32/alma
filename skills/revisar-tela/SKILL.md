@@ -21,7 +21,7 @@ Se o dono citou uma referência, compare lado a lado: o mesmo estado e a mesma l
 - **Espaço:** só os tokens de espaçamento do projeto; ritmo consistente; alinhamento a uma grade.
 - **Cor:** só os tokens; contraste de 4,5:1 em texto e 3:1 em controle; cor nunca é o único sinal de estado.
 - **Estados:** carregando no formato do conteúdo; vazio com próximo passo; erro que diz o que fazer; hover, foco, ativo e desabilitado em todo controle.
-- **Movimento:** retorno em menos de 100 ms; transições de 150 a 250 ms; nada pula de layout; respeita `prefers-reduced-motion`.
+- **Movimento:** retorno em menos de 100 ms; o resto é da skill `revisar-movimento`, que audita tempo, tokens, salto de layout e `prefers-reduced-motion`.
 - **Acessibilidade:** tudo no teclado, na ordem certa; foco visível; rótulos em campos e ícones; alvo de pelo menos 24 px (44 px no toque).
 - **Texto:** botão com verbo; sem jargão técnico para o usuário; o mesmo termo para a mesma coisa em toda a tela.
 - **Tela estreita:** sem rolagem horizontal; nada cortado ou sobreposto; ações principais ao alcance.

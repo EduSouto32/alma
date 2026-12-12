@@ -12,26 +12,40 @@ Uma superfície ancorada ao controle que a abriu. Ela nasce da origem — o pró
 ## Gatilhos (HTML e estado)
 
 - `data-open="true|false"` no container da superfície é a única fonte de verdade do aberto. O CSS não adivinha estado por classe solta.
-- `data-origin="top|bottom|left|right"` define de qual borda a animação parte. Para âncoras fora do fluxo, aceite coordenadas (`data-origin="x,y"`) e traduza para `transform-origin`.
+- `data-origin="top|bottom|left|right"` diz qual borda da superfície toca o trigger, e o CSS traduz em `transform-origin`. Para âncora fora do fluxo (menu de contexto), grave o ponto em `--menu-origem` no próprio elemento.
 - No trigger: `aria-expanded` reflete o estado, `aria-controls` aponta para o id da superfície, e `aria-haspopup="menu"` quando for menu de ações.
 - Na superfície: `role="menu"`, itens com `role="menuitem"`, `tabindex="-1"` para navegação por setas.
 - Fechar: clique fora (listener no documento, não no fundo da página), `Esc`, e seleção de um item. Ao fechar, o estado volta a `false` antes de esconder visualmente.
 
+```html
+<div class="ancora">
+  <button type="button" id="abrir-acoes" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-acoes">Ações</button>
+  <div class="menu-suspenso" id="menu-acoes" role="menu" aria-labelledby="abrir-acoes" data-open="false" data-origin="top">
+    <button type="button" role="menuitem" tabindex="-1">Renomear</button>
+    <button type="button" role="menuitem" tabindex="-1">Duplicar</button>
+  </div>
+</div>
+```
+
 ## Como (com os tokens)
 
-- Abrir com `--mov-duracao-rapida`; se houver mais de 6 itens ou conteúdo com imagem, suba para `--mov-duracao-base`.
-- `transform` de escala partindo de `0.96` (ou do token de abertura do projeto) até `1`, com `transform-origin` colocado na borda do trigger correspondente a `data-origin`. Um menu que abre para baixo cresce a partir do topo, no eixo do botão.
+- Abrir em `--mov-duracao-base`, fechar em `--mov-duracao-rapida`.
+- `transform` de escala partindo de `--mov-escala-abertura` até `1`, com `transform-origin` colocado na borda do trigger correspondente a `data-origin`. Um menu que abre para baixo cresce a partir do topo, no eixo do botão.
 - Opacidade sobe junto, de `0` a `1`, no mesmo tempo. Nunca a opacidade sozinha: sem escala, o menu "pisca".
 - `--mov-ease-suave` na abertura: começa rápido e assenta, parecendo que sai do trigger.
-- Fechar mais rápido que abrir — use `--mov-duracao-micro` a `--mov-duracao-rapida` e `--mov-ease-padrao`. A saída é menos observada; a pressa devolve o controle.
+- Fechar usa `--mov-ease-padrao`. A saída é menos observada; a pressa devolve o controle.
 - Ao fechar, espere o fim da transição para aplicar `visibility: hidden` e `pointer-events: none`, mantendo o nó montado. Sem isso, sobra um menu invisível capturando cliques.
-- Se a altura é previsível, anime também a escala no eixo do crescimento com cuidado; para altura de conteúdo variável, prefira só escala e opacidade (ver "Não faça").
 
 ```css
+.ancora { position: relative; display: inline-block; }
 .menu-suspenso {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: 40;
   transform-origin: var(--menu-origem, top);
   opacity: 0;
-  transform: scale(0.96);
+  transform: scale(var(--mov-escala-abertura));
   visibility: hidden;
   pointer-events: none;
   transition:
@@ -39,21 +53,27 @@ Uma superfície ancorada ao controle que a abriu. Ela nasce da origem — o pró
     transform var(--mov-duracao-rapida) var(--mov-ease-padrao),
     visibility 0s var(--mov-duracao-rapida);
 }
+.menu-suspenso[data-origin="bottom"] { --menu-origem: bottom; inset-block: auto 100%; }
+.menu-suspenso[data-origin="left"] { --menu-origem: left; inset-block-start: 0; inset-inline-start: 100%; }
+.menu-suspenso[data-origin="right"] { --menu-origem: right; inset-block-start: 0; inset-inline: auto 100%; }
 .menu-suspenso[data-open="true"] {
   opacity: 1;
   transform: scale(1);
   visibility: visible;
   pointer-events: auto;
   transition:
-    opacity var(--mov-duracao-rapida) var(--mov-ease-suave),
-    transform var(--mov-duracao-rapida) var(--mov-ease-suave),
+    opacity var(--mov-duracao-base) var(--mov-ease-suave),
+    transform var(--mov-duracao-base) var(--mov-ease-suave),
     visibility 0s;
 }
 @media (prefers-reduced-motion: reduce) {
-  .menu-suspenso,
-  .menu-suspenso[data-open="true"] {
-    transition: opacity var(--mov-duracao-micro) linear;
+  .menu-suspenso {
     transform: none;
+    transition: opacity var(--mov-duracao-micro) linear, visibility 0s var(--mov-duracao-micro);
+  }
+  .menu-suspenso[data-open="true"] {
+    transform: none;
+    transition: opacity var(--mov-duracao-micro) linear, visibility 0s;
   }
 }
 ```

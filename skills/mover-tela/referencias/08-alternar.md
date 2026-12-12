@@ -6,13 +6,12 @@ Para um estado ligado/desligado que persiste: configuração, preferência, uma 
 
 ## Gatilhos (HTML e estado)
 
-O controle é um `<button>` com `role="switch"` e `aria-checked="true|false"`, ligado ao rótulo por `aria-labelledby` ou dentro de um `<label>`. O estado visual vem de `data-checked="true|false"` no próprio controle, para o CSS reagir sem depender da classe. Espaço e Enter alternam; o estado real mora no `aria-checked`, que é a fonte da verdade para o leitor de tela e para o CSS. O polegar é um elemento interno posicionado; o trilho é o fundo do botão.
+O controle é um `<button>` com `role="switch"` e `aria-checked="true|false"`, ligado ao rótulo por `aria-labelledby` ou dentro de um `<label>`. Espaço e Enter alternam; o estado mora só no `aria-checked`, a fonte da verdade para o leitor de tela e para o CSS. O polegar é um elemento interno posicionado; o trilho é o fundo do botão.
 
 ```html
 <label class="linha">
   <span id="rotulo-tema">Modo escuro</span>
-  <button role="switch" aria-checked="false" aria-labelledby="rotulo-tema"
-          data-checked="false" class="chave">
+  <button type="button" role="switch" aria-checked="false" aria-labelledby="rotulo-tema" class="chave">
     <span class="polegar" aria-hidden="true"></span>
   </button>
 </label>
@@ -20,7 +19,7 @@ O controle é um `<button>` com `role="switch"` e `aria-checked="true|false"`, l
 
 ## Como (com os tokens)
 
-O polegar viaja com `transform: translateX(...)` — nunca com `left` — em `--mov-duracao-rapida` e `--mov-ease-mola`, e a cor do trilho acompanha no mesmo tempo e curva, para os dois moverem juntos. Em produto sóbrio, troque a mola por `--mov-ease-padrao` e o movimento fica puro deslocamento, sem overshoot. O overshoot da mola, quando usado, é discreto: o suficiente para o polegar parecer físico, não para balançar. A distância do `translateX` é a largura do trilho menos o polegar menos as folgas, calculada uma vez e guardada.
+O polegar viaja com `transform: translateX(...)` — nunca com `left` — em `--mov-duracao-rapida` e `--mov-ease-mola`, e a cor do trilho acompanha no mesmo tempo e curva, para os dois moverem juntos. Em produto sóbrio, troque a mola por `--mov-ease-padrao` e o movimento fica puro deslocamento, sem overshoot. A mola vale nos dois sentidos porque o polegar é um objeto que vai e volta, não uma superfície que fecha. O overshoot, quando usado, é discreto: o suficiente para o polegar parecer físico, não para balançar. A distância do `translateX` é a largura do trilho menos o polegar menos as folgas, calculada uma vez e guardada.
 
 ```css
 .chave {
@@ -32,7 +31,7 @@ O polegar viaja com `transform: translateX(...)` — nunca com `left` — em `--
   transition: background-color var(--mov-duracao-rapida) var(--mov-ease-mola);
   cursor: pointer;
 }
-.chave[data-checked="true"] { background: var(--cor-trilho-ligado); }
+.chave[aria-checked="true"] { background: var(--cor-trilho-ligado); }
 
 .polegar {
   display: block;
@@ -42,7 +41,7 @@ O polegar viaja com `transform: translateX(...)` — nunca com `left` — em `--
   transform: translateX(0);
   transition: transform var(--mov-duracao-rapida) var(--mov-ease-mola);
 }
-.chave[data-checked="true"] .polegar { transform: translateX(20px); }
+.chave[aria-checked="true"] .polegar { transform: translateX(20px); }
 ```
 
 ## Não faça
@@ -55,13 +54,11 @@ O polegar viaja com `transform: translateX(...)` — nunca com `left` — em `--
 
 ## Acessibilidade
 
-`role="switch"` com `aria-checked` correto é o que garante a leitura do estado; sem ele, o leitor de tela não sabe se está ligado. Operável por teclado (Tab alcança, Espaço/Enter alternam) e com foco visível, sem remover o outline sem substituto. Garanta contraste do polegar contra o trilho e do trilho contra o fundo, nos dois estados. Sob `prefers-reduced-motion: reduce`, mantenha o deslocamento essencial, curto, para o polegar ainda mudar de lado, e remova a mola: mesma curva padrão, sem overshoot.
+`role="switch"` com `aria-checked` correto é o que garante a leitura do estado; sem ele, o leitor de tela não sabe se está ligado. Operável por teclado (Tab alcança, Espaço/Enter alternam) e com foco visível, sem remover o outline sem substituto. Garanta contraste do polegar contra o trilho e do trilho contra o fundo, nos dois estados. Sob `prefers-reduced-motion: reduce`, mantenha o deslocamento essencial, curto, para o polegar ainda mudar de lado, e remova a mola: `--mov-ease-saida`, sem overshoot.
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .chave, .polegar {
-    transition: transform var(--mov-duracao-micro) ease-out;
-  }
-  .chave { transition: background-color var(--mov-duracao-micro) ease-out; }
+  .chave { transition: background-color var(--mov-duracao-micro) var(--mov-ease-saida); }
+  .polegar { transition: transform var(--mov-duracao-micro) var(--mov-ease-saida); }
 }
 ```

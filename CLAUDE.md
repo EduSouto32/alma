@@ -20,7 +20,7 @@ A barra é o melhor software de hoje, não a média. Referências: Apple, Airbnb
 - Toda tela tem algo que é deste produto. Se poderia ser de qualquer outro, reprovou.
 - Entre a opção segura e a certa, a certa.
 
-Para criar ou redesenhar uma tela, use a skill `desenhar-tela` (a direção antes do código e os vícios a evitar); para revisar, a `revisar-tela`.
+Para criar ou redesenhar uma tela, use a skill `desenhar-tela` (a direção antes do código e os vícios a evitar); para revisar, a `revisar-tela`. Para animar uma interação, a `mover-tela` (regras de tempo e tokens de movimento); para auditar movimento que já existe, a `revisar-movimento`.
 
 ## Como trabalhar com o dono
 

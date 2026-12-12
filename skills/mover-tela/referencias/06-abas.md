@@ -11,51 +11,75 @@ A semântica é de abas, não de botões avulsos:
 ```html
 <div role="tablist" aria-label="Período" class="segmentado">
   <span class="pill" aria-hidden="true"></span>
-  <button role="tab" id="aba-dia" aria-selected="true" aria-controls="painel-dia" tabindex="0">Dia</button>
-  <button role="tab" id="aba-semana" aria-selected="false" aria-controls="painel-semana" tabindex="-1">Semana</button>
-  <button role="tab" id="aba-mes" aria-selected="false" aria-controls="painel-mes" tabindex="-1">Mês</button>
+  <button type="button" role="tab" id="aba-dia" aria-selected="true" aria-controls="painel-dia" tabindex="0">Dia</button>
+  <button type="button" role="tab" id="aba-semana" aria-selected="false" aria-controls="painel-semana" tabindex="-1">Semana</button>
+  <button type="button" role="tab" id="aba-mes" aria-selected="false" aria-controls="painel-mes" tabindex="-1">Mês</button>
 </div>
-<section role="tabpanel" id="painel-dia" aria-labelledby="aba-dia" tabindex="0">...</section>
+<section class="painel" role="tabpanel" id="painel-dia" aria-labelledby="aba-dia" tabindex="0">...</section>
+<section class="painel" role="tabpanel" id="painel-semana" aria-labelledby="aba-semana" tabindex="0" hidden>...</section>
+<section class="painel" role="tabpanel" id="painel-mes" aria-labelledby="aba-mes" tabindex="0" hidden>...</section>
 ```
 
 - `role="tablist"`, `role="tab"`, `role="tabpanel"`; cada aba tem `aria-controls` para o seu painel, e o painel tem `aria-labelledby` da aba.
 - `aria-selected="true"` só na ativa; as demais `false`.
 - Roving tabindex: a aba ativa é `tabindex="0"`, as outras `tabindex="-1"`, para o Tab entrar no grupo uma vez só.
 - O pill é decoração do estado (`aria-hidden="true"`): quem carrega o estado é `aria-selected`, nunca a posição do pill.
-- O trilho é `position: relative` com `overflow: hidden` para o pill não vazar; o pill é posicionado por `transform`/`left` medido da aba ativa, não por largura fixa no CSS.
+- O painel da aba ativa nasce visível e os outros com `hidden`: sem JS, a primeira aba é lida normalmente. `data-entrando` entra só na troca, pelo JS.
+- O trilho é `position: relative` e isola o empilhamento; o pill fica atrás do texto das abas, posicionado por medida da aba ativa, não por largura fixa no CSS.
 
 ## Como (com os tokens)
 
 O pill mede a aba ativa em tempo de execução e desliza até ela:
 
 ```css
-.segmentado { position: relative; display: flex; gap: var(--mov-distancia-curta); }
+.segmentado { position: relative; isolation: isolate; display: flex; gap: var(--mov-distancia-curta); }
+.segmentado [role="tab"] { border: 0; background: none; color: inherit; }
+.segmentado [role="tab"][aria-selected="true"] { color: var(--cor-sobre-acento); }
 .pill {
   position: absolute;
+  z-index: -1;
   inset-block: 0;
   left: 0;
   width: var(--pill-largura, 0);
+  border-radius: 6px;
+  background: var(--cor-acento);
   transform: translateX(var(--pill-x, 0));
+}
+.segmentado[data-medido] .pill {
   transition: transform var(--mov-duracao-base) var(--mov-ease-suave),
               width var(--mov-duracao-base) var(--mov-ease-suave);
 }
 ```
 
-- Meça `offsetLeft` e `offsetWidth` da aba ativa e grave em `--pill-x` e `--pill-largura`; o pill anima `transform` e `width` a partir da medida real do texto, nunca de um valor fixo.
+- Meça `offsetLeft` e `offsetWidth` da aba ativa e grave em `--pill-x` e `--pill-largura`. A primeira medida entra sem transição (`data-medido` só depois dela); meça de novo quando o trilho mudar de tamanho:
+
+```js
+function moverPill(trilho) {
+  const ativa = trilho.querySelector('[aria-selected="true"]');
+  trilho.style.setProperty('--pill-x', `${ativa.offsetLeft}px`);
+  trilho.style.setProperty('--pill-largura', `${ativa.offsetWidth}px`);
+  void trilho.offsetWidth; // aplica a medida antes de ligar a transição
+  trilho.dataset.medido = 'true';
+}
+```
+
 - Movimento no eixo x com `--mov-ease-suave` e `--mov-duracao-base`: desliza, não pulsa.
 - A largura do pill acompanha o texto da aba quando as abas têm larguras diferentes; animar `width` a partir da medida é aceitável aqui porque é a peça pequena e isolada. Evite animar a largura do conteúdo do painel.
 - A troca de painel entra com fade curto, sem arrastar o layout:
 
 ```css
-[role="tabpanel"][hidden] { display: none; }
-[role="tabpanel"] {
-  opacity: 0;
-  transition: opacity var(--mov-duracao-rapida) var(--mov-ease-padrao);
+.painel[hidden] { display: none; }
+.painel[data-entrando] {
+  animation: painel-entra var(--mov-duracao-rapida) var(--mov-ease-padrao);
 }
-[role="tabpanel"][data-ativo="true"] { opacity: 1; }
+@keyframes painel-entra {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
 ```
 
 - Em abas de largura igual, prefira `transform: translateX` puro a animar `width`; o pill mantém a largura e só viaja.
+- `data-entrando` vai no painel que aparece; como `hidden` o tira da renderização, o fade recomeça sozinho a cada troca.
 - O foco nunca sai do trilho ao trocar: o pill se move, o foco vai para a nova aba.
 
 ## Não faça
@@ -70,14 +94,14 @@ O pill mede a aba ativa em tempo de execução e desliza até ela:
 ## Acessibilidade
 
 - Teclado: setas Esquerda/Direita movem a seleção entre abas (com wrapping), Home/End vão à primeira e à última; a ativação pode seguir o foco ou esperar Enter/Espaço — escolha uma e seja consistente.
-- `aria-selected` e o foco visível sempre coerentes com o pill; o anel de foco não pode ser escondido pelo trilho com `overflow: hidden` — desenhe-o dentro do orçamento do box.
+- `aria-selected` e o foco visível sempre coerentes com o pill; o anel de foco não pode ser cortado: nada de `overflow: hidden` no trilho.
 - Cada painel aponta de volta para a sua aba por `aria-labelledby`; o painel recebe `tabindex="0"` quando não tem foco próprio, para o Tab chegar ao conteúdo.
-- Em `prefers-reduced-motion: reduce`, o pill troca sem deslizar e o painel troca com fade instantâneo:
+- Em `prefers-reduced-motion: reduce`, o pill troca sem deslizar e o painel troca na hora:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .pill { transition: none; }
-  [role="tabpanel"] { transition: opacity 0s; }
+  .segmentado[data-medido] .pill { transition: none; }
+  .painel[data-entrando] { animation: none; }
 }
 ```
 

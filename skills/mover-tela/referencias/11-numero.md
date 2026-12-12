@@ -7,13 +7,15 @@ Um valor numérico atualiza e a transição existe para o leitor perceber que el
 - **Evento** — o número é um marco e merece ser notado no instante da mudança: pontos ganhos, nível alcançado, resultado de um cálculo, saldo após uma operação. Acontece raramente e pode ter presença.
 - **Frequente** — o número acompanha dados ao vivo: dashboard, cronômetro, ticker de mercado, contagem que sobe sozinha. A mudança é discreta, quase silenciosa; o movimento só evita o salto seco do dígito.
 
-Se o número não muda por ação nem por dado novo, não anine. Primeira renderização entra estática.
+Se o número não muda por ação nem por dado novo, não anime. Primeira renderização entra estática.
 
 ## Gatilhos (HTML e estado)
 
 - `data-tipo="evento|frequente"` escolhe a coreografia; `data-tendencia="sobe|desce"` define a direção do movimento e a cor opcional, nunca só a cor.
 - `font-variant-numeric: tabular-nums` no valor, para todo dígito ocupar a mesma largura e o layout não pular quando 9 vira 10.
-- No caso frequente, cada dígito é um elemento próprio: só o dígito que mudou anima, o resto fica parado.
+- No caso frequente, cada dígito tem a sua casa (`.casa`), onde o que sai e o que entra se sobrepõem: só o dígito que mudou anima, o resto fica parado.
+- Os dígitos soltos são `aria-hidden`; o valor inteiro vai num texto só para o leitor de tela (`.so-leitor`), atualizado junto.
+- `data-mudou` marca a mudança do caso evento: entra pelo JS, nunca no primeiro render, e sai no fim da animação.
 - `aria-live` só no caso evento, e só quando o valor importa e não muda a cada segundo.
 
 ```html
@@ -22,10 +24,16 @@ Se o número não muda por ação nem por dado novo, não anine. Primeira render
   <span class="valor">1.240</span>
 </span>
 
-<!-- frequente: sem live; cada dígito é um slot -->
-<span class="numero" data-tipo="frequente" data-tendencia="desce" aria-hidden="true">
-  <span class="digito" data-fase="parado">8</span>
-  <span class="digito" data-fase="entrando">7</span>
+<!-- frequente: sem live; 88 acabou de virar 87 -->
+<span class="numero" data-tipo="frequente" data-tendencia="desce">
+  <span class="so-leitor">87</span>
+  <span class="digitos" aria-hidden="true">
+    <span class="casa"><span class="digito" data-fase="parado">8</span></span>
+    <span class="casa">
+      <span class="digito" data-fase="saindo">8</span>
+      <span class="digito" data-fase="entrando">7</span>
+    </span>
+  </span>
 </span>
 ```
 
@@ -36,14 +44,13 @@ Evento: o valor entra deslocado e cresce com leve overshoot. `--mov-ease-mola` d
 Frequente: o dígito que mudou sai por um lado e o novo entra pelo outro, com `--mov-duracao-rapida` e `--mov-distancia-curta`, curva `--mov-ease-suave`, sem mola. É um cross-fade curto, não um rolo de cassino.
 
 ```css
-.numero { font-variant-numeric: tabular-nums; }
+.numero { --sinal: 1; font-variant-numeric: tabular-nums; }
 .numero .valor,
 .numero .digito { display: inline-block; }
-.numero[data-tendencia="sobe"]  { --sinal: 1; }
 .numero[data-tendencia="desce"] { --sinal: -1; }
 
 /* evento */
-.numero[data-tipo="evento"] .valor {
+.numero[data-tipo="evento"] .valor[data-mudou] {
   animation: numero-evento var(--mov-duracao-enfase) var(--mov-ease-mola);
 }
 @keyframes numero-evento {
@@ -52,16 +59,18 @@ Frequente: o dígito que mudou sai por um lado e o novo entra pelo outro, com `-
 }
 
 /* frequente: só o dígito trocado se move */
-.numero[data-tipo="frequente"] .digito {
-  transition: opacity var(--mov-duracao-rapida) var(--mov-ease-suave),
-              transform var(--mov-duracao-rapida) var(--mov-ease-suave);
-}
+.numero .digitos { display: inline-flex; } /* sem o espaço do HTML entre os dígitos */
+.numero .casa { display: inline-grid; }
+.numero .casa > .digito { grid-area: 1 / 1; }
 .numero[data-tipo="frequente"] .digito[data-fase="saindo"] {
-  opacity: 0;
-  transform: translateY(calc(var(--mov-distancia-curta) * var(--sinal) * -1));
+  animation: digito-sai var(--mov-duracao-rapida) var(--mov-ease-suave) forwards;
 }
 .numero[data-tipo="frequente"] .digito[data-fase="entrando"] {
   animation: digito-entra var(--mov-duracao-rapida) var(--mov-ease-suave);
+}
+@keyframes digito-sai {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(calc(var(--mov-distancia-curta) * var(--sinal) * -1)); }
 }
 @keyframes digito-entra {
   from { opacity: 0; transform: translateY(calc(var(--mov-distancia-curta) * var(--sinal))); }
@@ -69,7 +78,17 @@ Frequente: o dígito que mudou sai por um lado e o novo entra pelo outro, com `-
 }
 ```
 
-O JS troca o texto e o `data-fase` no mesmo quadro, e remove o nó antigo ao fim da transição (leia a duração do token). Sob `reduce`, ele pode trocar direto.
+No frequente, o JS marca o dígito antigo como `saindo`, põe o novo como `entrando` na mesma casa e remove o antigo no `animationend`. No evento, mudar o texto não recomeça a animação; quem recomeça é o atributo:
+
+```js
+function marcarMudanca(valor, texto) {
+  valor.textContent = texto;
+  valor.removeAttribute('data-mudou');
+  void valor.offsetWidth; // sem isto, a segunda mudança não anima
+  valor.setAttribute('data-mudou', '');
+  valor.addEventListener('animationend', () => valor.removeAttribute('data-mudou'), { once: true });
+}
+```
 
 ## Não faça
 
@@ -88,11 +107,14 @@ O JS troca o texto e o `data-fase` no mesmo quadro, e remove o nó antigo ao fim
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .numero[data-tipo="evento"] .valor,
+  .numero[data-tipo="evento"] .valor[data-mudou],
   .numero[data-tipo="frequente"] .digito[data-fase="entrando"] {
-    animation: numero-fade var(--mov-duracao-rapida) linear;
+    animation: numero-aparece var(--mov-duracao-rapida) linear;
   }
-  .numero[data-tipo="frequente"] .digito { transform: none; }
-  @keyframes numero-fade { from { opacity: 0; } to { opacity: 1; } }
+  .numero[data-tipo="frequente"] .digito[data-fase="saindo"] {
+    animation: numero-some var(--mov-duracao-rapida) linear forwards;
+  }
+  @keyframes numero-aparece { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes numero-some { from { opacity: 1; } to { opacity: 0; } }
 }
 ```
