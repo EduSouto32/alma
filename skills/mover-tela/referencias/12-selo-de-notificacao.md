@@ -9,14 +9,18 @@ O selo aparece quando passa de zero para um (ou de um estado para outro) e some 
 ## Gatilhos (HTML e estado)
 
 - A contagem ou o estado vai no **rótulo acessível do trigger**: `aria-label="Mensagens, 3 não lidas"`. O selo visual é `aria-hidden="true"`, porque repetir o número em dois lugares confunde o leitor de tela.
-- `data-badge="entrando|visivel|vazio"` no selo dirige a entrada, o repouso e a saída.
-- A mudança de contagem com o selo já visível é uma troca de dígito discreta (ver `11-numero.md`), não uma nova entrada.
+- `data-badge="entrando|visivel|vazio"` no selo dirige a entrada, o repouso e a saída. `entrando` é o ponto de partida: force o primeiro quadro (`void selo.offsetWidth`) e passe a `visivel`. No primeiro render com contagem, o selo já nasce `visivel`, parado.
+- A mudança de contagem com o selo já visível é a troca de dígito do caso frequente de `11-numero.md`, com o HTML e o CSS de lá dentro do selo; não é uma nova entrada.
 - Use `font-variant-numeric: tabular-nums` para o selo não mudar de largura quando a contagem cresce.
 
 ```html
 <button class="icone-notificacao" type="button" aria-label="Mensagens, 3 não lidas">
   <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><!-- envelope --></svg>
-  <span class="selo" data-badge="entrando" aria-hidden="true">3</span>
+  <span class="selo" data-badge="entrando" aria-hidden="true">
+    <span class="numero" data-tipo="frequente">
+      <span class="digitos"><span class="casa"><span class="digito" data-fase="parado">3</span></span></span>
+    </span>
+  </span>
 </button>
 ```
 
@@ -24,7 +28,7 @@ O selo aparece quando passa de zero para um (ou de um estado para outro) e some 
 
 O selo entra deslizando na diagonal de fora do canto e dá um pop contido: começa deslocado em `--mov-distancia-curta` nos dois eixos e em escala menor, e chega ao repouso com `--mov-ease-mola` em `--mov-duracao-enfase`. A mola é curta; é um pouso, não um salto.
 
-Quando a contagem muda com o selo já presente, só o número faz cross-fade curto com `--mov-duracao-rapida` e `--mov-distancia-curta`, sem repetir o pop. Ao zerar, o selo encolhe e some com `--mov-duracao-rapida`.
+Quando a contagem muda com o selo já presente, só o número se move, sem repetir o pop. Ao zerar, o selo encolhe e some com `--mov-duracao-rapida` e `--mov-ease-suave`, sem mola.
 
 ```css
 .icone-notificacao { position: relative; }
@@ -40,23 +44,23 @@ Quando a contagem muda com o selo já presente, só o número faz cross-fade cur
   height: 1.125rem;
   padding-inline: 0.25rem;
   border-radius: 999px;
+  background: var(--cor-acento);
+  color: var(--cor-sobre-acento);
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   opacity: 0;
   transform: translate(var(--mov-distancia-curta), calc(var(--mov-distancia-curta) * -1)) scale(0.7);
-  transition: transform var(--mov-duracao-enfase) var(--mov-ease-mola),
+  transition: transform var(--mov-duracao-rapida) var(--mov-ease-suave),
               opacity var(--mov-duracao-rapida) var(--mov-ease-suave);
 }
 
-.selo[data-badge="visivel"] { opacity: 1; transform: none; }
-.selo[data-badge="vazio"]   { opacity: 0; transform: scale(0.6); }
-
-/* troca de contagem: sem novo pop */
-.selo .digito {
-  display: inline-block;
-  transition: opacity var(--mov-duracao-rapida) var(--mov-ease-suave),
-              transform var(--mov-duracao-rapida) var(--mov-ease-suave);
+.selo[data-badge="visivel"] {
+  opacity: 1;
+  transform: none;
+  transition: transform var(--mov-duracao-enfase) var(--mov-ease-mola),
+              opacity var(--mov-duracao-rapida) var(--mov-ease-suave);
 }
-.selo .digito[data-fase="saindo"] { opacity: 0; transform: translateY(var(--mov-distancia-curta)); }
+.selo[data-badge="vazio"]   { opacity: 0; transform: scale(0.6); }
 ```
 
 A contagem acima de 99 vira "99+" em texto, para o selo não crescer sem limite.
@@ -74,16 +78,13 @@ A contagem acima de 99 vira "99+" em texto, para o selo não crescer sem limite.
 - A contagem e o estado vivem no texto acessível do botão, não só no selo visual; o selo é `aria-hidden="true"`.
 - Atualize o `aria-label` quando a contagem mudar, mas sem transformar o botão em região viva que anuncia cada mudança.
 - "3 não lidas" é melhor que "3": o rótulo diz o que o número significa.
-- Com `prefers-reduced-motion`, o selo entra com fade, sem slide nem pop; a troca de dígito também vira fade curto:
+- Com `prefers-reduced-motion`, o selo entra com fade, sem slide nem pop:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .selo {
+  .selo[data-badge] {
     transform: none;
     transition: opacity var(--mov-duracao-rapida) linear;
   }
-  .selo[data-badge="visivel"] { transform: none; }
-  .selo[data-badge="vazio"]   { transform: none; }
-  .selo .digito { transform: none; }
 }
 ```

@@ -14,7 +14,7 @@ Escreva em poucas linhas, e mostre ao dono quando a tela for nova ou de destaque
 - **O que é próprio:** a ideia, o dado ou a interação que faz a tela ser deste produto e não de qualquer outro.
 - **Hierarquia:** a única coisa principal e o que recua.
 - **Paleta, escala tipográfica e espaçamento,** saídos dos tokens do projeto. Valor sem token só quando não houver um, e aí ele vira token.
-- **Movimento:** o que se mexe e por quê. Movimento sem função não entra.
+- **Movimento:** o que se mexe e por quê (ver `mover-tela`). Movimento sem função não entra.
 
 Se o projeto já tem telas, abra a mais recente e bem resolvida e use como molde de linguagem visual: a tela nova é da mesma família.
 
@@ -31,6 +31,8 @@ Saídas de sempre, que denunciam tela feita sem direção:
 - Ícone decorativo ao lado de todo título; emoji no lugar de ícone.
 - Texto cinza-claro demais sobre fundo escuro.
 - Raio, sombra e peso de fonte variando sem regra.
+- Movimento sem função: animação que não comunica estado, origem ou carregamento.
+- Vários elementos animando ao mesmo tempo, sem relação, competindo pela atenção.
 
 Quando uma tela do dono sair repetindo um padrão que não está aqui, acrescente-o a esta lista na alma (`skills/desenhar-tela/SKILL.md`), com commit e push.
 
@@ -40,7 +42,7 @@ Quando uma tela do dono sair repetindo um padrão que não está aqui, acrescent
 - Tipografia com poucos tamanhos, peso com função e números tabulares em valores e tabelas.
 - Dark-first. Se houver tema claro, ele recebe o mesmo cuidado, não uma inversão.
 - Todos os estados (carregando, vazio, erro, sucesso) e todos os estados de controle (hover, foco, ativo, desabilitado).
-- Transições de 150 a 250 ms, sem pulo de layout, respeitando `prefers-reduced-motion`.
+- Movimento pela skill `mover-tela`: regras de tempo, tokens e `prefers-reduced-motion`.
 
 ## 4. Pronto quando
 

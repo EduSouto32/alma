@@ -6,15 +6,31 @@ Na navegação entre duas telas **irmãs e relacionadas**, em que a direção do
 
 ## Gatilhos (HTML e estado)
 
-O container da região que troca carrega a direção do movimento, derivada do histórico — não do gosto:
+A direção do movimento, derivada do histórico e não do gosto, fica no `<html>`: os pseudo-elementos da View Transition nascem dele, então o mesmo atributo dirige a API e o fallback.
 
 ```html
-<main id="conteudo" data-direcao="frente">...</main>
+<html data-direcao="frente">
+  ...
+  <main id="conteudo">...</main>
 ```
 
 - `data-direcao="frente"` quando o usuário avança no fluxo (lista → detalhe, passo → passo); `data-direcao="volta"` quando recua (botão voltar, breadcrumb, gesto de voltar).
-- A direção é **estado**, não classe solta: calcule-a comparando a profundidade/posição da rota nova com a atual antes de renderizar. Rota mais profunda = frente; mais rasa = volta; mesma profundidade = sem deslize (cross-fade).
-- Se o framework tiver a **View Transitions API** (`document.startViewTransition`), use-a: ela preserva o snapshot das duas telas e você só define as animações por `::view-transition-old`/`::view-transition-new`. Sem suporte, o mesmo `data-direcao` alimenta uma classe de entrada/saída na troca de rota.
+- A direção é **estado**, não classe solta: calcule-a comparando a profundidade/posição da rota nova com a atual antes de renderizar. Rota mais profunda = frente; mais rasa = volta; mesma profundidade = `data-direcao="nenhuma"`, só cross-fade.
+- Se o framework tiver a **View Transitions API** (`document.startViewTransition`), use-a: ela preserva o snapshot das duas telas e você só define as animações por `::view-transition-old`/`::view-transition-new`. `#conteudo` precisa de `view-transition-name`, senão a página inteira vira um snapshot só. Sem suporte, `data-entrando` em `#conteudo` anima a tela nova.
+- O atributo precisa sair e voltar para a animação recomeçar; sem isso, a segunda navegação na mesma direção não se move:
+
+```js
+function trocarTela(direcao, renderizar) {
+  document.documentElement.dataset.direcao = direcao; // frente | volta | nenhuma
+  if (document.startViewTransition) return document.startViewTransition(renderizar).updateCallbackDone;
+  renderizar();
+  const conteudo = document.getElementById('conteudo');
+  conteudo.removeAttribute('data-entrando');
+  void conteudo.offsetWidth;
+  conteudo.setAttribute('data-entrando', '');
+}
+```
+
 - O container fixo (cabeçalho, navegação persistente) fica **fora** de `#conteudo`; só a região que troca anima.
 
 ## Como (com os tokens)
@@ -22,42 +38,50 @@ O container da região que troca carrega a direção do movimento, derivada do h
 Deslize lateral **curto** com fade: a tela nova entra da lateral coerente com a direção, a antiga sai para o lado oposto, ambas no mesmo eixo e distância pequena.
 
 ```css
-/* Fallback por estado, quando não há View Transitions */
-#conteudo[data-direcao="frente"] {
-  animation: entrar-frente var(--mov-duracao-base) var(--mov-ease-suave);
-}
-#conteudo[data-direcao="volta"] {
-  animation: entrar-volta var(--mov-duracao-base) var(--mov-ease-suave);
+html { --sentido: 1; }
+html[data-direcao="volta"] { --sentido: -1; }
+html[data-direcao="nenhuma"] { --sentido: 0; }
+
+:root { view-transition-name: none; } /* só #conteudo é capturado */
+#conteudo { view-transition-name: conteudo; }
+
+/* Fallback, quando não há View Transitions */
+#conteudo[data-entrando] {
+  animation: tela-entra var(--mov-duracao-base) var(--mov-ease-suave);
 }
 
-@keyframes entrar-frente {
-  from { opacity: 0; transform: translateX(var(--mov-distancia-media)); }
-  to   { opacity: 1; transform: translateX(0); }
+@keyframes tela-entra {
+  from { opacity: 0; transform: translateX(calc(var(--mov-distancia-media) * var(--sentido))); }
+  to   { opacity: 1; transform: none; }
 }
-@keyframes entrar-volta {
-  from { opacity: 0; transform: translateX(calc(var(--mov-distancia-media) * -1)); }
-  to   { opacity: 1; transform: translateX(0); }
+@keyframes tela-sai {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateX(calc(var(--mov-distancia-media) * var(--sentido) * -1)); }
 }
 ```
 
 - `--mov-ease-suave` e `--mov-duracao-base`: a tela assenta, não quica. Nada de `--mov-duracao-lenta` aqui — atrasa a leitura do conteúdo novo.
 - `--mov-distancia-media` é o teto do deslocamento; deslocar uma tela inteira na largura do viewport parece um carrossel e cansa. O eixo x é suficiente para dizer a direção.
-- Com View Transitions, aplique a mesma distância e curva aos pseudo-elementos, sempre com `mix-blend-mode: normal` e sem animar `width`/`height` do snapshot:
+- `--sentido` inverte o eixo na volta e zera o deslize quando não há direção: as duas animações servem aos três casos.
+- Com View Transitions, os pseudo-elementos usam as mesmas animações. O grupo não anima, para o snapshot não esticar entre telas de alturas diferentes, e o ponteiro atravessa a camada da transição. Com a raiz fora da captura, o cabeçalho e a navegação ficam parados e clicáveis:
 
 ```css
-::view-transition-old(conteudo) { animation: sair var(--mov-duracao-base) var(--mov-ease-suave); }
-::view-transition-new(conteudo) { animation: entrar-frente var(--mov-duracao-base) var(--mov-ease-suave); }
+::view-transition { pointer-events: none; }
+::view-transition-group(conteudo) { animation: none; }
+::view-transition-old(conteudo) { animation: tela-sai var(--mov-duracao-base) var(--mov-ease-suave) both; }
+::view-transition-new(conteudo) { animation: tela-entra var(--mov-duracao-base) var(--mov-ease-suave) both; }
 ```
 
-- Se o deslize não couber (telas largas lado a lado, conteúdo que não tem relação direcional), troque por **cross-fade** puro com `--mov-duracao-rapida`: só opacidade, sem `transform`.
-- A tela antiga e a nova nunca animam **por cima** do conteúdo fixo: o cabeçalho e a navegação ficam parados; se cruzar com eles, o snapshots da View Transition precisa recortar só a região que troca.
+- Enquanto a API anima, a tela nova já aceita foco e teclado, mas não clique: o navegador não entrega o ponteiro a um elemento capturado. São 250ms; se o clique imediato importa ali, use só o fallback.
+- Se o deslize não couber (telas largas lado a lado, conteúdo sem relação direcional), use `data-direcao="nenhuma"`.
+- A tela antiga e a nova nunca animam **por cima** do conteúdo fixo: o cabeçalho e a navegação ficam parados; por isso a raiz fica com `view-transition-name: none` e só `#conteudo` tem nome.
 
 ## Não faça
 
 - Deslizar em **toda** navegação: quando tudo se move, nada comunica; o movimento perde o valor de sinalizar fluxo e o produto fica lento e cansativo.
 - Animar sem distinguir frente e voltar: mesma direção para os dois sentidos quebra o modelo mental do histórico — o usuário não sabe se avançou ou recuou.
-- Bloquear a interação durante a animação: a tela nova precisa aceitar clique/foco assim que aparece, não depois do último frame.
-- Animar a tela toda com zoom, escala ou rotação: distort o layout, some com a hierarquia e dá enjoo. Escala só em superfície pequena (modal), nunca em página.
+- Bloquear a interação durante a animação: foco e teclado valem assim que a tela nova aparece, e nada de `pointer-events: none` em `#conteudo` nem de espera no JS.
+- Animar a tela toda com zoom, escala ou rotação: distorce o layout, some com a hierarquia e dá enjoo. Escala só em superfície pequena (modal), nunca em página.
 - Animar duas telas independentes ao mesmo tempo, ou animar a troca com o usuário já interagindo na nova.
 
 ## Acessibilidade
@@ -69,8 +93,8 @@ Deslize lateral **curto** com fade: a tela nova entra da lateral coerente com a 
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  #conteudo[data-direcao] { animation: aparecer var(--mov-duracao-rapida) var(--mov-ease-padrao); }
-  @keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+  html[data-direcao] { --sentido: 0; }
+  #conteudo[data-entrando],
   ::view-transition-old(conteudo),
   ::view-transition-new(conteudo) { animation-duration: var(--mov-duracao-rapida); }
 }

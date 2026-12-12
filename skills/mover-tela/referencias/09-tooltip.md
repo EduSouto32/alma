@@ -14,15 +14,17 @@ Um rótulo curto que responde "o que este controle faz?" quando ele não tem tex
 O gatilho anuncia o texto e o balão se identifica como descrição dele:
 
 ```html
-<button type="button" aria-describedby="dica-salvar" aria-label="Salvar">
-  <svg aria-hidden="true">...</svg>
-</button>
-<span class="tooltip" role="tooltip" id="dica-salvar" data-open="false">Salvar (Ctrl+S)</span>
+<span class="com-dica">
+  <button type="button" aria-describedby="dica-salvar" aria-label="Salvar">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">...</svg>
+  </button>
+  <span class="tooltip" role="tooltip" id="dica-salvar" data-open="false">Salvar (Ctrl+S)</span>
+</span>
 ```
 
 - `role="tooltip"` e `id` no balão; `aria-describedby` no gatilho aponta para esse `id`. Mantenha o nó montado e alterne `data-open="true|false"`; não recrie o elemento a cada abertura.
-- Abre em `pointerenter` do gatilho e em `focus` (teclado), depois de um atraso curto.
-- Fecha em `pointerleave`, em `blur` e no `Esc`, na hora. Ao cruzar do gatilho para o balão, mantenha aberto: sem essa ponte, ele some no caminho.
+- Abre em `pointerenter` de `.com-dica` e em `focus` do gatilho (teclado); o atraso curto é do CSS.
+- Fecha em `pointerleave` de `.com-dica`, em `blur` e no `Esc`, na hora. O contêiner abraça gatilho e balão, e o `::after` cobre a lacuna entre os dois: o ponteiro cruza sem fechar.
 - Não dependa do `title` nativo como única via — ele não anima, não é estilizável e some sem controle.
 
 ## Como (com os tokens)
@@ -30,8 +32,14 @@ O gatilho anuncia o texto e o balão se identifica como descrição dele:
 Fade com escala mínima e um deslocamento curto, saindo do gatilho.
 
 ```css
+.com-dica { position: relative; display: inline-block; }
 .tooltip {
   position: absolute;
+  inset-block-end: calc(100% + var(--mov-distancia-base));
+  inset-inline-start: 0;
+  z-index: 80;
+  width: max-content;
+  max-width: 24ch;
   visibility: hidden;
   opacity: 0;
   transform: scale(0.98) translateY(var(--mov-distancia-curta));
@@ -42,8 +50,15 @@ Fade com escala mínima e um deslocamento curto, saindo do gatilho.
     transform 0s linear,
     visibility 0s linear;
 }
+.tooltip::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: var(--mov-distancia-base);
+}
 .tooltip[data-open="true"] {
   visibility: visible;
+  pointer-events: auto;
   opacity: 1;
   transform: scale(1) translateY(0);
   transition:
@@ -69,7 +84,7 @@ Fade com escala mínima e um deslocamento curto, saindo do gatilho.
 ## Acessibilidade
 
 - Aparece também no foco do teclado, não só no hover; o gatilho tem `aria-describedby` ligado ao balão.
-- `Esc` fecha sem mover o foco; o balão nunca captura clique nem rouba o cursor (`pointer-events: none`).
+- `Esc` fecha sem mover o foco; aberto, o balão aceita o ponteiro em cima dele (WCAG 1.4.13), e fechado não captura nada.
 - Não é o único lugar da informação: leitor de tela e usuário de teclado chegam ao mesmo texto por outro caminho quando ele importa.
 - Com `prefers-reduced-motion: reduce`, só fade, sem escala nem deslocamento:
 

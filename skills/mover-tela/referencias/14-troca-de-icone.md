@@ -10,12 +10,12 @@ Os dois ícones ficam empilhados no mesmo box, ocupando exatamente o mesmo espa�
 
 ```html
 <button class="troca" type="button" aria-pressed="false" aria-label="Reproduzir" data-estado="parado">
-  <span class="troca__camada troca__camada--play" aria-hidden="true"><svg>…play…</svg></span>
-  <span class="troca__camada troca__camada--pause" aria-hidden="true"><svg>…pause…</svg></span>
+  <span class="troca__camada troca__camada--play" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+  <span class="troca__camada troca__camada--pause" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></span>
 </button>
 ```
 
-- `position: relative` no botão; cada camada `position: absolute; inset: 0`, centralizada, `display: grid; place-items: center`.
+- O botão é um grid e as duas camadas ficam na mesma célula (`grid-area: 1 / 1`), centralizadas.
 - `data-estado` no botão (ou no slot) dirige o CSS; não use classe trocada à mão em dois lugares.
 - O texto acessível do botão descreve a próxima ação ou o estado atual, de forma consistente no produto: com `aria-pressed`, o rótulo nomeia o controle ("Reproduzir") e o `aria-pressed` diz se está ativo; sem ele, `aria-label` muda para a ação ("Pausar" quando tocando).
 - Os ícones são decoração (`aria-hidden`), o significado está no rótulo.
@@ -26,12 +26,12 @@ Cross-fade curto com leve escala e desfoque: o ícone que sai encolhe e desfoca,
 
 ```css
 .troca {
-  position: relative;
   display: inline-grid;
-  width: 40px; height: 40px;
+  width: 44px; height: 44px;
   padding: 0;
   border: none;
   background: transparent;
+  color: inherit;
   cursor: pointer;
 }
 .troca__camada {
@@ -58,7 +58,7 @@ Cross-fade curto com leve escala e desfoque: o ícone que sai encolhe e desfoca,
 }
 ```
 
-- Escala de entrada saída de `--mov-escala-abertura` (ou até 0.9 para um controle pequeno), nunca acima de 1 no ícone que entra antes de assentar; sem overshoot aqui, o controle precisa parecer firme.
+- Escala de 0.9, menor que `--mov-escala-abertura` porque num ícone de 20px 0.96 não se vê; nunca acima de 1: sem overshoot, o controle parece firme.
 - `--mov-duracao-rapida` é o teto: é um controle que responde a clique, e a troca tem que parecer imediata. Desfoque e escala cabem nesse tempo curto.
 - Tudo por `opacity`, `transform` e `filter` — propriedades que o compositor anima sem reflow.
 
@@ -82,7 +82,7 @@ Cross-fade curto com leve escala e desfoque: o ícone que sai encolhe e desfoca,
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .troca__camada {
+  .troca[data-estado] .troca__camada {
     transition: opacity var(--mov-duracao-rapida) linear;
     transform: none;
     filter: none;

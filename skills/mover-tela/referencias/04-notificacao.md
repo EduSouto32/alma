@@ -11,15 +11,15 @@ Aviso curto que surge, cumpre o recado e some sozinho, sem parar o que a pessoa 
 
 ## Gatilhos (HTML e estado)
 
-- Região viva: `aria-live="polite"` para sucesso e informação; `role="alert"` (assertive) apenas para erro que precisa de ação imediata.
-- Cada aviso tem `data-estado="entrando|visivel|saindo"`; o JS avança o estado e remove o nó ao fim da saída.
+- Região viva: `aria-live="polite"` para sucesso e informação; `role="alert"` no próprio aviso (assertive) apenas para erro que precisa de ação imediata. O aviso comum não leva `role="status"`: a região já anuncia, e os dois juntos leem em dobro.
+- Cada aviso tem `data-estado="entrando|visivel|saindo"`; o JS insere o nó em `entrando`, força o primeiro quadro (`void aviso.offsetWidth`), passa a `visivel` e, depois de `saindo`, remove o nó no `transitionend`. Sem esse quadro não há entrada.
 - Fila: avisos empilham na ordem de chegada, com teto de 3 e espaçamento; o mais antigo sai primeiro.
 - Timer por item, pausado no `hover` e no foco do teclado (`data-pausado="true"`); retomado ao sair.
 - O botão de fechar existe quando a mensagem tem ação ("Desfazer") ou texto longo.
 
 ```html
 <section class="notificacoes" aria-live="polite" aria-relevant="additions">
-  <article class="notificacao" data-estado="entrando" role="status">
+  <article class="notificacao" data-estado="entrando">
     <p>Link copiado.</p>
     <button type="button">Fechar</button>
   </article>
@@ -88,8 +88,7 @@ Entrada de baixo para cima com fade e blur leve; saída mais curta, sem suavizar
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .notificacao,
-  .notificacao[data-estado="visivel"] {
+  .notificacao[data-estado] {
     transform: none;
     filter: none;
     transition: opacity var(--mov-duracao-rapida) linear;

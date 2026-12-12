@@ -14,15 +14,16 @@ Superfície que desliza de uma borda e mostra conteúdo sem esconder o contexto:
 - `data-open="false|true"` no contêiner: o estado manda no visual, o CSS não anima a partir de classe solta.
 - `data-lado="esquerda|direita|baixo"` define de onde vem; um atributo só, os três lados no mesmo CSS.
 - O gatilho carrega `aria-controls` e `aria-expanded`; ao abrir, `aria-expanded="true"`.
-- Enquanto fechada, o contêiner fica `inert` (ou `aria-hidden="true"`) para não receber foco nem leitura.
+- Enquanto fechada, o contêiner fica `inert`, para não receber foco nem leitura; o JS tira o atributo ao abrir, antes de mover o foco.
 - Ao abrir, o foco vai para o título ou o primeiro campo; ao fechar, volta para o gatilho.
-- Esc e clique no fundo escurecido fecham; o botão de fechar é outro gatilho explícito.
+- Esc fecha, e o clique no fundo escurecido também, quando ele existir; o botão de fechar é outro gatilho explícito.
 
 ```html
 <button type="button" aria-controls="gaveta-filtros" aria-expanded="false" aria-haspopup="dialog">Filtros</button>
 
-<aside id="gaveta-filtros" class="gaveta" data-lado="direita" data-open="false" aria-hidden="true">
-  <h2 class="gaveta__titulo" tabindex="-1">Filtros</h2>
+<aside id="gaveta-filtros" class="gaveta" role="dialog" aria-labelledby="titulo-filtros"
+       data-lado="direita" data-open="false" inert>
+  <h2 id="titulo-filtros" class="gaveta__titulo" tabindex="-1">Filtros</h2>
   ...
 </aside>
 ```
@@ -35,6 +36,7 @@ Deslize pela borda com `transform`, feche pelo mesmo caminho, sem animar layout.
 .gaveta {
   position: fixed;
   inset-block: 0;
+  z-index: 50;
   width: min(420px, 92vw);
   background: var(--cor-superficie);
   opacity: 0;
@@ -47,7 +49,7 @@ Deslize pela borda com `transform`, feche pelo mesmo caminho, sem animar layout.
 
 .gaveta[data-lado="direita"] { inset-inline-end: 0; transform: translateX(100%); }
 .gaveta[data-lado="esquerda"] { inset-inline-start: 0; transform: translateX(-100%); }
-.gaveta[data-lado="baixo"] { inset-inline: 0; bottom: 0; width: auto; transform: translateY(100%); }
+.gaveta[data-lado="baixo"] { inset-block: auto 0; inset-inline: 0; width: auto; transform: translateY(100%); }
 
 .gaveta[data-open="true"] {
   opacity: 1;
@@ -63,20 +65,20 @@ Deslize pela borda com `transform`, feche pelo mesmo caminho, sem animar layout.
 - Movimento de 100% relativo à própria gaveta: ela não precisa saber a largura da tela.
 - Abrir em `--mov-duracao-lenta` (400ms), fechar em `--mov-duracao-base` (250ms); a saída mais curta parece mais ágil.
 - `visibility` com atraso igual à duração fecha de verdade o estado, inclusive para teclado e leitor de tela.
-- O fundo escurece com opacidade curta, sem deslizar junto; o deslize é só da superfície.
+- O fundo, quando bloqueia a tela, escurece com opacidade curta, sem deslizar junto; o deslize é só da superfície.
 - `--mov-distancia-media` serve para conteúdo interno que entra depois, nunca para a gaveta inteira.
 
 ## Não faça
 
 - Animar `width`, `left` ou `inset` para abrir: reflui a página e causa salto. Use `transform`.
 - Cobrir a tela toda com a gaveta sem motivo; se é para isso, é modal.
-- Deixar o fundo claro e clicável enquanto a gaveta pede foco.
+- Deixar o fundo claro e clicável quando a gaveta é bloqueante.
 - Esquecer o estado fechado: sem `visibility`/`inert`, a gaveta fechada ainda recebe tab e leitura.
 - Empilhar duas gavetas disputando a mesma borda.
 
 ## Acessibilidade
 
-- `role="dialog"` com `aria-modal="true"` só quando houver fundo bloqueante; com contexto visível, `aria-labelledby` aponta para o título.
+- `role="dialog"` com `aria-labelledby` no título; `aria-modal="true"` só quando houver fundo bloqueante.
 - Foco entra na gaveta ao abrir e é contido enquanto o fundo estiver bloqueado; Esc fecha.
 - Ao fechar, devolver o foco exatamente ao gatilho que abriu.
 - Título visível e no topo; o painel não é um mistério sem nome.
@@ -84,9 +86,11 @@ Deslize pela borda com `transform`, feche pelo mesmo caminho, sem animar layout.
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .gaveta,
-  .gaveta[data-open="true"] {
+  .gaveta[data-lado] {
     transform: none;
+    transition: opacity var(--mov-duracao-rapida) linear, visibility 0s var(--mov-duracao-rapida);
+  }
+  .gaveta[data-lado][data-open="true"] {
     transition: opacity var(--mov-duracao-rapida) linear, visibility 0s;
   }
 }

@@ -6,41 +6,63 @@ Quando uma ação terminou e merece um instante curto de confirmação: pagament
 
 ## Gatilhos (HTML e estado)
 
-Um contêiner com `data-estado="processando|sucesso|erro"` concentra a máquina de estados; o CSS reage ao atributo, não a classes avulsas. O texto do resultado vai num elemento com `role="status"` e `aria-live="polite"`, para que a mudança seja anunciada sem interromper. O check é um SVG com um `<path>` de traço único; a animação usa `stroke-dasharray` igual ao comprimento do caminho e `stroke-dashoffset` indo de cheio a zero. Um contêiner pai com posição relativa hospeda o anel de destaque opcional.
+Um contêiner com `data-estado="processando|sucesso|erro"` concentra a máquina de estados; o CSS reage ao atributo, não a classes avulsas. O texto do resultado vai num elemento com `role="status"` e `aria-live="polite"`, para que a mudança seja anunciada sem interromper. O SVG tem um traço para cada resultado, o check e o X, e só o do estado atual aparece; `pathLength` normaliza o comprimento para 100 por risco (o X tem dois, daí 200), então `stroke-dasharray` e `stroke-dashoffset` valem 100 em qualquer desenho. O ícone, com posição relativa, hospeda o anel de destaque opcional; numa tela que já abre em `sucesso`, renderize sem o anel.
 
 ```html
 <div class="resultado" data-estado="processando">
-  <span class="anel" aria-hidden="true"></span>
-  <svg class="check" viewBox="0 0 24 24" aria-hidden="true">
-    <path class="traco" d="M4 12.5 10 18 20 6" pathLength="100" />
-  </svg>
+  <span class="resultado__icone" aria-hidden="true">
+    <span class="anel"></span>
+    <svg class="check" viewBox="0 0 24 24">
+      <path class="traco traco--certo" d="M4 12.5 10 18 20 6" pathLength="100" />
+      <path class="traco traco--errado" d="M6 6 18 18M18 6 6 18" pathLength="200" />
+    </svg>
+  </span>
   <p role="status" aria-live="polite">Salvando...</p>
 </div>
 ```
 
 ## Como (com os tokens)
 
-A entrada do bloco é um fade mais uma leve escala: `opacity` de 0 a 1 e `transform: scale(var(--mov-escala-abertura))` a `1`, com `--mov-ease-suave` em `--mov-duracao-base`. O traço do check se desenha depois da entrada, com `stroke-dashoffset` de `100` a `0` em `--mov-duracao-enfase` (ou `--mov-duracao-base` em telas mais contidas), mesma curva suave. O anel de destaque cresce e some só uma vez: escala até `var(--mov-escala-abertura)` no pico e opacidade a zero, curto, sem bounce grande. O texto troca de "processando" para o resultado no instante em que o estado muda, não ao fim da animação, para o leitor de tela não esperar.
+A entrada do bloco é um fade mais uma leve escala: `opacity` de 0 a 1 e `transform: scale(var(--mov-escala-abertura))` a `1`, com `--mov-ease-suave` em `--mov-duracao-base`. O traço se desenha junto, com `stroke-dashoffset` de `100` a `0` em `--mov-duracao-enfase` (ou `--mov-duracao-base` em telas mais contidas), mesma curva suave. O anel de destaque, só no sucesso, parte do tamanho do ícone, cresce e some uma única vez, sem quique. O texto troca de "processando" para o resultado no instante em que o estado muda, não ao fim da animação, para o leitor de tela não esperar.
 
 ```css
 .resultado { transition: opacity var(--mov-duracao-base) var(--mov-ease-suave),
                          transform var(--mov-duracao-base) var(--mov-ease-suave); }
-.resultado[data-estado="processando"] { opacity: 0.6; }
+.resultado[data-estado="processando"] { opacity: 0.6; transform: scale(var(--mov-escala-abertura)); }
 
-.resultado[data-estado="sucesso"] .traco,
-.resultado[data-estado="erro"] .traco {
-  stroke-dasharray: 100;
+.resultado__icone { position: relative; display: inline-block; width: 48px; height: 48px; }
+.check { width: 100%; height: 100%; }
+
+.traco {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100 101;
   stroke-dashoffset: 100;
+  opacity: 0;
+}
+.resultado[data-estado="sucesso"] .traco--certo,
+.resultado[data-estado="erro"] .traco--errado {
+  opacity: 1;
+  stroke-dashoffset: 0;
   transition: stroke-dashoffset var(--mov-duracao-enfase) var(--mov-ease-suave);
 }
-.resultado[data-estado="sucesso"] .traco { stroke-dashoffset: 0; }
 
+.anel {
+  position: absolute;
+  inset: 0;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  opacity: 0;
+}
 .resultado[data-estado="sucesso"] .anel {
-  animation: anel-uma-vez var(--mov-duracao-enfase) var(--mov-ease-suave) forwards;
+  animation: anel-uma-vez var(--mov-duracao-enfase) var(--mov-ease-suave);
 }
 @keyframes anel-uma-vez {
   from { transform: scale(1); opacity: 0.45; }
-  to   { transform: scale(var(--mov-escala-abertura)); opacity: 0; }
+  to   { transform: scale(1.4); opacity: 0; }
 }
 ```
 
@@ -54,14 +76,12 @@ A entrada do bloco é um fade mais uma leve escala: `opacity` de 0 a 1 e `transf
 
 ## Acessibilidade
 
-Anuncie o resultado pela região `role="status"` com `aria-live="polite"`, sem roubar o foco de onde o usuário está. Não use só a cor (verde/vermelho) para comunicar: o texto carrega o resultado. Sob `prefers-reduced-motion: reduce`, o check aparece estático, sem traço animado e sem anel, restando apenas um fade curto ou nenhum movimento; a confirmação continua clara pelo texto e pelo ícone já desenhado.
+Anuncie o resultado pela região `role="status"` com `aria-live="polite"`, sem roubar o foco de onde o usuário está. Não use só a cor (verde/vermelho) para comunicar: o texto carrega o resultado. Sob `prefers-reduced-motion: reduce`, o check aparece estático, sem traço animado e sem anel, sem movimento nenhum; a confirmação continua clara pelo texto e pelo ícone já desenhado.
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .resultado, .traco {
-    transition-duration: 1ms;
-  }
-  .resultado .anel { animation: none; }
-  .resultado[data-estado="sucesso"] .traco { stroke-dashoffset: 0; }
+  .resultado[data-estado] { transform: none; transition: none; }
+  .resultado[data-estado] .traco { transition: none; }
+  .resultado[data-estado] .anel { animation: none; }
 }
 ```

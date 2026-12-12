@@ -20,6 +20,7 @@ O controle carrega o estado atual em `data-estado`; cada texto visível é um fi
 - `data-estado` identifica a transição (`salvar` → `salvando` → `salvo`).
 - O texto que sai recebe `data-fase="saindo"` e `aria-hidden`; o que entra recebe `data-fase="entrando"`.
 - `aria-live="polite"` só entra quando o estado precisa ser anunciado. Um rótulo puramente visual dispensa.
+- Em repouso há um texto só, sem `data-fase`: o primeiro render não anima.
 - A largura estável vem do container, com `min-inline-size` ou um sizer invisível de mesma métrica.
 
 ## Como (com os tokens)
@@ -53,7 +54,7 @@ O texto que sai sobe e desfoca; o que entra vem de baixo. Os dois ocupam a mesma
 }
 ```
 
-O JS troca `data-estado`, marca o texto antigo como `saindo` e monta o novo como `entrando` no mesmo quadro; remove o antigo ao fim da duração lida do token. A troca é curta porque o controle precisa responder ao toque.
+O JS troca `data-estado`, marca o texto antigo como `saindo` e monta o novo como `entrando` no mesmo quadro; no `animationend`, remove o antigo e tira o `data-fase` do novo. A troca é curta porque o controle precisa responder ao toque.
 
 ## Não faça
 

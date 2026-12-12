@@ -20,7 +20,7 @@ O campo carrega `aria-invalid="true"` e `aria-describedby` apontando para a mens
 ```
 
 - `data-erro` no campo mantém a borda de erro enquanto o valor for inválido.
-- `aria-invalid="true"` só existe em erro; ao corrigir, volta a `false` e a mensagem sai.
+- `aria-invalid="true"` só existe em erro; ao corrigir, o atributo e a mensagem saem.
 - `role="alert"` anuncia a mensagem uma vez, no momento em que ela entra.
 - Uma classe efêmera `esta-sacudindo` dispara o movimento e é removida em `animationend`; `data-erro` fica.
 
@@ -30,10 +30,10 @@ O shake é curto, de poucos pixels, e acontece uma única vez junto com a borda 
 
 ```css
 .campo {
-  border: 1px solid var(--cor-borda, #3a3a3a);
+  border: 1px solid var(--cor-borda);
   transition: border-color var(--mov-duracao-rapida) var(--mov-ease-padrao);
 }
-.campo[data-erro] { border-color: var(--cor-erro, #e5484d); }
+.campo[data-erro] { border-color: var(--cor-erro); }
 
 .campo.esta-sacudindo {
   animation: sacudir var(--mov-duracao-rapida) var(--mov-ease-padrao) 1;
