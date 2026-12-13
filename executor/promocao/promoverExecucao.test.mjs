@@ -63,7 +63,7 @@ test("promove num commit só, com a árvore da integração, a identidade do don
   const registro = await c.lerRegistroGravado();
   assert.deepEqual(registro.promocao, { branch: "main", de: antes, sha: resultado.sha, instante: "2026-02-03T04:05:06.000Z", nota: null });
   assert.equal(registro.promocaoEmAndamento, null, "a marca de promoção em andamento é zerada no fim");
-  assert.equal((await c.git("branch", "--list", c.branchDaIntegracao)).trim() !== "", true, "a integração não é apagada");
+  assert.equal((await c.git("branch", "--list", c.branchDaIntegracao)).trim(), "", "a limpeza apaga a integração, que já está na main");
   assert.equal(existsSync(path.join(c.pastaDaExecucao, ARQUIVO_DA_TRAVA)), false);
 });
 
@@ -203,7 +203,7 @@ test("nada a promover quando a branch já tem a integração: não commita e reg
   const c = await cenario();
   await c.git("merge", "-q", "--ff-only", c.branchDaIntegracao);
   const antes = await head(c);
-  assert.deepEqual(await promoverExecucao(c.dados({ agora: () => new Date("2026-03-04T05:06:07.000Z") })), { resultado: "nada-a-promover" });
+  assert.deepEqual(await promoverExecucao(c.dados({ agora: () => new Date("2026-03-04T05:06:07.000Z") })), { resultado: "nada-a-promover", sobras: [] });
   assert.equal(await head(c), antes);
   assert.deepEqual((await c.lerRegistroGravado()).promocao, { branch: "main", de: antes, sha: antes, instante: "2026-03-04T05:06:07.000Z", nota: "a branch já tinha este conteúdo" });
 });
@@ -213,7 +213,8 @@ test("commit feito e registro não gravado: rodar de novo grava a promoção com
   const { sha } = await promoverExecucao(c.dados());
   const { promocao, promocaoEmAndamento, ...semPromocao } = await c.lerRegistroGravado();
   await escreverRegistro(c.pastaDaExecucao, semPromocao);
-  assert.deepEqual(await promoverExecucao(c.dados()), { resultado: "nada-a-promover" });
+  await c.git("branch", c.branchDaIntegracao, c.shaDaIntegracao); // sem o registro, a limpeza não teria rodado
+  assert.deepEqual(await promoverExecucao(c.dados()), { resultado: "nada-a-promover", sobras: [] });
   const gravada = (await c.lerRegistroGravado()).promocao;
   assert.equal(gravada.sha, sha);
   assert.equal(gravada.nota, "a branch já tinha este conteúdo");

@@ -44,6 +44,17 @@ test("promove com a mensagem de um arquivo e sai com 0", async () => {
   assert.equal((await c.git("log", "-1", "--format=%s")).trim(), "Mensagem do dono");
 });
 
+test("diz o que ficou sem limpar e ainda sai com 0", async () => {
+  const c = await cenario();
+  await c.git("branch", "alma/exec-1/uma", "main");
+  await c.git("checkout", "-q", "alma/exec-1/uma");
+  await c.git("commit", "-q", "--allow-empty", "-m", "tentativa que falhou");
+  await c.git("checkout", "-q", "main");
+  const { codigo, stdout } = await rodar(c, "exec-1", "main");
+  assert.equal(codigo, 0, stdout);
+  assert.match(stdout, /Ficou sem limpar, alma\/exec-1\/uma: tem commit que não está na integração/);
+});
+
 test("recusa de branch errada sai com 2 e arquivo de mensagem ilegível também", async () => {
   const c = await cenario();
   const outra = await rodar(c, "exec-1", "outra");

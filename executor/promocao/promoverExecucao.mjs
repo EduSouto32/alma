@@ -13,6 +13,7 @@ import { caminhosDaPromocao } from "./caminhosDaPromocao.mjs";
 import { commitarNaArvoreDoDono } from "./commitarNaArvoreDoDono.mjs";
 import { conferirArvoreDoDono, lerMudancasDaArvore } from "./conferirArvoreDoDono.mjs";
 import { FalhaDaPromocao } from "./falhaDaPromocao.mjs";
+import { limparExecucaoPromovida } from "./limparExecucaoPromovida.mjs";
 import { montarCandidato } from "./montarCandidato.mjs";
 import { montarMensagemDaPromocao } from "./montarMensagemDaPromocao.mjs";
 import { motivoDaRecusaDoRegistro } from "./motivoDaRecusaDoRegistro.mjs";
@@ -38,7 +39,8 @@ async function gravarMensagem(arquivo, texto) {
  * @param {{ raizDoRepo: string, pastaTemporaria: string, pastaDasExecucoes: string, execucao: string, branch: string,
  *           mensagem?: string, agora?: () => Date, avisar?: (linha: string) => void, prazoDoCheckEmMs?: number,
  *           prazoDoCommitEmMs?: number, sinal?: AbortSignal, rodarCheck?: Function, git?: typeof executarGit }} dados
- * @returns {Promise<{ resultado: "promovida", sha: string, de: string, nota: string | null } | { resultado: "nada-a-promover" }>}
+ * @returns {Promise<{ resultado: "promovida", sha: string, de: string, nota: string | null, sobras: string[] } | { resultado: "nada-a-promover", sobras: string[] }>}
+ *   sobras: os worktrees e branches da execução que não saíram na limpeza, e por quê
  * @throws {RecusaDaPromocao} nada foi tocado (código 2)
  * @throws {import("../execucao/erroDeExecucao.mjs").ErroDeExecucao} execução inexistente, registro inválido ou trava de outro processo (código 2)
  * @throws {FalhaDaPromocao} check, hook ou infraestrutura (código 1)
@@ -57,7 +59,8 @@ async function promoverSobATrava({
   raizDoRepo, pastaTemporaria, pastaDaExecucao, execucao, branch, mensagem, agora, avisar, prazoDoCheckEmMs, prazoDoCommitEmMs, sinal, rodarCheck, rodarGitDoDono, git,
 }) {
   const registro = await lerRegistro(pastaDaExecucao);
-  const ponta = registro.integracao?.branch ? await pontaDaBranch(git, raizDoRepo, registro.integracao.branch, "de integração") : null;
+  // A já promovida não tem mais a branch de integração (a limpeza a apagou): a recusa abaixo vem do registro.
+  const ponta = registro.integracao?.branch && !registro.promocao ? await pontaDaBranch(git, raizDoRepo, registro.integracao.branch, "de integração") : null;
   const recusa = motivoDaRecusaDoRegistro(registro, ponta);
   if (recusa) throw new RecusaDaPromocao(recusa);
   await pontaDaBranch(git, raizDoRepo, branch, "de destino");
@@ -67,11 +70,12 @@ async function promoverSobATrava({
     throw erro;
   });
   const { branch: branchDaIntegracao, sha: shaDaIntegracao } = registro.integracao;
+  const limpar = () => limparExecucaoPromovida({ raizDoRepo, pastaTemporaria, execucao, integracao: registro.integracao, git });
   const { arvore, arvoreDoHead, arvoreDaIntegracao } = await montarCandidato({ raizDoRepo, branch, head, branchDaIntegracao, shaDaIntegracao, git });
   if (arvore === arvoreDoHead) {
     // Pode ser um commit da promoção que o registro não chegou a gravar: o registro passa a dizer que a branch tem o conteúdo.
     await acrescentarAoRegistro(pastaDaExecucao, { promocao: { branch, de: head, sha: head, instante: agora().toISOString(), nota: "a branch já tinha este conteúdo" }, promocaoEmAndamento: null });
-    return { resultado: "nada-a-promover" };
+    return { resultado: "nada-a-promover", sobras: await limpar() };
   }
 
   const caminhos = caminhosDaPromocao(pastaDaExecucao);
@@ -116,7 +120,7 @@ async function promoverSobATrava({
   } catch (erro) {
     throw new FalhaDaPromocao(`o commit ${sha} foi feito em ${branch}, mas o registro não pôde ser atualizado: ${erro.message}`, { cause: erro });
   }
-  return { resultado: "promovida", sha, de: head, nota };
+  return { resultado: "promovida", sha, de: head, nota, sobras: await limpar() };
 }
 
 /** O motivo de uma interrupção é sempre "interrompida"; a mensagem inteira vai em `detalhe`. Se nem isso gravar, a mensagem original segue. */

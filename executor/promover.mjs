@@ -51,6 +51,7 @@ async function principal() {
       avisar: (linha) => console.log(linha),
       sinal: controle.signal,
     });
+    for (const sobra of resultado.sobras) console.log(`Ficou sem limpar, ${sobra}`);
     if (resultado.resultado === "nada-a-promover") {
       console.log(`Nada a promover: ${branch} já tem tudo o que a execução ${execucao} entregou.`);
       return;
