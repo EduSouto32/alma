@@ -32,6 +32,7 @@ export function sincronizar(locais) {
       perfisDoOrca: locais.perfisDoOrca,
       agentesGlobais: locais.agentesDoClaude,
       script: locais.script,
+      scriptDoAviso: locais.scriptDoAviso,
       pastaDeGanchos: locais.pastaDeGanchos,
       importacao: importacaoDe(locais.fonte, locais.casa),
     }),

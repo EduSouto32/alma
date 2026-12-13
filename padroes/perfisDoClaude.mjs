@@ -1,7 +1,8 @@
 // Cada conta do Claude (a de fora do Orca e cada perfil do Orca) importa o padrão da alma, tem os agentes da alma
-// e roda esta sincronização ao começar uma sessão.
+// e os ganchos dela: a sincronização ao começar uma sessão e o aviso de delegação.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { comGanchoDeDelegacao } from "./ganchoDeDelegacao.mjs";
 import { comGanchoDeInicio } from "./ganchoDeInicio.mjs";
 import { comGanchosGlobais, ganchosGlobaisDe } from "./ganchosGlobais.mjs";
 import { comImportacao } from "./importacao.mjs";
@@ -44,6 +45,14 @@ function garantirGancho(pasta, script) {
   return `sincronização ao iniciar a sessão em ${caminho}`;
 }
 
+function garantirAvisoDeDelegacao(pasta, script) {
+  const caminho = join(pasta, "settings.json");
+  const { settings, mudou } = comGanchoDeDelegacao(lerJson(caminho), script);
+  if (!mudou) return null;
+  gravarJson(caminho, settings);
+  return `aviso de delegação em ${caminho}`;
+}
+
 function garantirGanchosGlobais(pasta, globais, pastaDeGanchos) {
   const caminho = join(pasta, "settings.json");
   const { settings, mudou } = comGanchosGlobais(lerJson(caminho), globais, pastaDeGanchos);
@@ -53,7 +62,7 @@ function garantirGanchosGlobais(pasta, globais, pastaDeGanchos) {
 }
 
 /** @returns {string[]} o que mudou, uma frase por item */
-export function sincronizarPerfis({ foraDoOrca, perfisDoOrca, agentesGlobais, script, pastaDeGanchos, importacao }) {
+export function sincronizarPerfis({ foraDoOrca, perfisDoOrca, agentesGlobais, script, scriptDoAviso, pastaDeGanchos, importacao }) {
   const mudancas = [];
   // Os ganchos de ~/.claude/hooks ficam registrados no settings de fora do Orca; daqui vão para cada perfil.
   const globais = pastaDeGanchos ? ganchosGlobaisDe(lerJson(join(foraDoOrca, "settings.json")), pastaDeGanchos) : [];
@@ -63,6 +72,7 @@ export function sincronizarPerfis({ foraDoOrca, perfisDoOrca, agentesGlobais, sc
       () => garantirImportacao(pasta, importacao),
       () => garantirAgentes(pasta, agentesGlobais),
       () => garantirGancho(pasta, script),
+      () => garantirAvisoDeDelegacao(pasta, scriptDoAviso),
       () => (ehForaDoOrca || !pastaDeGanchos ? null : garantirGanchosGlobais(pasta, globais, pastaDeGanchos)),
     ]) {
       try {

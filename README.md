@@ -16,6 +16,7 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
 | `agentes/` | A fonte dos agentes, num formato neutro (`nome`, `descricao`, `ferramentas`, `porte`): `explorador`, `implementador`, `revisor`, `testador`. É aqui que se edita. |
 | `claude/agents/` | Os agentes no formato do Claude Code, gerados de `agentes/` por `executor/gerarAgentes.mjs`. Não edite. |
 | `padroes/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
+| `delegacao/` | O aviso de delegação: um gancho do Claude que conta o que a sessão principal lê e escreve e, ao passar do limite (8 arquivos lidos ou 5 de código mudados sem delegar), a lembra de usar os agentes. Avisa uma vez, nunca bloqueia, e zera quando ela delega. A contagem dos comandos de terminal é aproximada. |
 | `executor/` | O executor próprio da orquestração: o formato do plano e o validador, o gerador dos agentes, a chamada direta ao Gemini e ao OpenCode e os comandos que rodam um plano com o Gemini e o Claude, com revisão automática, retomam, aprovam e promovem o resultado. |
 | `instalar.mjs` | Prepara uma máquina nova. |
 
@@ -28,6 +29,7 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
    │     CLAUDE.md = @~/alma/CLAUDE.md      agents/ ─► ~/alma/claude/agents
    │     skills/<nome> ─► ~/alma/skills/<nome> (também no Codex, Gemini e Copilot)
    │     SessionStart roda padroes/sincronizar.mjs
+   │     PostToolUse roda delegacao/avisar.mjs (só avisa)
    │
    ├─ Codex, Gemini/Antigravity, Copilot, Qwen, Cursor, Windsurf (os instalados)
    │     cópia gerada do CLAUDE.md com o EU.md

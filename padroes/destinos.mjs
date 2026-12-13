@@ -60,6 +60,7 @@ export function locaisDe({ alma, casa, dadosDosApps }) {
     /** Ganchos instalados aqui e levados a todo perfil do Orca. */
     pastaDeGanchos,
     script: join(alma, "padroes", "sincronizar.mjs"),
+    scriptDoAviso: join(alma, "delegacao", "avisar.mjs"),
   };
 }
 

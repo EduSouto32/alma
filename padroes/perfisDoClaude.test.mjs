@@ -21,7 +21,7 @@ function maquina(nome, settingsDeFora = {}) {
   for (const pasta of [foraDoOrca, perfil, agentesGlobais]) mkdirSync(pasta, { recursive: true });
   writeFileSync(join(foraDoOrca, "settings.json"), JSON.stringify(settingsDeFora));
   writeFileSync(join(perfil, "settings.json"), JSON.stringify({ hooks: { SessionStart: [{ hooks: [DO_ORCA] }] } }));
-  const opcoes = { foraDoOrca, perfisDoOrca, agentesGlobais, script: join(base, "alma", "padroes", "sincronizar.mjs"), pastaDeGanchos, importacao: "@~/alma/CLAUDE.md" };
+  const opcoes = { foraDoOrca, perfisDoOrca, agentesGlobais, script: join(base, "alma", "padroes", "sincronizar.mjs"), scriptDoAviso: join(base, "alma", "delegacao", "avisar.mjs"), pastaDeGanchos, importacao: "@~/alma/CLAUDE.md" };
   return { opcoes, perfil, pastaDeGanchos };
 }
 
@@ -35,6 +35,8 @@ test("primeira execução: o perfil importa o padrão, tem os agentes e o gancho
   const inicio = lerSettings(perfil).hooks.SessionStart.flatMap((g) => g.hooks);
   assert.deepEqual(inicio[0], DO_ORCA);
   assert.ok(inicio.some((h) => (h.args ?? []).join(" ").includes("padroes/sincronizar.mjs")));
+  const depoisDaFerramenta = lerSettings(perfil).hooks.PostToolUse.flatMap((g) => g.hooks);
+  assert.ok(depoisDaFerramenta.some((h) => (h.args ?? []).join(" ").includes("delegacao/avisar.mjs")));
   assert.deepEqual(sincronizarPerfis(opcoes), [], "da segunda vez, silêncio");
 });
 
