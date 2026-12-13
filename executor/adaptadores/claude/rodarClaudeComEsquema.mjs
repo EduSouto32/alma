@@ -6,7 +6,8 @@ import { validarRegistroForaDaPasta } from "../comum/validarRegistroForaDaPasta.
 import { interpretarSaidaDoClaude } from "./interpretarSaidaDoClaude.mjs";
 import { montarArgumentosDoClaude } from "./montarArgumentosDoClaude.mjs";
 
-export const PRAZO_PADRAO_EM_MS = 600_000;
+// Só para o agente travado: uma parte que escreve tela ou caso de uso passa fácil de 10 minutos.
+export const PRAZO_PADRAO_EM_MS = 1_800_000;
 
 /**
  * @param {{ agente: import("../../agentes/validarAgente.mjs").Agente, prompt: string, esquema: object, check?: string, caminhoDoPadrao: string }} pedido

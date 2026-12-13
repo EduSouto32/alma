@@ -54,7 +54,7 @@ test("em implementação, roda com accept-edits, põe os arquivos no prompt e n�
     const argumentos = chamadas[0].argumentos;
     assert.equal(argumentos[argumentos.indexOf("--mode") + 1], "accept-edits");
     assert.match(argumentos[argumentos.indexOf("-p") + 1], /pode tocar[^\n]*\n- web\/tela\//);
-    assert.equal(chamadas[0].prazoEmMs, 600_000);
+    assert.equal(chamadas[0].prazoEmMs, 1_800_000);
   }));
 
 test("em leitura, devolve os arquivos que mudaram sem pedido", () =>

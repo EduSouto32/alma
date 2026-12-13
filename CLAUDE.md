@@ -109,7 +109,7 @@ O Gemini e o OpenCode não são agentes: chame-os direto, sem nenhum modelo no m
 node ~/alma/executor/chamar.mjs <gemini|opencode> --modo <modo> --pasta <pasta> --tarefa <arquivo>
 ```
 
-Grave a tarefa num arquivo fora do projeto, rode em segundo plano (a chamada leva até 10 minutos) e em paralelo quando forem várias. A saída é a resposta e as linhas STATUS, ARQUIVOS, VERIFICAÇÃO (com o registro) e PENDENTE; abra o registro só se ela não bastar. Os modos:
+Grave a tarefa num arquivo fora do projeto, rode em segundo plano (a chamada leva até 30 minutos) e em paralelo quando forem várias. A saída é a resposta e as linhas STATUS, ARQUIVOS, VERIFICAÇÃO (com o registro) e PENDENTE; abra o registro só se ela não bastar. Os modos:
 
 - `gemini --modo leitura`: explora a pasta. O terminal dele é liberado, mas preso à pasta pelo sandbox.
 - `gemini --modo implementacao`: escreve, só num worktree próprio da parte, criado antes com `git worktree add`; o checkout principal é recusado. Ele não roda build, testes nem git.

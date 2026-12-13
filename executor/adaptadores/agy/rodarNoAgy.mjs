@@ -14,7 +14,8 @@ import { modoDoPapel } from "../comum/modoDoPapel.mjs";
 import { rodarProcesso } from "../comum/rodarProcesso.mjs";
 import { validarRegistroForaDaPasta } from "../comum/validarRegistroForaDaPasta.mjs";
 
-export const PRAZO_PADRAO_EM_MS = 600_000;
+// Só para o agente travado: uma parte que escreve tela ou caso de uso passa fácil de 10 minutos.
+export const PRAZO_PADRAO_EM_MS = 1_800_000;
 
 /**
  * @param {{ papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] }} parte
