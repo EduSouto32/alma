@@ -11,7 +11,8 @@ import { modoDoPapel } from "../comum/modoDoPapel.mjs";
 import { montarPrompt } from "../comum/montarPrompt.mjs";
 import { montarAvisoDoClaude } from "./avisoDoClaude.mjs";
 import { montarRegrasDePermissao } from "./montarRegrasDePermissao.mjs";
-import { PRAZO_PADRAO_EM_MS, rodarClaudeComEsquema } from "./rodarClaudeComEsquema.mjs";
+import { PRAZO_DE_ESCRITA_EM_MS, PRAZO_DE_LEITURA_EM_MS } from "../comum/prazos.mjs";
+import { rodarClaudeComEsquema } from "./rodarClaudeComEsquema.mjs";
 
 /**
  * @param {{ agente: import("../../agentes/validarAgente.mjs").Agente, check?: string, caminhoDoPadrao: string }} configuracao
@@ -29,9 +30,10 @@ export function criarAdaptadorDoClaude({ agente, check, caminhoDoPadrao }) {
   const aviso = montarAvisoDoClaude({ temTerminal, check });
 
   return async function rodarNoClaude(parte, {
-    pasta, registro, prazoEmMs = PRAZO_PADRAO_EM_MS, comando, sinal, executarProcesso, lerStatus = lerStatusDaPasta,
+    pasta, registro, prazoEmMs, comando, sinal, executarProcesso, lerStatus = lerStatusDaPasta,
   }) {
     const modo = modoDoPapel(parte.papel);
+    const prazo = prazoEmMs ?? (modo === "leitura" ? PRAZO_DE_LEITURA_EM_MS : PRAZO_DE_ESCRITA_EM_MS);
     const statusAntes = modo === "leitura" ? await lerStatus(pasta) : null;
     const mudou = async () => (modo === "leitura" ? arquivosSemPedido(statusAntes, await lerStatus(pasta)) : []);
 
@@ -39,7 +41,7 @@ export function criarAdaptadorDoClaude({ agente, check, caminhoDoPadrao }) {
     try {
       const { structuredOutput } = await rodarClaudeComEsquema(
         { agente, prompt: montarPrompt(parte, modo, aviso), esquema: ESQUEMA_DA_RESPOSTA, check, caminhoDoPadrao },
-        { pasta, registro, prazoEmMs, comando, sinal, executarProcesso },
+        { pasta, registro, prazoEmMs: prazo, comando, sinal, executarProcesso },
       );
       const motivo = motivoDaRespostaInvalida(structuredOutput);
       if (motivo) throw new ErroDeRespostaDoAdaptador("claude", motivo, registro);

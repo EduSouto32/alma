@@ -14,6 +14,7 @@ O padrão que está aqui é opinativo (world-class, uma responsabilidade por arq
 | `EU.exemplo.md` | O modelo do `EU.md`: quem você é, como trabalha, o idioma. A sincronização cria o seu `EU.md` a partir dele, fora do Git. |
 | `skills/` | Skills genéricas (caso de uso de backend, feature de frontend, desenho de tela com os vícios a evitar, revisão de tela, movimento de interface e a auditoria dele), ligadas no Claude, Codex, Gemini/Antigravity e Copilot. O que é de um projeto fica no projeto. |
 | `agentes/` | A fonte dos agentes, num formato neutro (`nome`, `descricao`, `ferramentas`, `porte`): `explorador`, `implementador`, `revisor`, `testador`. É aqui que se edita. |
+| `docs/` | O detalhe operacional que não fica em toda mensagem: hoje, o fluxo de orquestração (`docs/orquestracao.md`), lido sob demanda. |
 | `claude/agents/` | Os agentes no formato do Claude Code, gerados de `agentes/` por `executor/gerarAgentes.mjs`. Não edite. |
 | `padroes/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
 | `executor/` | O executor próprio da orquestração: o formato do plano e o validador, o gerador dos agentes, a chamada direta ao Gemini e ao OpenCode e os comandos que rodam um plano com o Gemini e o Claude, com revisão automática, retomam, aprovam e promovem o resultado. |
@@ -49,6 +50,8 @@ Precisa de Node 22+ e Git.
 
 2. Escreva no `~/alma/EU.md` quem você é, como trabalha e o idioma que quer. Ele fica fora do Git (o repositório é público) e, em conflito, vale mais que o `CLAUDE.md`.
 3. Ajuste o `CLAUDE.md` ao seu padrão, rode `npm test`, faça commit e push no seu fork.
+
+Use **um clone só**. O `instalar.mjs` liga o `~/.claude/CLAUDE.md` ao clone de onde você o rodou; abrir o Claude dentro de um segundo clone da alma faz o `CLAUDE.md` entrar duas vezes em toda mensagem (o importado e o do projeto). Trabalhe no clone que o instalador ligou, ou rode o instalador do clone que você quer manter e apague o outro.
 
 O instalador:
 

@@ -54,7 +54,15 @@ test("em implementação, roda com accept-edits, põe os arquivos no prompt e n�
     const argumentos = chamadas[0].argumentos;
     assert.equal(argumentos[argumentos.indexOf("--mode") + 1], "accept-edits");
     assert.match(argumentos[argumentos.indexOf("-p") + 1], /pode tocar[^\n]*\n- web\/tela\//);
-    assert.equal(chamadas[0].prazoEmMs, 1_800_000);
+    assert.equal(chamadas[0].prazoEmMs, 900_000);
+  }));
+
+test("o prazo padrão depende do modo: leitura 5 min, escrita 15 min", () =>
+  comRegistro(async (pasta, registro) => {
+    const { executar, chamadas } = executorFalso(sucesso);
+    await rodarNoAgy(leitura, { pasta, registro, executarProcesso: executar, lerStatus: async () => "" });
+    await rodarNoAgy(escrita, { pasta, registro, executarProcesso: executar, lerStatus: async () => "" });
+    assert.deepEqual(chamadas.map((pedido) => pedido.prazoEmMs), [300_000, 900_000]);
   }));
 
 test("em leitura, devolve os arquivos que mudaram sem pedido", () =>

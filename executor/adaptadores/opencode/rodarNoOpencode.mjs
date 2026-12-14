@@ -17,8 +17,8 @@ import { montarAmbiente } from "./montarAmbiente.mjs";
 import { montarArgumentos } from "./montarArgumentos.mjs";
 import { montarPromptDoOpencode } from "./montarPromptDoOpencode.mjs";
 import { PERFIL_PRIVADO } from "./perfisDoOpencode.mjs";
+import { PRAZO_DE_LEITURA_EM_MS } from "../comum/prazos.mjs";
 
-export const PRAZO_PADRAO_EM_MS = 600_000;
 const COTA_GRATIS_ACABOU = "Free usage limit reached";
 // No Windows um antivírus ou indexador pode segurar a pasta por instantes: tenta de novo antes de desistir.
 const OPCOES_DA_REMOCAO = Object.freeze({ recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -35,7 +35,7 @@ const OPCOES_DA_REMOCAO = Object.freeze({ recursive: true, force: true, maxRetri
  * @throws {ErroDePapelDeEscritaDoOpencode | ErroDeOpencodeNaoEncontrado | import("../comum/errosDoAdaptador.mjs").ErroDoAdaptador}
  */
 export async function rodarNoOpencode(parte, {
-  pasta, registro, prazoEmMs = PRAZO_PADRAO_EM_MS, comando, sinal,
+  pasta, registro, prazoEmMs = PRAZO_DE_LEITURA_EM_MS, comando, sinal,
   executarProcesso = rodarProcesso, lerStatus = lerStatusDaPasta,
   localizar = localizarOpencode, ambienteBase = process.env, perfil = PERFIL_PRIVADO,
 }) {

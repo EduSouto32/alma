@@ -11,11 +11,9 @@ import { lerStatusDaPasta } from "../comum/lerStatusDaPasta.mjs";
 import { montarArgumentos } from "./montarArgumentos.mjs";
 import { montarPrompt } from "../comum/montarPrompt.mjs";
 import { modoDoPapel } from "../comum/modoDoPapel.mjs";
+import { PRAZO_DE_ESCRITA_EM_MS, PRAZO_DE_LEITURA_EM_MS } from "../comum/prazos.mjs";
 import { rodarProcesso } from "../comum/rodarProcesso.mjs";
 import { validarRegistroForaDaPasta } from "../comum/validarRegistroForaDaPasta.mjs";
-
-// Só para o agente travado: uma parte que escreve tela ou caso de uso passa fácil de 10 minutos.
-export const PRAZO_PADRAO_EM_MS = 1_800_000;
 
 /**
  * @param {{ papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] }} parte
@@ -27,10 +25,11 @@ export const PRAZO_PADRAO_EM_MS = 1_800_000;
  * @throws {ErroDePrazoDoAdaptador | ErroDeSaidaDoAdaptador | ErroDeRespostaDoAdaptador}
  */
 export async function rodarNoAgy(parte, {
-  pasta, registro, prazoEmMs = PRAZO_PADRAO_EM_MS, comando = "agy", sinal,
+  pasta, registro, prazoEmMs, comando = "agy", sinal,
   executarProcesso = rodarProcesso, lerStatus = lerStatusDaPasta,
 }) {
   const modo = modoDoPapel(parte.papel);
+  const prazo = prazoEmMs ?? (modo === "leitura" ? PRAZO_DE_LEITURA_EM_MS : PRAZO_DE_ESCRITA_EM_MS);
   validarRegistroForaDaPasta(registro, pasta, "agy");
   const arquivoDoEsquema = `${registro}.esquema.json`;
   await writeFile(arquivoDoEsquema, JSON.stringify(ESQUEMA_DA_RESPOSTA));
@@ -38,13 +37,13 @@ export async function rodarNoAgy(parte, {
   const argumentos = montarArgumentos({ prompt: montarPrompt(parte, modo, AVISO_FIXO), modo, arquivoDoEsquema });
   const statusAntes = modo === "leitura" ? await lerStatus(pasta) : null;
 
-  const saida = await executarProcesso({ comando, argumentos, cwd: pasta, prazoEmMs, registro, sinal });
+  const saida = await executarProcesso({ comando, argumentos, cwd: pasta, prazoEmMs: prazo, registro, sinal });
 
   // Em leitura o --mode plan não impede escrita: o que mudou sem pedido vai no resultado e também no erro, se o agy falhou.
   const mudou = async () => (modo === "leitura" ? arquivosSemPedido(statusAntes, await lerStatus(pasta)) : []);
   let resposta;
   try {
-    resposta = interpretarSaida(saida, { registro, prazoEmMs });
+    resposta = interpretarSaida(saida, { registro, prazoEmMs: prazo });
   } catch (erro) {
     await anexarArquivosSemPedido(erro, mudou);
     throw erro;

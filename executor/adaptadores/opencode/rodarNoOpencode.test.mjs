@@ -242,7 +242,7 @@ test("falha ao ler o status depois do erro não esconde o erro original: a mensa
     );
   }));
 
-test("repassa o sinal e usa o prazo padrão de 600_000 ms", () =>
+test("repassa o sinal e usa o prazo padrão de 300_000 ms", () =>
   comRegistro(async (pasta, registro) => {
     const { executar, chamadas } = executorFalso(sucesso);
     const controle = new AbortController();
@@ -250,7 +250,7 @@ test("repassa o sinal e usa o prazo padrão de 600_000 ms", () =>
     assert.equal(chamadas[0].sinal.aborted, false);
     controle.abort();
     assert.equal(chamadas[0].sinal.aborted, true);
-    assert.equal(chamadas[0].prazoEmMs, 600_000);
+    assert.equal(chamadas[0].prazoEmMs, 300_000);
   }));
 
 test("cota grátis esgotada aborta na hora, mesmo com a mensagem partida em dois pedaços", () =>
