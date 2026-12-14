@@ -97,37 +97,9 @@ src/
 
 Revise a árvore de arquivos que você criou como se fosse o revisor mais exigente do time: responsabilidade única, camada certa, convenção mais recente, nomes claros, testes presentes. Se algo falha aqui, ainda não está pronto.
 
-## Fluxo de trabalho com agentes (vale em qualquer projeto)
+## Agentes
 
-**Por padrão, faça você mesmo.** Delegar custa mais do que economiza quando a tarefa é pequena. O orquestrador decide, divide e confere; quem lê muito e escreve volume são os agentes.
-
-- **Tarefa pequena** (poucos arquivos, poucas linhas, ajuste local, dúvida pontual): o orquestrador faz direto, sem plano, sem agente e sem chamada de IA externa.
-- **Tarefa de volume** (exploração ampla, tela nova, CRUD mecânico, testes comuns, documentação, refatoração mecânica): delegue ao Gemini, que não gasta o limite do Claude.
-- **Tarefa crítica** (regra de negócio, dados, fiscal, concorrência, integração, arquitetura, algo em que um erro perde dados): o próprio Claude faz, e passa pelo `revisor`.
-- **Entrega com três ou mais partes que mudam código** roda pelo executor da alma (`executar.mjs`), com plano em `~/memoria/<repo>/planos/<entrega>/plano.json`.
-
-Os agentes (`~/.claude/agents`): `explorador` (Haiku, só leitura; reserva do Gemini e do OpenCode), `implementador` (Sonnet), `testador` (Haiku, só testes), `revisor` (Sonnet, só aponta; o diff vai num arquivo). Um projeto pode ter os seus em `.claude/agents/`.
-
-O Gemini e o OpenCode não são agentes: chame-os direto, sem nenhum modelo no meio, sempre por este comando e nunca montando o CLI à mão:
-
-```
-node ~/alma/executor/chamar.mjs <gemini|opencode> --modo <leitura|implementacao|publico> --pasta <pasta> --tarefa <arquivo>
-```
-
-Grave a tarefa num arquivo fora do projeto, rode em segundo plano (os prazos são de 5 minutos para leitura e 15 para escrita) e em paralelo quando forem várias. A saída traz a resposta, o STATUS, os ARQUIVOS e o registro. `gemini --modo leitura` usa o Hydrogen e explora a pasta; `gemini --modo implementacao` usa o Neon, só em worktree próprio, e não roda build, testes nem git; `opencode --modo leitura` usa o modelo grátis, só lê (acha arquivo pelo nome, não busca conteúdo) e volta BLOQUEADO quando a cota grátis acaba; `opencode --modo publico` lê web ou clone público, sem dado privado.
-
-| Papel | Quem faz | Reserva |
-|---|---|---|
-| Explorar (abrir mais de 2 ou 3 arquivos) | `gemini` e `opencode`, leitura, em paralelo | `explorador` |
-| Front, CRUD, endpoint simples, testes comuns, doc, refatoração mecânica | `gemini`, implementação | `implementador` |
-| Back com regra de negócio, dados, fiscal, concorrência, integração ou arquitetura | `implementador` | não troca |
-| Testes em que um erro perde dados | `testador` | não troca |
-| Revisão do diff | `revisor` | não troca |
-| Direção, divisão, conferência; o pequeno e o sutil | o próprio orquestrador | — |
-
-O detalhe operacional (ondas, worktree por parte, cota e reserva, revisão e re-revisão, retomada, aprovação, promoção) está em `docs/orquestracao.md`; leia quando a entrega for grande.
-
-Duas coisas podem parar uma entrega, e é bom saber que podem: uma parte em `aguardando-revisao` espera o seu `aprovar.mjs`; e a cota, com os dois no limite, espera o seu `--seguir-no-limite` (ou a ordem para seguir).
+Por enquanto, não use subagentes próprios (explorador, implementador, testador, revisor), o Gemini nem o OpenCode, e não rode o executor: faça o trabalho direto. Estão desligados até o dono rever o custo deles.
 
 ## Sessões
 
