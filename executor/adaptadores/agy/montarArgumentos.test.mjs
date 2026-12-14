@@ -7,15 +7,16 @@ import { montarArgumentos } from "./montarArgumentos.mjs";
 
 const base = { prompt: "o prompt; $(x) \"q\"", arquivoDoEsquema: "esquema.json" };
 
-test("leitura usa --mode plan, com sandbox, json e esquema", () => {
+test("leitura usa o Hydrogen e --mode plan, com sandbox, json e esquema", () => {
   assert.deepEqual(montarArgumentos({ ...base, modo: "leitura" }), [
-    "-p", base.prompt, "--mode", "plan", "--sandbox", "--dangerously-skip-permissions",
+    "-p", base.prompt, "--model", "gemini-4-hydrogen-high", "--mode", "plan", "--sandbox", "--dangerously-skip-permissions",
     "--output-format", "json", "--json-schema", "esquema.json",
   ]);
 });
 
-test("implementação usa --mode accept-edits", () => {
+test("implementação usa o Neon e --mode accept-edits", () => {
   const argumentos = montarArgumentos({ ...base, modo: "implementacao" });
+  assert.equal(argumentos[argumentos.indexOf("--model") + 1], "gemini-4-neon-high");
   assert.equal(argumentos[argumentos.indexOf("--mode") + 1], "accept-edits");
 });
 

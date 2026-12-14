@@ -4,6 +4,7 @@
 // O agy só aceita o prompt como argumento (-p; por stdin só no modo stream-json). O Windows limita a linha de comando
 // a 32767 caracteres, medida depois de escapar aspas e barras, então o teto vale para a linha montada, não para o prompt.
 import { validarTamanhoDaLinha } from "../comum/validarTamanhoDaLinha.mjs";
+import { MODELO_DO_AGY } from "./modelosDoAgy.mjs";
 import { MODO_DO_AGY } from "./modosDoAgy.mjs";
 
 /** @param {{ prompt: string, modo: "leitura" | "implementacao", arquivoDoEsquema: string }} entrada @returns {string[]} */
@@ -11,6 +12,7 @@ export function montarArgumentos({ prompt, modo, arquivoDoEsquema }) {
   if (!Object.hasOwn(MODO_DO_AGY, modo)) throw new Error(`modo desconhecido: ${modo}`);
   const argumentos = [
     "-p", prompt,
+    "--model", MODELO_DO_AGY[modo],
     "--mode", MODO_DO_AGY[modo],
     "--sandbox",
     "--dangerously-skip-permissions",
