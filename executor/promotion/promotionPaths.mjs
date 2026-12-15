@@ -2,11 +2,11 @@
 import path from "node:path";
 import { LOGS_FOLDER } from "../execution/logPaths.mjs";
 
-export function promotionPaths(pastaDaExecucao) {
-  const folder = path.join(pastaDaExecucao, LOGS_FOLDER);
+export function promotionPaths(executionFolder) {
+  const folder = path.join(executionFolder, LOGS_FOLDER);
   return {
-    check: path.join(folder, "check-promocao.log"),
-    commit: path.join(folder, "promocao-commit.log"),
-    mensagem: path.join(folder, "promocao-mensagem.txt"),
+    check: path.join(folder, "check-promotion.log"),
+    commit: path.join(folder, "promotion-commit.log"),
+    message: path.join(folder, "promotion-message.txt"),
   };
 }

@@ -9,7 +9,7 @@ The yardstick is the `animate-screen` skill: the token scale (§2), timing rules
 
 ## 1. Match by use, never by the nearest number
 
-A value is not wrong because it is 20 ms away from a token. It is wrong when it **does not fit what the motion does**. Find the use from the selector, the component and the state (closing a modal, tooltip, badge, shake, hover), and only then pick the token whose documented use matches. A 300 ms modal close becomes `--mov-duracao-rapida` (150 ms) because both are "closing a modal", even with different numbers. If the use matches no token, leave it as is and record "no matching use".
+A value is not wrong because it is 20 ms away from a token. It is wrong when it **does not fit what the motion does**. Find the use from the selector, the component and the state (closing a modal, tooltip, badge, shake, hover), and only then pick the token whose documented use matches. A 300 ms modal close becomes `--mov-duration-fast` (150 ms) because both are "closing a modal", even with different numbers. If the use matches no token, leave it as is and record "no matching use".
 
 ## 2. What to sweep
 
@@ -44,9 +44,9 @@ Reading the CSS does not reveal lost specificity, trapped focus or a stroke that
 A numbered list, grouped by file, with the §3 defects first and only what must change:
 
 ```
-1. caminho/Painel.css:88 — closed, the panel still receives Tab — visibility: hidden at the end of the exit
-2. caminho/Modal.css:42 — close modal: 300ms → var(--mov-duracao-rapida) — closing is faster than opening (250ms)
-3. caminho/Lista.css:20 — stagger: 120ms → var(--mov-stagger) — 8 items × 120ms = 960ms, the last one looks late
+1. path/Panel.css:88 — closed, the panel still receives Tab — visibility: hidden at the end of the exit
+2. path/Modal.css:42 — close modal: 300ms → var(--mov-duration-fast) — closing is faster than opening (250ms)
+3. path/List.css:20 — stagger: 120ms → var(--mov-stagger) — 8 items × 120ms = 960ms, the last one looks late
 ```
 
 Each line gives the location, what is wrong **and why** (the use, not the number), and the fix. "No matching use" items go on a separate line. At the end, how many items change, and the verdict: **aligned** or **needs adjustment**. Close by offering to apply the fixes.

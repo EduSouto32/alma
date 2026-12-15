@@ -1,52 +1,52 @@
-// The roles of a plan part and who executes each one, as in the "Quem faz o quê" (who does what) table of CLAUDE.md.
+// The roles of a plan part and who executes each one, as in the table of who does what in docs/orchestration.md.
 // A change in the table changes here too.
 
 /**
- * revisaoObrigatoria: "an error loses data": the diff goes through the reviewer, no option.
- * divideComReserva: the role's parts alternate between the executor and the backup, even with quota to spare.
- * @typedef {{ executor: string, reserva: string | null, divideComReserva: boolean, escreve: boolean, revisaoObrigatoria: boolean, descricao: string }} Papel
- * @type {Readonly<Record<string, Papel>>}
+ * reviewRequired: "an error loses data": the diff goes through the reviewer, no option.
+ * splitWithBackup: the role's parts alternate between the executor and the backup, even with quota to spare.
+ * @typedef {{ executor: string, backup: string | null, splitWithBackup: boolean, writes: boolean, reviewRequired: boolean, description: string }} Role
+ * @type {Readonly<Record<string, Role>>}
  */
 export const ROLES = Object.freeze({
-  explorar: {
+  explore: {
     executor: "gemini",
-    reserva: "opencode",
-    divideComReserva: true,
-    escreve: false,
-    revisaoObrigatoria: false,
-    descricao: "explore the code, read-only",
+    backup: "opencode",
+    splitWithBackup: true,
+    writes: false,
+    reviewRequired: false,
+    description: "explore the code, read-only",
   },
   front: {
     executor: "gemini",
-    reserva: "implementer",
-    divideComReserva: false,
-    escreve: true,
-    revisaoObrigatoria: false,
-    descricao: "screen, component, screen state",
+    backup: "implementer",
+    splitWithBackup: false,
+    writes: true,
+    reviewRequired: false,
+    description: "screen, component, screen state",
   },
-  mecanico: {
+  mechanical: {
     executor: "gemini",
-    reserva: "implementer",
-    divideComReserva: false,
-    escreve: true,
-    revisaoObrigatoria: false,
-    descricao: "CRUD, simple endpoint, common tests, documentation, mechanical refactoring",
+    backup: "implementer",
+    splitWithBackup: false,
+    writes: true,
+    reviewRequired: false,
+    description: "CRUD, simple endpoint, common tests, documentation, mechanical refactoring",
   },
-  regra: {
+  rule: {
     executor: "implementer",
-    reserva: null,
-    divideComReserva: false,
-    escreve: true,
-    revisaoObrigatoria: true,
-    descricao: "back end with business rules, data, tax (fiscal), concurrency, integration or architecture",
+    backup: null,
+    splitWithBackup: false,
+    writes: true,
+    reviewRequired: true,
+    description: "back end with business rules, data, tax (fiscal), concurrency, integration or architecture",
   },
-  "testes-de-dados": {
+  "data-tests": {
     executor: "tester",
-    reserva: null,
-    divideComReserva: false,
-    escreve: true,
-    revisaoObrigatoria: true,
-    descricao: "code tests where an error loses data",
+    backup: null,
+    splitWithBackup: false,
+    writes: true,
+    reviewRequired: true,
+    description: "code tests where an error loses data",
   },
 });
 

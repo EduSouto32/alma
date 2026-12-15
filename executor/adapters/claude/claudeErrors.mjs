@@ -6,7 +6,7 @@ export class ClaudeFailureError extends AdapterError {
   constructor(subtype, log) {
     super(`claude exited with an error (${subtype}); log at ${log}`);
     this.subtype = subtype;
-    this.registro = log;
+    this.logFile = log;
   }
 }
 

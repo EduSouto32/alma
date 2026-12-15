@@ -36,7 +36,7 @@ export function pathsOverlap(a, b) {
 }
 
 /**
- * Does the item of `arquivos` cover the path? The item covers itself and everything below it, with or without a "/" at the end.
+ * Does the item of `files` cover the path? The item covers itself and everything below it, with or without a "/" at the end.
  * Same case-insensitive comparison as pathsOverlap. The root (".", "") covers nothing.
  */
 export function pathCovers(item, filePath) {

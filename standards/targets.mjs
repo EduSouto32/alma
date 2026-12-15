@@ -1,5 +1,5 @@
 // Where each thing lives: the soul-agents (this repository) and the place of each AI agent on the machine.
-// New agent on the machine? Add a line to `destinos`; the rest of the script already takes care of it.
+// New agent on the machine? Add a line to `destinations`; the rest of the script already takes care of it.
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,47 +18,51 @@ export function appsDataFolder(platform, environment, home) {
 }
 
 /** Every path the sync and the installer use, from the soul-agents, the home and the apps data folder. */
-export function locationsOf({ soulAgents, casa, dadosDosApps }) {
-  const claudeForaDoOrca = join(casa, ".claude");
-  const pastaDeGanchos = join(claudeForaDoOrca, "hooks");
+export function locationsOf({ soulAgents, home, appData }) {
+  const claudeOutsideOrca = join(home, ".claude");
+  const hooksFolder = join(claudeOutsideOrca, "hooks");
   return {
     soulAgents,
-    casa,
+    home,
     /** The standard: the single source of everything the agents read. */
-    fonte: join(soulAgents, "CLAUDE.md"),
+    source: join(soulAgents, "CLAUDE.md"),
     /** What belongs only to whoever uses this soul-agents (outside Git), and the template it is born from. */
-    eu: join(soulAgents, "EU.md"),
-    modeloDoEu: join(soulAgents, "OWNER.example.md"),
+    ownerFile: join(soulAgents, "OWNER.md"),
+    /** Its name before the rename to English; the sync moves it to ownerFile. */
+    legacyOwnerFile: join(soulAgents, "EU.md"),
+    ownerTemplate: join(soulAgents, "OWNER.example.md"),
     /** Only the agent whose folder exists (is installed) receives a copy. */
-    destinos: [
-      { agente: "Codex", pasta: join(casa, ".codex"), arquivo: "AGENTS.md" },
-      { agente: "Gemini and Antigravity", pasta: join(casa, ".gemini"), arquivo: "GEMINI.md" },
-      { agente: "GitHub Copilot", pasta: join(casa, ".copilot"), arquivo: "copilot-instructions.md" },
-      { agente: "Qwen Code", pasta: join(casa, ".qwen"), arquivo: "QWEN.md" },
-      { agente: "Cursor", pasta: join(casa, ".cursor"), arquivo: "AGENTS.md" },
-      { agente: "Windsurf", pasta: join(casa, ".codeium", "windsurf", "memories"), arquivo: "global_rules.md" },
+    destinations: [
+      { agent: "Codex", folder: join(home, ".codex"), file: "AGENTS.md" },
+      { agent: "Gemini and Antigravity", folder: join(home, ".gemini"), file: "GEMINI.md" },
+      { agent: "GitHub Copilot", folder: join(home, ".copilot"), file: "copilot-instructions.md" },
+      { agent: "Qwen Code", folder: join(home, ".qwen"), file: "QWEN.md" },
+      { agent: "Cursor", folder: join(home, ".cursor"), file: "AGENTS.md" },
+      { agent: "Windsurf", folder: join(home, ".codeium", "windsurf", "memories"), file: "global_rules.md" },
     ],
     /** Claude account profiles in Orca: each one has its own configuration folder. */
-    perfisDoOrca: join(dadosDosApps, "orca", "claude-profiles"),
+    orcaProfiles: join(appData, "orca", "claude-profiles"),
     /** Claude Code outside Orca. */
-    claudeForaDoOrca,
-    agentesDoClaude: join(soulAgents, "claude", "agents"),
+    claudeOutsideOrca,
+    claudeAgents: join(soulAgents, "claude", "agents"),
     /**
      * The soul-agents skills, linked into the skills folder of each installed agent. The Orca profiles inherit the Claude one.
      */
     skills: {
-      daAlma: join(soulAgents, "skills"),
-      pastas: [
-        join(claudeForaDoOrca, "skills"),
-        join(casa, ".codex", "skills"),
-        join(casa, ".gemini", "skills"),
-        join(casa, ".copilot", "skills"),
+      ofSoulAgents: join(soulAgents, "skills"),
+      folders: [
+        join(claudeOutsideOrca, "skills"),
+        join(home, ".codex", "skills"),
+        join(home, ".gemini", "skills"),
+        join(home, ".copilot", "skills"),
       ],
     },
     /** The shared memory of all agents on this machine: one folder per repository. */
-    sharedMemory: join(casa, "memoria"),
+    sharedMemory: join(home, "memory"),
+    /** Its name before the rename to English; the sync moves it to sharedMemory. */
+    legacySharedMemory: join(home, "memoria"),
     /** Hooks installed here and carried to every Orca profile. */
-    pastaDeGanchos,
+    hooksFolder,
     script: join(soulAgents, "standards", "sync.mjs"),
   };
 }
@@ -66,5 +70,5 @@ export function locationsOf({ soulAgents, casa, dadosDosApps }) {
 /** This machine's locations. */
 export function machineLocations() {
   const home = homedir();
-  return locationsOf({ soulAgents: SOUL_AGENTS, casa: home, dadosDosApps: appsDataFolder(process.platform, process.env, home) });
+  return locationsOf({ soulAgents: SOUL_AGENTS, home, appData: appsDataFolder(process.platform, process.env, home) });
 }

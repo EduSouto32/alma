@@ -23,23 +23,23 @@ function readPath(environment) {
 /**
  * @param {{
  *   pathEnv?: string,
- *   ambiente?: NodeJS.ProcessEnv,
- *   plataforma?: string,
- *   ehExecutavel?: (filePath: string) => boolean,
+ *   env?: NodeJS.ProcessEnv,
+ *   platform?: string,
+ *   isExecutable?: (filePath: string) => boolean,
  * }} [options]
  * @returns {string | null}
  */
 export function findOpencode({
   pathEnv,
-  ambiente = process.env,
-  plataforma = process.platform,
-  ehExecutavel,
+  env = process.env,
+  platform = process.platform,
+  isExecutable,
 } = {}) {
-  const isWindows = plataforma === "win32";
-  const pathValue = pathEnv ?? readPath(ambiente);
+  const isWindows = platform === "win32";
+  const pathValue = pathEnv ?? readPath(env);
   if (!pathValue) return null;
 
-  const verify = ehExecutavel ?? ((filePath) => isExecutableOnDisk(filePath, isWindows));
+  const verify = isExecutable ?? ((filePath) => isExecutableOnDisk(filePath, isWindows));
   const systemPath = isWindows ? path.win32 : path.posix;
   const separator = isWindows ? ";" : ":";
 

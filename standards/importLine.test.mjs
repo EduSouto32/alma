@@ -14,22 +14,22 @@ test("soul-agents outside the user's folder is imported through the full path, w
 });
 
 test("a CLAUDE.md that does not exist gets only the import", () => {
-  assert.deepEqual(withImportLine(null, "@~/soul-agents/CLAUDE.md"), { texto: "@~/soul-agents/CLAUDE.md\n", mudou: true });
+  assert.deepEqual(withImportLine(null, "@~/soul-agents/CLAUDE.md"), { text: "@~/soul-agents/CLAUDE.md\n", changed: true });
 });
 
 test("the old import, from before soul-agents, is replaced without touching the rest", () => {
-  const { texto, mudou } = withImportLine("@~/.claude/CLAUDE.md\n\nOnly in this account: answer briefly.\n", "@~/soul-agents/CLAUDE.md");
-  assert.equal(mudou, true);
-  assert.equal(texto, "@~/soul-agents/CLAUDE.md\n\nOnly in this account: answer briefly.\n");
+  const { text, changed } = withImportLine("@~/.claude/CLAUDE.md\n\nOnly in this account: answer briefly.\n", "@~/soul-agents/CLAUDE.md");
+  assert.equal(changed, true);
+  assert.equal(text, "@~/soul-agents/CLAUDE.md\n\nOnly in this account: answer briefly.\n");
 });
 
 test("a hand-written CLAUDE.md gets the import at the top and stays whole", () => {
-  const { texto } = withImportLine("# Minhas regras\n", "@~/soul-agents/CLAUDE.md");
-  assert.equal(texto, "@~/soul-agents/CLAUDE.md\n\n# Minhas regras\n");
+  const { text } = withImportLine("# My rules\n", "@~/soul-agents/CLAUDE.md");
+  assert.equal(text, "@~/soul-agents/CLAUDE.md\n\n# My rules\n");
 });
 
 test("changes nothing when the import is already there, even with CRLF", () => {
-  assert.equal(withImportLine("@~/soul-agents/CLAUDE.md\r\n", "@~/soul-agents/CLAUDE.md").mudou, false);
+  assert.equal(withImportLine("@~/soul-agents/CLAUDE.md\r\n", "@~/soul-agents/CLAUDE.md").changed, false);
 });
 
 test("recognizes a CLAUDE.md that already imports the standard, by the current import or an old one", () => {

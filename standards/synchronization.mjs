@@ -8,41 +8,47 @@ import { syncMemory } from "./sharedMemory.mjs";
 import { claudeFolders, syncProfiles } from "./claudeProfiles.mjs";
 import { syncSkills } from "./skills.mjs";
 import { isWorktree } from "./worktree.mjs";
+import { renameLegacy } from "./renameLegacy.mjs";
 
 /**
- * @returns {{ recusa: string | null, avisos: string[] }} why it did not sync, or what changed (one sentence per item)
+ * @returns {{ refusal: string | null, warnings: string[] }} why it did not sync, or what changed (one sentence per item)
  */
-export function sincronizar(locations) {
+export function synchronize(locations) {
   if (isWorktree(locations.soulAgents)) {
-    return { recusa: `${locations.soulAgents} is a worktree; sync from the soul-agents main folder.`, avisos: [] };
+    return { refusal: `${locations.soulAgents} is a worktree; sync from the soul-agents main folder.`, warnings: [] };
   }
-  const source = readFileSync(locations.fonte, "utf8");
+  const source = readFileSync(locations.source, "utf8");
   if (!sufficientSource(source)) {
-    return { recusa: `${locations.fonte} is empty or too short; nothing was synced. Check the file.`, avisos: [] };
+    return { refusal: `${locations.source} is empty or too short; nothing was synced. Check the file.`, warnings: [] };
   }
 
+  const renamed = [
+    renameLegacy(locations.legacyOwnerFile, locations.ownerFile),
+    renameLegacy(locations.legacySharedMemory, locations.sharedMemory),
+  ].filter((message) => message !== null);
   const owner = ensureOwner(locations);
-  const standard = withOwner(source, readOrNothing(locations.eu));
-  const avisos = [
+  const standard = withOwner(source, readOrNothing(locations.ownerFile));
+  const warnings = [
+    ...renamed,
     ...(owner ? [owner] : []),
-    ...syncCopies(locations.destinos, standard),
+    ...syncCopies(locations.destinations, standard),
     ...syncSkills(locations.skills),
     ...syncProfiles({
-      foraDoOrca: locations.claudeForaDoOrca,
-      perfisDoOrca: locations.perfisDoOrca,
-      agentesGlobais: locations.agentesDoClaude,
+      outsideOrca: locations.claudeOutsideOrca,
+      orcaProfiles: locations.orcaProfiles,
+      globalAgents: locations.claudeAgents,
       script: locations.script,
-      pastaDeGanchos: locations.pastaDeGanchos,
-      importacao: importLineOf(locations.fonte, locations.casa),
+      hooksFolder: locations.hooksFolder,
+      importLine: importLineOf(locations.source, locations.home),
     }),
-    ...syncMemory({ claudeFolders: claudeFolders(locations.claudeForaDoOrca, locations.perfisDoOrca), sharedMemory: locations.sharedMemory }),
+    ...syncMemory({ claudeFolders: claudeFolders(locations.claudeOutsideOrca, locations.orcaProfiles), sharedMemory: locations.sharedMemory }),
   ];
-  return { recusa: null, avisos };
+  return { refusal: null, warnings };
 }
 
-/** Whoever has just cloned gets an EU.md from the template. An EU.md that already exists belongs to the person: it is never touched. */
-function ensureOwner({ eu, modeloDoEu }) {
-  if (existsSync(eu) || !existsSync(modeloDoEu)) return null;
-  copyFileSync(modeloDoEu, eu);
-  return `created ${eu} from the template: write in it who you are and how you work`;
+/** Whoever has just cloned gets an OWNER.md from the template. An OWNER.md that already exists belongs to the person: it is never touched. */
+function ensureOwner({ ownerFile, ownerTemplate }) {
+  if (existsSync(ownerFile) || !existsSync(ownerTemplate)) return null;
+  copyFileSync(ownerTemplate, ownerFile);
+  return `created ${ownerFile} from the template: write in it who you are and how you work`;
 }

@@ -7,17 +7,17 @@ import { validateLineSize } from "../shared/validateLineSize.mjs";
 import { AGY_MODEL } from "./agyModels.mjs";
 import { AGY_MODE } from "./agyModes.mjs";
 
-/** @param {{ prompt: string, modo: "leitura" | "implementacao", arquivoDoEsquema: string }} input @returns {string[]} */
-export function buildArguments({ prompt, modo, arquivoDoEsquema }) {
-  if (!Object.hasOwn(AGY_MODE, modo)) throw new Error(`unknown mode: ${modo}`);
+/** @param {{ prompt: string, mode: "read" | "implement", schemaFile: string }} input @returns {string[]} */
+export function buildArguments({ prompt, mode, schemaFile }) {
+  if (!Object.hasOwn(AGY_MODE, mode)) throw new Error(`unknown mode: ${mode}`);
   const args = [
     "-p", prompt,
-    "--model", AGY_MODEL[modo],
-    "--mode", AGY_MODE[modo],
+    "--model", AGY_MODEL[mode],
+    "--mode", AGY_MODE[mode],
     "--sandbox",
     "--dangerously-skip-permissions",
     "--output-format", "json",
-    "--json-schema", arquivoDoEsquema,
+    "--json-schema", schemaFile,
   ];
   validateLineSize("agy", args);
   return args;

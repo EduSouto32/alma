@@ -11,6 +11,6 @@ test("recognizes .env, keys and certificates, in any folder and case", () => {
 });
 
 test("lets the versioned .env templates and names that only look similar pass", () => {
-  const ordinary = [".env.example", "api/.env.sample", ".env.template", "src/environment.ts", "docs/.envrc.md", "id_rsa.pub", "chave.ts"];
+  const ordinary = [".env.example", "api/.env.sample", ".env.template", "src/environment.ts", "docs/.envrc.md", "id_rsa.pub", "key.ts"];
   for (const filePath of ordinary) assert.equal(looksLikeSecretFile(filePath), false, filePath);
 });

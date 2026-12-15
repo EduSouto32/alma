@@ -3,24 +3,24 @@ import { test } from "node:test";
 import { TEXT_LIMITS } from "./reviewSchema.mjs";
 import { normalizeReview } from "./normalizeReview.mjs";
 
-const finding = { arquivo: "a.js", linha: 2, defeito: "d", correcao: "c", bloqueia: true };
+const finding = { file: "a.js", line: 2, defect: "d", fix: "c", blocks: true };
 
 test("line breaks become spaces and the ends are trimmed", () => {
-  const r = normalizeReview({ veredito: "FALHOU", achados: [{ ...finding, defeito: " a\n- b\r\n c ", arquivo: "x\ny" }], naoConferido: "p\nq" });
-  assert.equal(r.achados[0].defeito, "a - b c");
-  assert.equal(r.achados[0].arquivo, "x y");
-  assert.equal(r.naoConferido, "p q");
+  const r = normalizeReview({ verdict: "FAILED", findings: [{ ...finding, defect: " a\n- b\r\n c ", file: "x\ny" }], notChecked: "p\nq" });
+  assert.equal(r.findings[0].defect, "a - b c");
+  assert.equal(r.findings[0].file, "x y");
+  assert.equal(r.notChecked, "p q");
 });
 
 test("at the exact limit the text stays; one character more is cut with an ellipsis, within the limit", () => {
-  const exact = "a".repeat(TEXT_LIMITS.defeito);
-  assert.equal(normalizeReview({ veredito: "FALHOU", achados: [{ ...finding, defeito: exact }], naoConferido: "" }).achados[0].defeito, exact);
-  const cut = normalizeReview({ veredito: "FALHOU", achados: [{ ...finding, defeito: exact + "b" }], naoConferido: "" }).achados[0].defeito;
-  assert.equal(cut.length, TEXT_LIMITS.defeito);
+  const exact = "a".repeat(TEXT_LIMITS.defect);
+  assert.equal(normalizeReview({ verdict: "FAILED", findings: [{ ...finding, defect: exact }], notChecked: "" }).findings[0].defect, exact);
+  const cut = normalizeReview({ verdict: "FAILED", findings: [{ ...finding, defect: exact + "b" }], notChecked: "" }).findings[0].defect;
+  assert.equal(cut.length, TEXT_LIMITS.defect);
   assert.ok(cut.endsWith("…"));
 });
 
-test("keeps linha, bloqueia and veredito", () => {
-  const r = normalizeReview({ veredito: "FALHOU", achados: [{ ...finding, linha: null, bloqueia: false }], naoConferido: "" });
-  assert.deepEqual([r.veredito, r.achados[0].linha, r.achados[0].bloqueia], ["FALHOU", null, false]);
+test("keeps line, blocks and verdict", () => {
+  const r = normalizeReview({ verdict: "FAILED", findings: [{ ...finding, line: null, blocks: false }], notChecked: "" });
+  assert.deepEqual([r.verdict, r.findings[0].line, r.findings[0].blocks], ["FAILED", null, false]);
 });

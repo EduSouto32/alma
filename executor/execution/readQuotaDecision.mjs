@@ -9,7 +9,7 @@ const run = promisify(execFile);
 const TIMEOUT_MS = 60_000;
 const QUOTA_SCRIPT = fileURLToPath(new URL("../../standards/quota.mjs", import.meta.url));
 
-/** @returns {Promise<string>} "normal", "gemini-no-limite", "claude-no-limite" or "os-dois-no-limite" */
+/** @returns {Promise<string>} "normal", "gemini-at-limit", "claude-at-limit" or "both-at-limit" */
 export async function readQuotaDecision() {
   try {
     const { stdout } = await run(process.execPath, [QUOTA_SCRIPT], {

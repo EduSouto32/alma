@@ -2,16 +2,16 @@
 import { WorktreeError } from "./worktreeError.mjs";
 
 export class PartOutOfScopeError extends WorktreeError {
-  /** @param {{ foraDoEscopo: string[], segredos: string[], modosProibidos?: string[] }} caminhos */
-  constructor({ foraDoEscopo, segredos, modosProibidos = [] }) {
+  /** @param {{ outOfScope: string[], secrets: string[], forbiddenModes?: string[] }} filePaths */
+  constructor({ outOfScope, secrets, forbiddenModes = [] }) {
     const parts = [];
-    if (foraDoEscopo.length > 0) parts.push(`outside the part's files: ${foraDoEscopo.join(", ")}`);
-    if (segredos.length > 0) parts.push(`secret files: ${segredos.join(", ")}`);
-    if (modosProibidos.length > 0) parts.push(`symlink or nested repository: ${modosProibidos.join(", ")}`);
+    if (outOfScope.length > 0) parts.push(`outside the part's files: ${outOfScope.join(", ")}`);
+    if (secrets.length > 0) parts.push(`secret files: ${secrets.join(", ")}`);
+    if (forbiddenModes.length > 0) parts.push(`symlink or nested repository: ${forbiddenModes.join(", ")}`);
     super(`the part changed paths it may not (${parts.join("; ")})`);
     this.name = "PartOutOfScopeError";
-    this.foraDoEscopo = foraDoEscopo;
-    this.segredos = segredos;
-    this.modosProibidos = modosProibidos;
+    this.outOfScope = outOfScope;
+    this.secrets = secrets;
+    this.forbiddenModes = forbiddenModes;
   }
 }

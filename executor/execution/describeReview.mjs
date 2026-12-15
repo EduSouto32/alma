@@ -3,14 +3,14 @@
 
 /**
  * @param {string} title e.g.: "review", "re-review"
- * @param {{ veredito: string, achados: { arquivo: string, linha: number | null, defeito: string, bloqueia: boolean }[], naoConferido: string }} revisao
+ * @param {{ verdict: string, findings: { file: string, line: number | null, defect: string, blocks: boolean }[], notChecked: string }} review
  */
-export function describeReview(title, { veredito, achados, naoConferido }) {
-  const lines = [`${title}: ${veredito}`];
-  for (const { arquivo, linha, defeito, bloqueia } of achados) {
-    const place = linha === null || linha === undefined ? arquivo : `${arquivo}:${linha}`;
-    lines.push(`- ${bloqueia ? "" : "observation: "}${place} ${defeito}`);
+export function describeReview(title, { verdict, findings, notChecked }) {
+  const lines = [`${title}: ${verdict}`];
+  for (const { file, line, defect, blocks } of findings) {
+    const place = line === null || line === undefined ? file : `${file}:${line}`;
+    lines.push(`- ${blocks ? "" : "observation: "}${place} ${defect}`);
   }
-  if (typeof naoConferido === "string" && naoConferido.trim() !== "") lines.push(`not checked: ${naoConferido.trim()}`);
+  if (typeof notChecked === "string" && notChecked.trim() !== "") lines.push(`not checked: ${notChecked.trim()}`);
   return lines.join("\n");
 }

@@ -7,24 +7,24 @@ import { buildAgentJson } from "./buildAgentJson.mjs";
 import { buildPermissionRules } from "./buildPermissionRules.mjs";
 
 /**
- * @param {{ agente: import("../../agents/validateAgent.mjs").Agente, esquema: object, caminhoDoPadrao: string, check?: string }} input
+ * @param {{ agent: import("../../agents/validateAgent.mjs").Agent, schema: object, standardPath: string, check?: string }} input
  * @returns {string[]}
  */
-export function buildClaudeArguments({ agente, esquema, caminhoDoPadrao, check }) {
-  const ferramentas = claudeTools(agente);
+export function buildClaudeArguments({ agent, schema, standardPath, check }) {
+  const tools = claudeTools(agent);
   const args = [
     "-p",
     "--restricted",
     "--strict-mcp-config",
     "--setting-sources", "",
     "--permission-mode", "default",
-    "--agents", buildAgentJson(agente),
-    "--agent", agente.nome,
-    "--tools", [...ferramentas, "StructuredOutput"].join(","),
-    "--allowedTools", ...buildPermissionRules({ ferramentas, check }),
-    "--append-system-prompt-file", caminhoDoPadrao,
+    "--agents", buildAgentJson(agent),
+    "--agent", agent.name,
+    "--tools", [...tools, "StructuredOutput"].join(","),
+    "--allowedTools", ...buildPermissionRules({ tools, check }),
+    "--append-system-prompt-file", standardPath,
     "--output-format", "json",
-    "--json-schema", JSON.stringify(esquema),
+    "--json-schema", JSON.stringify(schema),
     "--no-session-persistence",
   ];
   validateLineSize("claude", args);

@@ -1,7 +1,7 @@
 // The default commit message for the promotion: the plan's goal and the list of parts. Pure function.
 
-/** @param {{ id: string, objetivo: string, partes: { id: string, papel: string }[] }} registro */
-export function buildPromotionMessage({ id, objetivo, partes }) {
-  const lines = partes.map((part) => `- ${part.id} (${part.papel})`);
-  return `${objetivo.trim()}\n\nParts of execution ${id}:\n${lines.join("\n")}\n`;
+/** @param {{ id: string, objective: string, parts: { id: string, role: string }[] }} record */
+export function buildPromotionMessage({ id, objective, parts }) {
+  const lines = parts.map((part) => `- ${part.id} (${part.role})`);
+  return `${objective.trim()}\n\nParts of execution ${id}:\n${lines.join("\n")}\n`;
 }

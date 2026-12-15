@@ -9,7 +9,7 @@ import { ExecutionError } from "./executionError.mjs";
 import { LOCK_FILE } from "./lockExecution.mjs";
 
 let folder;
-before(async () => { folder = await mkdtemp(path.join(tmpdir(), "com-trava-")); });
+before(async () => { folder = await mkdtemp(path.join(tmpdir(), "with-lock-")); });
 after(() => rm(folder, { recursive: true, force: true }));
 
 test("holds the lock during the step, releases it at the end and returns the result", async () => {
@@ -23,13 +23,13 @@ test("holds the lock during the step, releases it at the end and returns the res
 });
 
 test("the step's error propagates and the lock is released anyway", async () => {
-  await assert.rejects(withLockedExecution(folder, async () => { throw new RangeError("deu ruim"); }), RangeError);
+  await assert.rejects(withLockedExecution(folder, async () => { throw new RangeError("went wrong"); }), RangeError);
   assert.equal(existsSync(path.join(folder, LOCK_FILE)), false);
 });
 
 test("the lock of a live process refuses and the step does not run", async () => {
   const lockPath = path.join(folder, LOCK_FILE);
-  await writeFile(lockPath, JSON.stringify({ pid: process.pid, instante: new Date().toISOString(), token: "outro" }));
+  await writeFile(lockPath, JSON.stringify({ pid: process.pid, instant: new Date().toISOString(), token: "other" }));
   let ran = false;
   await assert.rejects(withLockedExecution(folder, async () => { ran = true; }), ExecutionError);
   assert.equal(ran, false);
@@ -66,11 +66,11 @@ test("a failure to release the lock becomes a warning and the step's original er
 });
 
 test("an execution that does not exist is refused with its name and folder, without running the step or creating anything", async () => {
-  const absent = path.join(folder, "nao-existe");
+  const absent = path.join(folder, "does-not-exist");
   let ran = false;
   await assert.rejects(
     withLockedExecution(absent, async () => { ran = true; }),
-    (error) => error instanceof ExecutionError && error.message === `execution nao-existe does not exist in ${folder}`,
+    (error) => error instanceof ExecutionError && error.message === `execution does-not-exist does not exist in ${folder}`,
   );
   assert.equal(ran, false);
   assert.equal(existsSync(absent), false);

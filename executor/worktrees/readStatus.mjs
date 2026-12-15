@@ -1,13 +1,13 @@
 // Splits the output of `git status --porcelain --ignored` into real changes and ignored files ("!!"). Pure function.
 
-/** @returns {{ mudancas: string[], ignorados: string[] }} mudancas with the code ("?? x"); ignorados with the path only */
+/** @returns {{ changes: string[], ignored: string[] }} changes with the code ("?? x"); ignored with the path only */
 export function readStatus(text) {
-  const mudancas = [];
-  const ignorados = [];
+  const changes = [];
+  const ignored = [];
   for (const line of text.split(/\r?\n/)) {
     if (line.trim() === "") continue;
-    if (line.startsWith("!! ")) ignorados.push(line.slice(3));
-    else mudancas.push(line);
+    if (line.startsWith("!! ")) ignored.push(line.slice(3));
+    else changes.push(line);
   }
-  return { mudancas, ignorados };
+  return { changes, ignored };
 }

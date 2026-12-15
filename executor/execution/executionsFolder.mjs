@@ -1,8 +1,8 @@
-// Where a repository's executions live: <parent>/<repo>.execucoes, sibling of <repo>.worktrees. Pure function.
+// Where a repository's executions live: <parent>/<repo>.executions, sibling of <repo>.worktrees. Pure function.
 import path from "node:path";
 
-/** @param {string} raizDoRepo */
-export function executionsFolder(raizDoRepo) {
-  const root = path.resolve(raizDoRepo);
-  return path.join(path.dirname(root), `${path.basename(root)}.execucoes`);
+/** @param {string} repoRoot */
+export function executionsFolder(repoRoot) {
+  const root = path.resolve(repoRoot);
+  return path.join(path.dirname(root), `${path.basename(root)}.executions`);
 }

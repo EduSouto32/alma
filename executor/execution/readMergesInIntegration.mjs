@@ -5,18 +5,18 @@ import { runGit } from "../worktrees/runGit.mjs";
 import { partMergeMessage } from "./mergeMessage.mjs";
 
 /**
- * @param {{ raizDoRepo: string, base: string, branchDaIntegracao: string, idsDasPartes: string[], git?: typeof runGit }} dados
+ * @param {{ repoRoot: string, base: string, integrationBranch: string, partIds: string[], git?: typeof runGit }} data
  * @returns {Promise<Set<string>>} the ids of the parts with a merge commit in base..integration
  */
-export async function readMergesInIntegration({ raizDoRepo, base, branchDaIntegracao, idsDasPartes, git = runGit }) {
+export async function readMergesInIntegration({ repoRoot, base, integrationBranch, partIds, git = runGit }) {
   const output = await git(
-    ["log", "--first-parent", "--merges", "--format=%ae%x09%s", `${base}..refs/heads/${branchDaIntegracao}`, "--"],
-    { cwd: raizDoRepo },
+    ["log", "--first-parent", "--merges", "--format=%ae%x09%s", `${base}..refs/heads/${integrationBranch}`, "--"],
+    { cwd: repoRoot },
   );
   const subjects = new Set();
   for (const line of output.split("\n")) {
     const [email, ...subject] = line.split("\t");
     if (email === SOUL_AGENTS_EMAIL) subjects.add(subject.join("\t"));
   }
-  return new Set(idsDasPartes.filter((id) => subjects.has(partMergeMessage(id))));
+  return new Set(partIds.filter((id) => subjects.has(partMergeMessage(id))));
 }

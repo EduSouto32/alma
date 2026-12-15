@@ -13,19 +13,19 @@ A section that opens and closes in place, pushing the content below without chan
 
 The header is a button that controls a region labeled by it:
 ```html
-<div class="acordeao__item" data-open="false">
+<div class="accordion__item" data-open="false">
   <h2>
-    <button type="button" class="acordeao__gatilho"
-            aria-expanded="false" aria-controls="painel-frete"
-            id="titulo-frete">
-      Frete e prazo
-      <svg class="acordeao__chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">...</svg>
+    <button type="button" class="accordion__trigger"
+            aria-expanded="false" aria-controls="panel-shipping"
+            id="shipping-title">
+      Shipping e timeout
+      <svg class="accordion__chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">...</svg>
     </button>
   </h2>
-  <div class="acordeao__trilho">
-    <div class="acordeao__regiao" role="region"
-         id="painel-frete" aria-labelledby="titulo-frete" inert>
-      <div class="acordeao__conteudo">...</div>
+  <div class="accordion__track">
+    <div class="accordion__region" role="region"
+         id="panel-shipping" aria-labelledby="shipping-title" inert>
+      <div class="accordion__content">...</div>
     </div>
   </div>
 </div>
@@ -42,38 +42,38 @@ The header is a button that controls a region labeled by it:
 Animate the grid row, not a pixel height. The grid is the track, which has the region as its only child; on the item itself, the title would occupy the animated row and the region would never collapse:
 
 ```css
-.acordeao__trilho {
+.accordion__track {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows var(--mov-duracao-base) var(--mov-ease-suave);
+  transition: grid-template-rows var(--mov-duration-base) var(--mov-ease-soft);
 }
-.acordeao__item[data-open="true"] .acordeao__trilho {
+.accordion__item[data-open="true"] .accordion__track {
   grid-template-rows: 1fr;
 }
-.acordeao__regiao {
+.accordion__region {
   overflow: hidden;
   min-height: 0;
 }
-.acordeao__conteudo {
+.accordion__content {
   opacity: 0;
-  transition: opacity var(--mov-duracao-rapida) var(--mov-ease-padrao);
+  transition: opacity var(--mov-duration-fast) var(--mov-ease-standard);
 }
-.acordeao__item[data-open="true"] .acordeao__conteudo {
+.accordion__item[data-open="true"] .accordion__content {
   opacity: 1;
 }
-.acordeao__chevron {
-  transition: transform var(--mov-duracao-base) var(--mov-ease-suave);
+.accordion__chevron {
+  transition: transform var(--mov-duration-base) var(--mov-ease-soft);
 }
-.acordeao__item[data-open="true"] .acordeao__chevron {
+.accordion__item[data-open="true"] .accordion__chevron {
   transform: rotate(180deg);
 }
 ```
 
 - `grid-template-rows` from `0fr` to `1fr`, with the child at `overflow: hidden` and `min-height: 0`: the height follows the real content without measuring it in JS.
-- Inner padding goes on `.acordeao__conteudo`; on the region it would stay visible with the section closed.
-- `--mov-duracao-base` with `--mov-ease-suave`: the section grows and settles, without bulging.
+- Inner padding goes on `.accordion__content`; on the region it would stay visible with the section closed.
+- `--mov-duration-base` with `--mov-ease-soft`: the section grows and settles, without bulging.
 - The chevron rotates 180° over the same time, working as a state indicator.
-- The inner content can enter with a short fade (`--mov-duracao-rapida`) over the opening, so it does not appear abruptly.
+- The inner content can enter with a short fade (`--mov-duration-fast`) over the opening, so it does not appear abruptly.
 
 ## Don't
 
@@ -94,9 +94,9 @@ Animate the grid row, not a pixel height. The grid is the track, which has the r
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .acordeao__trilho,
-  .acordeao__conteudo,
-  .acordeao__chevron {
+  .accordion__track,
+  .accordion__content,
+  .accordion__chevron {
     transition: none;
   }
 }

@@ -11,11 +11,11 @@ test("normalizes backslashes, repeated slashes, spaces and \".\" segments", () =
 
 test("accepts a relative path to a file and to a folder", () => {
   assert.equal(invalidPathReason("src/a.ts"), null);
-  assert.equal(invalidPathReason("src/pedidos/"), null);
+  assert.equal(invalidPathReason("src/requests/"), null);
 });
 
 test("refuses empty, root, absolute, home and a path that climbs with ..", () => {
-  for (const filePath of ["", "  ", ".", "./", "/", "/etc/x", "C:/x", "c:\\x", "~/x", "../fora", "src/../../x", "./.", 3, null]) {
+  for (const filePath of ["", "  ", ".", "./", "/", "/etc/x", "C:/x", "c:\\x", "~/x", "../outside", "src/../../x", "./.", 3, null]) {
     assert.notEqual(invalidPathReason(filePath), null, `should refuse ${JSON.stringify(filePath)}`);
   }
 });
@@ -32,7 +32,7 @@ test("overlap: same file, a folder that covers the file, and different case", ()
 });
 
 test("overlap: a folder without / at the end, spaces and \".\" segments do not hide the conflict", () => {
-  assert.equal(pathsOverlap("src/pedidos", "src/pedidos/x.ts"), true);
+  assert.equal(pathsOverlap("src/requests", "src/requests/x.ts"), true);
   assert.equal(pathsOverlap("src/a", "src/a/"), true);
   assert.equal(pathsOverlap(" src/a.ts", "src/a.ts"), true);
   assert.equal(pathsOverlap("src/./a.ts", "src/a.ts"), true);
@@ -40,7 +40,7 @@ test("overlap: a folder without / at the end, spaces and \".\" segments do not h
 
 test("no overlap: siblings and a prefix that is not a folder", () => {
   assert.equal(pathsOverlap("src/a.ts", "src/b.ts"), false);
-  assert.equal(pathsOverlap("src/pedido/", "src/pedidos/x.ts"), false);
+  assert.equal(pathsOverlap("src/request/", "src/requests/x.ts"), false);
   assert.equal(pathsOverlap("src/a", "src/a.ts"), false);
 });
 

@@ -11,20 +11,20 @@ if (!planPath) {
   process.exit(2);
 }
 
-const { plano, valido, erros, ondas } = await readPlan(planPath);
-if (!valido) {
-  console.error(`Invalid plan (${erros.length} ${erros.length === 1 ? "error" : "errors"}):`);
-  for (const error of erros) console.error(`- ${error}`);
+const { plan, valid, errors, waves } = await readPlan(planPath);
+if (!valid) {
+  console.error(`Invalid plan (${errors.length} ${errors.length === 1 ? "error" : "errors"}):`);
+  for (const error of errors) console.error(`- ${error}`);
   process.exit(1);
 }
 
 // The split of the plan, ignoring the quota and assuming every executor is available.
-const disponiveis = Object.values(ROLES).flatMap(({ executor, reserva }) => (reserva ? [executor, reserva] : [executor]));
-const byId = new Map(plano.partes.map((part) => [part.id, part]));
-console.log(`Valid plan: ${plano.partes.length} ${plano.partes.length === 1 ? "part" : "parts"} in ${ondas.length} ${ondas.length === 1 ? "wave" : "waves"}. Check: ${plano.check}`);
-ondas.forEach((wave, index) => {
+const available = Object.values(ROLES).flatMap(({ executor, backup }) => (backup ? [executor, backup] : [executor]));
+const byId = new Map(plan.parts.map((part) => [part.id, part]));
+console.log(`Valid plan: ${plan.parts.length} ${plan.parts.length === 1 ? "part" : "parts"} in ${waves.length} ${waves.length === 1 ? "wave" : "waves"}. Check: ${plan.check}`);
+waves.forEach((wave, index) => {
   const labels = wave.map((id) => {
-    const { executor } = chooseExecutor({ parte: byId.get(id), partes: plano.partes, decisao: null, disponiveis, gravado: null });
+    const { executor } = chooseExecutor({ part: byId.get(id), parts: plan.parts, decision: null, available, stored: null });
     return `${id} (${executor})`;
   });
   console.log(`Wave ${index + 1}: ${labels.join(", ")}`);

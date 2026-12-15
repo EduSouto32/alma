@@ -16,7 +16,7 @@ const DEFAULT_FS = Object.freeze({
   open,
   rename,
   rm,
-  esperar: waitDefault,
+  wait: waitDefault,
 });
 
 /**
@@ -25,8 +25,8 @@ const DEFAULT_FS = Object.freeze({
  *   open?: typeof open,
  *   rename?: typeof rename,
  *   rm?: typeof rm,
- *   esperar?: (ms: number) => Promise<void>,
- * }} OperacoesDeFs
+ *   wait?: (ms: number) => Promise<void>,
+ * }} FsOperations
  */
 
 /**
@@ -35,7 +35,7 @@ const DEFAULT_FS = Object.freeze({
  * @param {string} fileName name of the final file inside the folder
  * @param {string} label what is being written ("record", "plan"), for the error message
  * @param {object} object
- * @param {OperacoesDeFs} [fs]
+ * @param {FsOperations} [fs]
  * @returns {Promise<string>} final path written
  */
 export async function writeJsonAtomic(folder, fileName, label, object, fs = {}) {
@@ -55,7 +55,7 @@ export async function writeJsonAtomic(folder, fileName, label, object, fs = {}) 
 
   try {
     await writeWithFsync(temporary, content, operations.open);
-    await renameWithRetries(temporary, destination, operations.rename, operations.esperar);
+    await renameWithRetries(temporary, destination, operations.rename, operations.wait);
   } catch (error) {
     try {
       await operations.rm(temporary, { force: true });

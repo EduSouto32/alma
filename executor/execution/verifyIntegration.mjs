@@ -7,34 +7,34 @@ import { removeWithoutLoss } from "./removeWithoutLoss.mjs";
 import { CHECK_TIMEOUT_MS, runCheck as runDefaultCheck } from "./runCheck.mjs";
 
 /** An id the plan does not use, so the check's worktree does not match any part's. */
-function checkWorktreeId(idsDasPartes) {
+function checkWorktreeId(partIds) {
   let id = "check-final";
-  while (idsDasPartes.includes(id)) id += "-x";
+  while (partIds.includes(id)) id += "-x";
   return id;
 }
 
 /**
- * Never throws: the result, including the error, goes back to the record. `nota` says what the owner needs to see (worktree kept and what remained).
- * @returns {Promise<{ verde: boolean, log: string, motivo: string | null, nota: string | null }>}
+ * Never throws: the result, including the error, goes back to the record. `note` says what the owner needs to see (worktree kept and what remained).
+ * @returns {Promise<{ green: boolean, log: string, reason: string | null, note: string | null }>}
  */
 export async function verifyIntegration({
-  raizDoRepo, execucao, branchDaIntegracao, pastaTemporaria, pastaDaExecucao, check, idsDasPartes, filaDoGit,
-  prazoEmMs = CHECK_TIMEOUT_MS, runCheck = runDefaultCheck, sinal,
+  repoRoot, execution, integrationBranch, tempFolder, executionFolder, check, partIds, gitQueue,
+  timeoutMs = CHECK_TIMEOUT_MS, runCheck = runDefaultCheck, signal,
 }) {
-  const log = finalCheckLogPath(pastaDaExecucao);
-  const parte = checkWorktreeId(idsDasPartes);
+  const log = finalCheckLogPath(executionFolder);
+  const part = checkWorktreeId(partIds);
   let folder = null;
-  let tentativa = 1;
+  let attempt = 1;
   try {
-    tentativa = await firstFreeAttempt({ raizDoRepo, execucao, parte, pastaTemporaria });
-    ({ pasta: folder } = await createWorktree({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa, base: branchDaIntegracao }));
-    const result = await runCheck({ comando: check, cwd: folder, log, prazoEmMs, sinal });
-    if (result.abortado || result.codigo !== 0 || result.prazoEsgotado) {
-      return { verde: false, log, motivo: describeCheckFailure(result, log, prazoEmMs), nota: `worktree of the final check kept at ${folder}` };
+    attempt = await firstFreeAttempt({ repoRoot, execution, part, tempFolder });
+    ({ folder } = await createWorktree({ repoRoot, execution, part, tempFolder, attempt, base: integrationBranch }));
+    const result = await runCheck({ command: check, cwd: folder, log, timeoutMs, signal });
+    if (result.aborted || result.code !== 0 || result.timedOut) {
+      return { green: false, log, reason: describeCheckFailure(result, log, timeoutMs), note: `worktree of the final check kept at ${folder}` };
     }
-    const nota = await filaDoGit(() => removeWithoutLoss({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa, base: branchDaIntegracao }));
-    return { verde: true, log, motivo: null, nota };
+    const note = await gitQueue(() => removeWithoutLoss({ repoRoot, execution, part, tempFolder, attempt, base: integrationBranch }));
+    return { green: true, log, reason: null, note };
   } catch (error) {
-    return { verde: false, log, motivo: `${error.name}: ${error.message}`, nota: folder && `worktree of the final check kept at ${folder}` };
+    return { green: false, log, reason: `${error.name}: ${error.message}`, note: folder && `worktree of the final check kept at ${folder}` };
   }
 }

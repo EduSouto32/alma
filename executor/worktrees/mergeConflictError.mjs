@@ -2,10 +2,10 @@
 import { WorktreeError } from "./worktreeError.mjs";
 
 export class MergeConflictError extends WorktreeError {
-  /** @param {{ branchDaParte: string, branchDaIntegracao: string, arquivos: string[] }} dados */
-  constructor({ branchDaParte, branchDaIntegracao, arquivos }) {
-    super(`${branchDaParte} conflicts with ${branchDaIntegracao} in: ${arquivos.join(", ")}`);
+  /** @param {{ partBranch: string, integrationBranch: string, files: string[] }} data */
+  constructor({ partBranch, integrationBranch, files }) {
+    super(`${partBranch} conflicts with ${integrationBranch} in: ${files.join(", ")}`);
     this.name = "MergeConflictError";
-    this.arquivos = arquivos;
+    this.files = files;
   }
 }

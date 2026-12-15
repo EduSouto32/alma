@@ -20,7 +20,7 @@ export function commonPathKey(common) {
  * The main repository of `folder` (its key and path), or null when the folder does not exist, is not in a git repository or
  * the repository does not give a key. Git missing, old or failing with another error rises as an exception
  * (it is not "no key"). In a worktree, it is the main repository, not the worktree.
- * @returns {{ chave: string, caminho: string } | null}
+ * @returns {{ key: string, filePath: string } | null}
  */
 export function mainRepositoryOf(folder, executable = "git") {
   if (!existsSync(folder)) return null;
@@ -33,7 +33,7 @@ export function mainRepositoryOf(folder, executable = "git") {
     const key = commonPathKey(common);
     if (key === null) return null;
     const path = withoutTrailingSlash(common);
-    return { chave: key, caminho: basename(path) === ".git" ? dirname(path) : path };
+    return { key, filePath: basename(path) === ".git" ? dirname(path) : path };
   } catch (error) {
     if (/not a git repository/i.test(String(error.stderr))) return null;
     const reason = error.code === "ENOENT" ? "git not found" : String(error.stderr || error.message).trim();
@@ -43,5 +43,5 @@ export function mainRepositoryOf(folder, executable = "git") {
 
 /** Only the key of `mainRepositoryOf`: the name of the main repository folder, or null. */
 export function repositoryKey(folder, executable = "git") {
-  return mainRepositoryOf(folder, executable)?.chave ?? null;
+  return mainRepositoryOf(folder, executable)?.key ?? null;
 }

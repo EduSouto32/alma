@@ -18,17 +18,17 @@ async function originUrl(folder, git) {
 }
 
 /**
- * @param {{ pasta: string, destino: string, git?: typeof runGit, buscar?: typeof fetch }} entrada
+ * @param {{ folder: string, destination: string, git?: typeof runGit, search?: typeof fetch }} input
  * @throws {CallError} if it cannot be proven that the repository is public
  */
-export async function clonePublicRepository({ pasta, destino, git = runGit, buscar = fetch }) {
-  const target = githubRepository(await originUrl(pasta, git));
+export async function clonePublicRepository({ folder, destination, git = runGit, search = fetch }) {
+  const target = githubRepository(await originUrl(folder, git));
   if (!target) throw new CallError("public mode refused: the origin remote is not on github.com");
 
-  const fullName = `${target.dono}/${target.repositorio}`;
+  const fullName = `${target.owner}/${target.repository}`;
   let status;
   try {
-    const response = await buscar(`https://api.github.com/repos/${fullName}`, { method: "HEAD", signal: AbortSignal.timeout(API_TIMEOUT_MS) });
+    const response = await search(`https://api.github.com/repos/${fullName}`, { method: "HEAD", signal: AbortSignal.timeout(API_TIMEOUT_MS) });
     status = response.status;
   } catch (error) {
     throw new CallError(`public mode refused: the GitHub API did not respond (${error.message})`, { cause: error });
@@ -36,5 +36,5 @@ export async function clonePublicRepository({ pasta, destino, git = runGit, busc
   if (status !== 200) throw new CallError(`public mode refused: the GitHub API answered ${status} without a credential, and only 200 proves the repository is public`);
 
   // outside the project: its local configuration (an insteadOf, for example) could swap the address the API proved to be public
-  await git(["-c", "credential.helper=", "clone", "-q", "--depth", "1", `https://github.com/${fullName}.git`, destino], { cwd: path.dirname(destino), prazoEmMs: LONG_TIMEOUT_MS });
+  await git(["-c", "credential.helper=", "clone", "-q", "--depth", "1", `https://github.com/${fullName}.git`, destination], { cwd: path.dirname(destination), timeoutMs: LONG_TIMEOUT_MS });
 }

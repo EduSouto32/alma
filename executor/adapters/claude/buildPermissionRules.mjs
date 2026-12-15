@@ -12,13 +12,13 @@ function validateCheck(check) {
 }
 
 /**
- * @param {{ ferramentas: string[], check?: string }} input tools already in Claude's name (Read, Bash...)
+ * @param {{ tools: string[], check?: string }} input tools already in Claude's name (Read, Bash...)
  * @returns {string[]}
  * @throws {ClaudeInvalidCheckError} only when the agent has a terminal and the check is given and invalid
  */
-export function buildPermissionRules({ ferramentas, check }) {
-  const rules = ferramentas.filter((tool) => tool !== "Bash");
-  if (!ferramentas.includes("Bash")) return rules;
+export function buildPermissionRules({ tools, check }) {
+  const rules = tools.filter((tool) => tool !== "Bash");
+  if (!tools.includes("Bash")) return rules;
   if (check !== undefined) {
     validateCheck(check);
     rules.push(`Bash(${check.trim()})`);

@@ -13,7 +13,7 @@ const isOurs = (hook) =>
 /**
  * Returns the settings with the hook on SessionStart, without touching the others' hooks (the Orca ones stay). Ours pointing
  * somewhere else (soul-agents moved folder, or the version from before soul-agents) is replaced by the right one.
- * @returns {{ settings: object, mudou: boolean }}
+ * @returns {{ settings: object, changed: boolean }}
  */
 export function withStartHook(settings, script) {
   const current = settings ?? {};
@@ -22,13 +22,13 @@ export function withStartHook(settings, script) {
   const equalToRight = (hook) => JSON.stringify(hook) === JSON.stringify(right);
 
   const ours = groups.flatMap((group) => (group.hooks ?? []).filter(isOurs));
-  if (ours.length === 1 && equalToRight(ours[0])) return { settings: current, mudou: false };
+  if (ours.length === 1 && equalToRight(ours[0])) return { settings: current, changed: false };
 
   const withoutOurs = groups
     .map((group) => ({ ...group, hooks: (group.hooks ?? []).filter((hook) => !isOurs(hook)) }))
     .filter((group) => group.hooks.length > 0);
   return {
     settings: { ...current, hooks: { ...current.hooks, SessionStart: [...withoutOurs, { hooks: [right] }] } },
-    mudou: true,
+    changed: true,
   };
 }

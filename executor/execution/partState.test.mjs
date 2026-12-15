@@ -4,12 +4,12 @@ import { ExecutionError } from "./executionError.mjs";
 import { stateExists, PART_STATES, STATE_TRANSITIONS, transitionState } from "./partState.mjs";
 
 const EXPECTED_TRANSITIONS = {
-  pendente: ["rodando", "bloqueada"],
-  rodando: ["pronta", "falhou", "aguardando-revisao", "bloqueada"],
-  pronta: [],
-  falhou: ["rodando", "pendente", "pronta"],
-  "aguardando-revisao": ["pronta", "rodando", "falhou", "pendente"],
-  bloqueada: ["pendente", "rodando"],
+  pending: ["running", "blocked"],
+  running: ["done", "failed", "awaiting-review", "blocked"],
+  done: [],
+  failed: ["running", "pending", "done"],
+  "awaiting-review": ["done", "running", "failed", "pending"],
+  blocked: ["pending", "running"],
 };
 
 test("allows exactly the expected transitions in the state table", () => {
@@ -40,13 +40,13 @@ test("walks the whole table: allows the valid ones and refuses the invalid ones,
 
 test("refuses unknown states or Object.prototype names, citing both states", () => {
   const pairs = [
-    ["desconhecido", "rodando"],
-    ["pendente", "desconhecido"],
-    ["toString", "rodando"],
-    ["__proto__", "rodando"],
-    ["", "rodando"],
-    [null, "rodando"],
-    ["pendente", undefined],
+    ["unknown", "running"],
+    ["pending", "unknown"],
+    ["toString", "running"],
+    ["__proto__", "running"],
+    ["", "running"],
+    [null, "running"],
+    ["pending", undefined],
   ];
   for (const [current, next] of pairs) {
     assert.throws(
@@ -60,7 +60,7 @@ test("stateExists recognizes only the known states", () => {
   for (const state of PART_STATES) {
     assert.equal(stateExists(state), true);
   }
-  for (const invalid of ["desconhecido", "toString", "__proto__", "", null, undefined, 123]) {
+  for (const invalid of ["unknown", "toString", "__proto__", "", null, undefined, 123]) {
     assert.equal(stateExists(invalid), false);
   }
 });

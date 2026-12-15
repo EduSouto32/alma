@@ -29,41 +29,41 @@ async function realFolder(folder) {
   }
 }
 
-/** @returns {Promise<{ ignorados: string[] }>} the ignored files that were deleted along with it */
-export async function removeWorktree({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa, base, git = runGit }) {
-  const { pasta: folder, branch } = worktreeLocation({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa });
-  const baseSha = await resolveBase({ raizDoRepo, base, git });
+/** @returns {Promise<{ ignored: string[] }>} the ignored files that were deleted along with it */
+export async function removeWorktree({ repoRoot, execution, part, tempFolder, attempt, base, git = runGit }) {
+  const { folder, branch } = worktreeLocation({ repoRoot, execution, part, tempFolder, attempt });
+  const baseSha = await resolveBase({ repoRoot, base, git });
 
-  const existing = await listSoulAgentsWorktrees({ raizDoRepo, git });
+  const existing = await listSoulAgentsWorktrees({ repoRoot, git });
   const target = existing.find((worktree) => worktree.branch === branch);
   if (!target) throw new WorktreeError(`there is no worktree for branch ${branch}`);
-  const targetFolder = await realFolder(target.pasta);
-  if (targetFolder === null) throw new WorktreeError(`the folder ${target.pasta} does not exist; run \`git worktree prune\` by hand`);
+  const targetFolder = await realFolder(target.folder);
+  if (targetFolder === null) throw new WorktreeError(`the folder ${target.folder} does not exist; run \`git worktree prune\` by hand`);
   const contractFolder = await realFolder(folder);
   if (contractFolder === null || !sameFolder(targetFolder, contractFolder)) {
-    throw new WorktreeError(`branch ${branch} is in worktree ${target.pasta}, not in ${folder}; remove it by hand`);
+    throw new WorktreeError(`branch ${branch} is in worktree ${target.folder}, not in ${folder}; remove it by hand`);
   }
 
-  const output = await git(["status", "--porcelain", "--ignored", "--untracked-files=all", "--ignore-submodules=none"], { cwd: target.pasta, prazoEmMs: LONG_TIMEOUT_MS });
-  const { mudancas: changes, ignorados } = readStatus(output);
+  const output = await git(["status", "--porcelain", "--ignored", "--untracked-files=all", "--ignore-submodules=none"], { cwd: target.folder, timeoutMs: LONG_TIMEOUT_MS });
+  const { changes, ignored } = readStatus(output);
   if (changes.length > 0) {
-    throw new WorktreeError(`worktree ${target.pasta} has uncommitted changes:\n${changes.join("\n")}`);
+    throw new WorktreeError(`worktree ${target.folder} has uncommitted changes:\n${changes.join("\n")}`);
   }
 
-  const branchSha = (await git(["rev-parse", "--verify", "--end-of-options", `refs/heads/${branch}^{commit}`], { cwd: raizDoRepo })).trim();
-  const moreCommits = Number((await git(["rev-list", "--count", `${baseSha}..${branchSha}`], { cwd: raizDoRepo })).trim());
+  const branchSha = (await git(["rev-parse", "--verify", "--end-of-options", `refs/heads/${branch}^{commit}`], { cwd: repoRoot })).trim();
+  const moreCommits = Number((await git(["rev-list", "--count", `${baseSha}..${branchSha}`], { cwd: repoRoot })).trim());
   if (moreCommits > 0) {
     throw new WorktreeError(`branch ${branch} has ${moreCommits} commit(s) that are not in ${base}`);
   }
-  const containedIn = (await git(["for-each-ref", "--contains", branchSha, "--format=%(refname)", "refs/heads", "refs/tags", "refs/remotes"], { cwd: raizDoRepo }))
+  const containedIn = (await git(["for-each-ref", "--contains", branchSha, "--format=%(refname)", "refs/heads", "refs/tags", "refs/remotes"], { cwd: repoRoot }))
     .split(/\r?\n/)
     .filter((reference) => reference !== "" && reference !== `refs/heads/${branch}`);
   if (containedIn.length === 0) {
     throw new WorktreeError(`the commit of branch ${branch} is not in any other reference; deleting the branch would lose it`);
   }
 
-  await git(["worktree", "remove", target.pasta], { cwd: raizDoRepo, prazoEmMs: LONG_TIMEOUT_MS });
-  await git(["update-ref", "-d", `refs/heads/${branch}`, branchSha], { cwd: raizDoRepo });
+  await git(["worktree", "remove", target.folder], { cwd: repoRoot, timeoutMs: LONG_TIMEOUT_MS });
+  await git(["update-ref", "-d", `refs/heads/${branch}`, branchSha], { cwd: repoRoot });
   await removeFolderIfEmpty(path.dirname(folder));
-  return { ignorados };
+  return { ignored };
 }

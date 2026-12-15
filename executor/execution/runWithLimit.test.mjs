@@ -24,9 +24,9 @@ test("on failure, no new item starts and the first error is rethrown", async () 
   await assert.rejects(
     runWithLimit([1, 2, 3, 4], 1, async (item) => {
       started.push(item);
-      if (item === 2) throw new Error("falhou 2");
+      if (item === 2) throw new Error("failed 2");
     }),
-    /falhou 2/,
+    /failed 2/,
   );
   assert.deepEqual(started, [1, 2]);
 });

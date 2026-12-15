@@ -10,28 +10,28 @@ import { createRepositoryForTest } from "./repositoryForTest.mjs";
 let repo;
 let n = 0;
 before(async () => { repo = await createRepositoryForTest(); });
-after(() => repo.limpar());
+after(() => repo.clean());
 
-const data = (execucao) => ({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao, parte: "parte-a" });
+const data = (execution) => ({ repoRoot: repo.root, tempFolder: repo.tempFolder, execution, part: "part-a" });
 
 test("with nothing on disk, returns the requested attempt (1 by default)", async () => {
-  const execucao = `exec-${++n}`;
-  assert.equal(await firstFreeAttempt(data(execucao)), 1);
-  assert.equal(await firstFreeAttempt({ ...data(execucao), aPartirDe: 3 }), 3);
+  const execution = `exec-${++n}`;
+  assert.equal(await firstFreeAttempt(data(execution)), 1);
+  assert.equal(await firstFreeAttempt({ ...data(execution), from: 3 }), 3);
 });
 
 test("skips an attempt with a worktree and with a branch, even without a record", async () => {
-  const execucao = `exec-${++n}`;
-  await createWorktree({ ...data(execucao), tentativa: 1 });
-  assert.equal(await firstFreeAttempt(data(execucao)), 2);
-  await runGit(["branch", `soul-agents/${execucao}/parte-a.2`], { cwd: repo.raiz });
-  assert.equal(await firstFreeAttempt(data(execucao)), 3);
-  await mkdir(path.join(path.dirname(repo.raiz), "repo.worktrees", execucao, "parte-a.3"), { recursive: true });
-  assert.equal(await firstFreeAttempt(data(execucao)), 4);
+  const execution = `exec-${++n}`;
+  await createWorktree({ ...data(execution), attempt: 1 });
+  assert.equal(await firstFreeAttempt(data(execution)), 2);
+  await runGit(["branch", `soul-agents/${execution}/part-a.2`], { cwd: repo.root });
+  assert.equal(await firstFreeAttempt(data(execution)), 3);
+  await mkdir(path.join(path.dirname(repo.root), "repo.worktrees", execution, "part-a.3"), { recursive: true });
+  assert.equal(await firstFreeAttempt(data(execution)), 4);
 });
 
-test("starts at aPartirDe and only looks forward from there", async () => {
-  const execucao = `exec-${++n}`;
-  await createWorktree({ ...data(execucao), tentativa: 1 });
-  assert.equal(await firstFreeAttempt({ ...data(execucao), aPartirDe: 2 }), 2);
+test("starts at from and only looks forward from there", async () => {
+  const execution = `exec-${++n}`;
+  await createWorktree({ ...data(execution), attempt: 1 });
+  assert.equal(await firstFreeAttempt({ ...data(execution), from: 2 }), 2);
 });

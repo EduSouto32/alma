@@ -3,11 +3,11 @@
 import { WorktreeError } from "./worktreeError.mjs";
 
 export class BranchOutsideRecordError extends WorktreeError {
-  /** @param {{ branchDaParte: string, registrado: string, atual: string }} dados */
-  constructor({ branchDaParte, registrado, atual }) {
-    super(`the branch ${branchDaParte} is at ${atual}, but the recorded and checked work is ${registrado}`);
+  /** @param {{ partBranch: string, recorded: string, current: string }} data */
+  constructor({ partBranch, recorded, current }) {
+    super(`the branch ${partBranch} is at ${current}, but the recorded and checked work is ${recorded}`);
     this.name = "BranchOutsideRecordError";
-    this.registrado = registrado;
-    this.atual = atual;
+    this.recorded = recorded;
+    this.current = current;
   }
 }

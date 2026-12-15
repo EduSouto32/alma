@@ -6,23 +6,23 @@ import { validatePlan } from "./validatePlan.mjs";
 /**
  * @param {string} filePath
  * @param {(filePath: string) => Promise<string>} [read]
- * @returns {Promise<{ plano: import("./validatePlan.mjs").Plano | null } & ReturnType<typeof validatePlan>>}
+ * @returns {Promise<{ plan: import("./validatePlan.mjs").Plan | null } & ReturnType<typeof validatePlan>>}
  */
 export async function readPlan(filePath, read = (p) => readFile(p, "utf8")) {
   let text;
   try {
     text = await read(filePath);
   } catch (error) {
-    return { plano: null, valido: false, erros: [`${filePath}: could not read (${error.code ?? error.message})`], ondas: null };
+    return { plan: null, valid: false, errors: [`${filePath}: could not read (${error.code ?? error.message})`], waves: null };
   }
 
   let parsed;
   try {
     parsed = JSON.parse(text.replace(/^﻿/, ""));
   } catch (error) {
-    return { plano: null, valido: false, erros: [`${filePath}: invalid JSON (${error.message})`], ondas: null };
+    return { plan: null, valid: false, errors: [`${filePath}: invalid JSON (${error.message})`], waves: null };
   }
 
   const result = validatePlan(parsed);
-  return { plano: result.valido ? parsed : null, ...result };
+  return { plan: result.valid ? parsed : null, ...result };
 }

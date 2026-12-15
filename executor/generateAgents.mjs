@@ -8,12 +8,12 @@ import { readAgents } from "./agents/readAgents.mjs";
 import { forClaude } from "./agents/forClaude.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { erros, agentes } = await readAgents(join(root, "agents"));
+const { errors, agents } = await readAgents(join(root, "agents"));
 
-if (erros.length > 0) {
-  console.error(`Invalid agents (${erros.length} ${erros.length === 1 ? "error" : "errors"}):`);
-  for (const error of erros) console.error(`- ${error}`);
+if (errors.length > 0) {
+  console.error(`Invalid agents (${errors.length} ${errors.length === 1 ? "error" : "errors"}):`);
+  for (const error of errors) console.error(`- ${error}`);
   process.exit(1);
 }
-for (const agent of agentes) await writeFile(join(root, "claude", "agents", `${agent.nome}.md`), forClaude(agent));
-console.log(`${agentes.length} agents generated in claude/agents/.`);
+for (const agent of agents) await writeFile(join(root, "claude", "agents", `${agent.name}.md`), forClaude(agent));
+console.log(`${agents.length} agents generated in claude/agents/.`);

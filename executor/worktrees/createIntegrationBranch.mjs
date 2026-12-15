@@ -5,11 +5,11 @@ import { integrationBranchName } from "./integrationBranchName.mjs";
 import { resolveBase } from "./resolveBase.mjs";
 
 /** @returns {Promise<{ branch: string, sha: string }>} */
-export async function createIntegrationBranch({ raizDoRepo, execucao, base = "HEAD", git = runGit }) {
-  const branch = integrationBranchName(execucao);
-  const existing = await git(["branch", "--list", branch], { cwd: raizDoRepo });
+export async function createIntegrationBranch({ repoRoot, execution, base = "HEAD", git = runGit }) {
+  const branch = integrationBranchName(execution);
+  const existing = await git(["branch", "--list", branch], { cwd: repoRoot });
   if (existing.trim() !== "") throw new WorktreeError(`branch ${branch} already exists`);
-  const sha = await resolveBase({ raizDoRepo, base, git });
-  await git(["branch", branch, sha], { cwd: raizDoRepo });
+  const sha = await resolveBase({ repoRoot, base, git });
+  await git(["branch", branch, sha], { cwd: repoRoot });
   return { branch, sha };
 }

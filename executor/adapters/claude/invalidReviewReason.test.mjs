@@ -2,36 +2,36 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { invalidReviewReason } from "./invalidReviewReason.mjs";
 
-const finding = { arquivo: "a.js", linha: 3, defeito: "d", correcao: "c", bloqueia: true };
-const observation = { ...finding, bloqueia: false };
-const ok = (overrides) => ({ veredito: "PASSOU", achados: [], naoConferido: "", ...overrides });
+const finding = { file: "a.js", line: 3, defect: "d", fix: "c", blocks: true };
+const observation = { ...finding, blocks: false };
+const ok = (overrides) => ({ verdict: "PASSED", findings: [], notChecked: "", ...overrides });
 
-test("valid responses: PASSOU with observations, FALHOU with one blocking and observations, NAO_PROVADO with any", () => {
+test("valid responses: PASSED with observations, FAILED with one blocking and observations, NOT_PROVEN with any", () => {
   assert.equal(invalidReviewReason(ok()), null);
-  assert.equal(invalidReviewReason(ok({ achados: [observation] })), null);
-  assert.equal(invalidReviewReason(ok({ veredito: "FALHOU", achados: [observation, { ...finding, linha: null }] })), null);
-  assert.equal(invalidReviewReason(ok({ veredito: "NAO_PROVADO", naoConferido: "missing", achados: [finding] })), null);
+  assert.equal(invalidReviewReason(ok({ findings: [observation] })), null);
+  assert.equal(invalidReviewReason(ok({ verdict: "FAILED", findings: [observation, { ...finding, line: null }] })), null);
+  assert.equal(invalidReviewReason(ok({ verdict: "NOT_PROVEN", notChecked: "missing", findings: [finding] })), null);
 });
 
-test("FALHOU without a finding, or with only observations, is invalid", () => {
-  assert.match(invalidReviewReason(ok({ veredito: "FALHOU" })), /no finding blocks/);
-  assert.match(invalidReviewReason(ok({ veredito: "FALHOU", achados: [observation] })), /no finding blocks/);
+test("FAILED without a finding, or with only observations, is invalid", () => {
+  assert.match(invalidReviewReason(ok({ verdict: "FAILED" })), /no finding blocks/);
+  assert.match(invalidReviewReason(ok({ verdict: "FAILED", findings: [observation] })), /no finding blocks/);
 });
 
-test("PASSOU with a blocking finding is invalid", () => {
-  assert.match(invalidReviewReason(ok({ achados: [observation, finding] })), /PASSOU.*blocks/);
+test("PASSED with a blocking finding is invalid", () => {
+  assert.match(invalidReviewReason(ok({ findings: [observation, finding] })), /PASSED.*blocks/);
 });
 
-test("not an object, verdict outside the enum, findings that are not a list and naoConferido that is not text are invalid", () => {
+test("not an object, verdict outside the enum, findings that are not a list and notChecked that is not text are invalid", () => {
   for (const value of [null, undefined, [], "x"]) assert.match(invalidReviewReason(value), /is not an object/);
-  assert.match(invalidReviewReason(ok({ veredito: "OK" })), /invalid verdict: "OK"/);
-  assert.match(invalidReviewReason(ok({ achados: "x" })), /achados/);
-  assert.match(invalidReviewReason(ok({ naoConferido: 1 })), /naoConferido/);
+  assert.match(invalidReviewReason(ok({ verdict: "OK" })), /invalid verdict: "OK"/);
+  assert.match(invalidReviewReason(ok({ findings: "x" })), /findings/);
+  assert.match(invalidReviewReason(ok({ notChecked: 1 })), /notChecked/);
 });
 
-test("a malformed finding says which one it is; linha is an integer from 1 up or null; bloqueia is boolean", () => {
-  assert.match(invalidReviewReason(ok({ achados: [observation, null] })), /finding 1: is not an object/);
-  assert.match(invalidReviewReason(ok({ achados: [{ ...observation, defeito: 1 }] })), /finding 0: arquivo, defeito and correcao/);
-  for (const linha of [0, -1, 1.5, "3", undefined]) assert.match(invalidReviewReason(ok({ achados: [{ ...observation, linha }] })), /linha/, String(linha));
-  for (const bloqueia of [undefined, "true", 1, null]) assert.match(invalidReviewReason(ok({ achados: [{ ...observation, bloqueia }] })), /bloqueia/, String(bloqueia));
+test("a malformed finding says which one it is; line is an integer from 1 up or null; blocks is boolean", () => {
+  assert.match(invalidReviewReason(ok({ findings: [observation, null] })), /finding 1: is not an object/);
+  assert.match(invalidReviewReason(ok({ findings: [{ ...observation, defect: 1 }] })), /finding 0: file, defect and fix/);
+  for (const line of [0, -1, 1.5, "3", undefined]) assert.match(invalidReviewReason(ok({ findings: [{ ...observation, line }] })), /line/, String(line));
+  for (const blocks of [undefined, "true", 1, null]) assert.match(invalidReviewReason(ok({ findings: [{ ...observation, blocks }] })), /blocks/, String(blocks));
 });

@@ -1,4 +1,4 @@
-// Runs a process without a shell, with stdin closed (or with the text of `entrada`, which is written and closed), with the full output written to the log and a deadline that kills the tree.
+// Runs a process without a shell, with stdin closed (or with the text of `input`, which is written and closed), with the full output written to the log and a deadline that kills the tree.
 // It is the default process runner; the tests inject another one in its place.
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
@@ -21,40 +21,40 @@ function rejectWithClosedLog(file, error, reject) {
 }
 
 /**
- * @typedef {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} SaidaDoProcesso
+ * @typedef {{ code: number | null, stdout: string, timedOut: boolean }} ProcessOutput
  * stdout in memory stops at the cap (the log on disk keeps everything); when cut, it is no longer JSON and becomes a response error.
- * After the kill, the promise only resolves with the response of `matar` (the whole tree, not just the child), so no one touches the folder while a grandchild
+ * After the kill, the promise only resolves with the response of `killProcess` (the whole tree, not just the child), so no one touches the folder while a grandchild
  * is still writing. If it or the end of the streams do not come within SHUTDOWN_TIMEOUT_MS, the streams are destroyed and the promise resolves anyway.
- * The signal, when aborted, kills the tree as the deadline does (without prazoEsgotado); an already aborted signal does not even start the process (codigo null).
- * `entrada`, when given, goes to stdin and closes it; if the process exits without reading everything (EPIPE, or EOF on Windows), that is not a failure: the code and the output say what happened.
- * `ambiente`, when given, replaces the child process environment; without it, it inherits the current environment.
- * `aoLerStderr`, when given, receives each chunk of stderr as it arrives: it serves whoever needs to give up (through `sinal`) before the deadline.
- * @param {{ comando: string, argumentos: string[], cwd: string, prazoEmMs: number, registro: string, entrada?: string, ambiente?: NodeJS.ProcessEnv, aoLerStderr?: (chunk: string) => void, sinal?: AbortSignal, tetoDoStdout?: number, prazoDeEncerramentoEmMs?: number, iniciar?: typeof spawn, matar?: typeof killTree }} request
- * `iniciar` and `matar` are injectable for tests.
- * @returns {Promise<SaidaDoProcesso>} never rejects for code or deadline; rejects if the process could not start or the log could not be written
+ * The signal, when aborted, kills the tree as the deadline does (without timedOut); an already aborted signal does not even start the process (code null).
+ * `input`, when given, goes to stdin and closes it; if the process exits without reading everything (EPIPE, or EOF on Windows), that is not a failure: the code and the output say what happened.
+ * `env`, when given, replaces the child process environment; without it, it inherits the current environment.
+ * `onStderr`, when given, receives each chunk of stderr as it arrives: it serves whoever needs to give up (through `signal`) before the deadline.
+ * @param {{ command: string, args: string[], cwd: string, timeoutMs: number, logFile: string, input?: string, env?: NodeJS.ProcessEnv, onStderr?: (chunk: string) => void, signal?: AbortSignal, stdoutCap?: number, shutdownTimeoutMs?: number, start?: typeof spawn, killProcess?: typeof killTree }} request
+ * `start` and `killProcess` are injectable for tests.
+ * @returns {Promise<ProcessOutput>} never rejects for code or deadline; rejects if the process could not start or the log could not be written
  */
 export function runProcess({
-  comando, argumentos, cwd, prazoEmMs, registro, entrada, ambiente, aoLerStderr, sinal,
-  tetoDoStdout = STDOUT_CHAR_CAP, prazoDeEncerramentoEmMs = SHUTDOWN_TIMEOUT_MS,
-  iniciar = spawn, matar = killTree,
+  command, args, cwd, timeoutMs, logFile, input, env, onStderr, signal,
+  stdoutCap = STDOUT_CHAR_CAP, shutdownTimeoutMs = SHUTDOWN_TIMEOUT_MS,
+  start = spawn, killProcess = killTree,
 }) {
   return new Promise((resolve, reject) => {
-    if (sinal?.aborted) {
-      resolve({ codigo: null, stdout: "", prazoEsgotado: false });
+    if (signal?.aborted) {
+      resolve({ code: null, stdout: "", timedOut: false });
       return;
     }
-    const file = createWriteStream(registro);
+    const file = createWriteStream(logFile);
     let child;
     try {
       const options = {
         cwd,
         shell: false,
         detached: !IS_WINDOWS, // own group, to kill the tree
-        stdio: [entrada === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+        stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
         windowsHide: true,
       };
-      if (ambiente !== undefined) options.env = ambiente;
-      child = iniciar(comando, argumentos, options);
+      if (env !== undefined) options.env = env;
+      child = start(command, args, options);
     } catch (error) {
       rejectWithClosedLog(file, error, reject);
       return;
@@ -63,25 +63,25 @@ export function runProcess({
     let stdout = "";
     let exited = false;
     let exitCode = null;
-    let prazoEsgotado = false;
+    let timedOut = false;
     let closed = false;
     let failure = null;
     let shutdownTimer = null;
     let death = null;
 
     const killProcessTree = () => {
-      death ??= Promise.resolve(matar(child));
+      death ??= Promise.resolve(killProcess(child));
     };
-    const finish = (codigo) => {
+    const finish = (code) => {
       if (closed) return;
       closed = true;
       clearTimeout(deadlineTimer);
       clearTimeout(shutdownTimer);
-      sinal?.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", onAbort);
       if (failure) {
         rejectWithClosedLog(file, failure, reject);
       } else {
-        file.end(() => (failure ? reject(failure) : resolve({ codigo, stdout, prazoEsgotado })));
+        file.end(() => (failure ? reject(failure) : resolve({ code, stdout, timedOut })));
       }
     };
 
@@ -93,7 +93,7 @@ export function runProcess({
         child.stdout.destroy();
         child.stderr.destroy();
         finish(exited ? exitCode : null);
-      }, prazoDeEncerramentoEmMs);
+      }, shutdownTimeoutMs);
     };
     const onAbort = () => {
       if (exited) return;
@@ -102,28 +102,28 @@ export function runProcess({
     };
     const deadlineTimer = setTimeout(() => {
       if (exited) return;
-      prazoEsgotado = true;
+      timedOut = true;
       killProcessTree();
       armShutdown();
-    }, prazoEmMs);
+    }, timeoutMs);
 
-    if (entrada !== undefined) {
+    if (input !== undefined) {
       child.stdin.on("error", (error) => {
         if (error.code !== "EPIPE" && error.code !== "EOF") {
           failure ??= error;
           if (!exited) killProcessTree(); // if it already exited, there is nothing to kill
         }
       });
-      child.stdin.end(entrada);
+      child.stdin.end(input);
     }
 
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
-      if (stdout.length < tetoDoStdout) stdout += chunk.slice(0, tetoDoStdout - stdout.length);
+      if (stdout.length < stdoutCap) stdout += chunk.slice(0, stdoutCap - stdout.length);
     });
-    if (aoLerStderr) {
+    if (onStderr) {
       child.stderr.setEncoding("utf8");
-      child.stderr.on("data", aoLerStderr);
+      child.stderr.on("data", onStderr);
     }
     child.stdout.pipe(file, { end: false });
     child.stderr.pipe(file, { end: false });
@@ -149,6 +149,6 @@ export function runProcess({
       if (death) await death;
       finish(code);
     });
-    sinal?.addEventListener("abort", onAbort, { once: true });
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }

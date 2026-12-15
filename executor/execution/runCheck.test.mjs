@@ -26,62 +26,62 @@ const nodeCommand = (file) => `"${process.execPath}" "${file}"`;
 test("returns the code and writes the command and the whole output to the log", () =>
   withFolder(async (folder, log) => {
     const script = path.join(folder, "c.mjs");
-    await writeFile(script, 'console.log("ola"); console.error("erro"); process.exit(3);');
-    const result = await runCheck({ comando: nodeCommand(script), cwd: folder, log });
-    assert.deepEqual(result, { codigo: 3, prazoEsgotado: false, abortado: false });
+    await writeFile(script, 'console.log("ola"); console.error("error"); process.exit(3);');
+    const result = await runCheck({ command: nodeCommand(script), cwd: folder, log });
+    assert.deepEqual(result, { code: 3, timedOut: false, aborted: false });
     const written = await readFile(log, "utf8");
-    assert.ok(written.startsWith("$ ") && written.includes("ola") && written.includes("erro"));
+    assert.ok(written.startsWith("$ ") && written.includes("ola") && written.includes("error"));
   }));
 
-test("past the deadline: kills the process and its grandchild, and resolves with prazoEsgotado", () =>
+test("past the deadline: kills the process and its grandchild, and resolves with timedOut", () =>
   withFolder(async (folder, log) => {
-    const script = path.join(folder, "pai.mjs");
+    const script = path.join(folder, "parent.mjs");
     await writeFile(script, [
       'import { spawn } from "node:child_process";',
       'import { writeFileSync } from "node:fs";',
-      'const neto = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });',
-      'writeFileSync("neto.pid", String(neto.pid));',
+      'const grandchild = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });',
+      'writeFileSync("grandchild.pid", String(grandchild.pid));',
       "setTimeout(() => {}, 60000);",
     ].join("\n"));
-    const result = await runCheck({ comando: nodeCommand(script), cwd: folder, log, prazoEmMs: 1500 });
-    assert.equal(result.prazoEsgotado, true);
-    assert.equal(result.abortado, false);
-    const grandchild = Number(await readFile(path.join(folder, "neto.pid"), "utf8"));
+    const result = await runCheck({ command: nodeCommand(script), cwd: folder, log, timeoutMs: 1500 });
+    assert.equal(result.timedOut, true);
+    assert.equal(result.aborted, false);
+    const grandchild = Number(await readFile(path.join(folder, "grandchild.pid"), "utf8"));
     assert.equal(await waitUntilDead(grandchild), true, "the grandchild also died");
   }));
 
-test("an aborted signal kills the tree and resolves with abortado, without waiting for the deadline", () =>
+test("an aborted signal kills the tree and resolves with aborted, without waiting for the deadline", () =>
   withFolder(async (folder, log) => {
-    const script = path.join(folder, "lento.mjs");
+    const script = path.join(folder, "slow.mjs");
     await writeFile(script, "setTimeout(() => {}, 60000);");
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 400);
     const started = Date.now();
-    const result = await runCheck({ comando: nodeCommand(script), cwd: folder, log, sinal: controller.signal });
-    assert.equal(result.abortado, true);
-    assert.equal(result.prazoEsgotado, false);
+    const result = await runCheck({ command: nodeCommand(script), cwd: folder, log, signal: controller.signal });
+    assert.equal(result.aborted, true);
+    assert.equal(result.timedOut, false);
     assert.ok(Date.now() - started < 15_000);
   }));
 
 test("an already-aborted signal does not start the check", () =>
   withFolder(async (folder, log) => {
     const result = await runCheck({
-      comando: "x", cwd: folder, log, sinal: AbortSignal.abort(),
-      iniciar: () => assert.fail("should not start"),
+      command: "x", cwd: folder, log, signal: AbortSignal.abort(),
+      start: () => assert.fail("should not start"),
     });
-    assert.deepEqual(result, { codigo: null, prazoEsgotado: false, abortado: true });
+    assert.deepEqual(result, { code: null, timedOut: false, aborted: true });
   }));
 
-test("if the kill does not let the exit arrive, the second deadline resolves with prazoEsgotado", () =>
+test("if the kill does not let the exit arrive, the second deadline resolves with timedOut", () =>
   withFolder(async (folder, log) => {
-    const script = path.join(folder, "teimoso.mjs");
+    const script = path.join(folder, "stubborn.mjs");
     await writeFile(script, "setTimeout(() => {}, 60000);");
     let child;
     const result = await runCheck({
-      comando: nodeCommand(script), cwd: folder, log, prazoEmMs: 300, prazoDeEncerramentoEmMs: 300,
-      matar: (processo) => { child = processo; }, // the kill "fails"
+      command: nodeCommand(script), cwd: folder, log, timeoutMs: 300, shutdownTimeoutMs: 300,
+      killProcess: (process) => { child = process; }, // the kill "fails"
     });
-    assert.deepEqual(result, { codigo: null, prazoEsgotado: true, abortado: false });
+    assert.deepEqual(result, { code: null, timedOut: true, aborted: false });
     killTree(child); // the test itself cleans up the process left over
     assert.equal(await waitUntilDead(child.pid), true);
   }));
@@ -93,8 +93,8 @@ test("aborted, only resolves when the tree kill answers, even with the exit alre
     let confirmKill;
     let resolved = false;
     const promise = runCheck({
-      comando: "x", cwd: folder, log, sinal: controller.signal, iniciar: () => child,
-      matar: () => new Promise((resolve) => { confirmKill = resolve; }),
+      command: "x", cwd: folder, log, signal: controller.signal, start: () => child,
+      killProcess: () => new Promise((resolve) => { confirmKill = resolve; }),
     });
     promise.then(() => { resolved = true; });
     controller.abort();
@@ -102,7 +102,7 @@ test("aborted, only resolves when the tree kill answers, even with the exit alre
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(resolved, false, "resolved with the tree possibly still alive");
     confirmKill(true);
-    assert.deepEqual(await promise, { codigo: 1, prazoEsgotado: false, abortado: true });
+    assert.deepEqual(await promise, { code: 1, timedOut: false, aborted: true });
   }));
 
 test("a tree kill that never answers does not hang: the shutdown deadline resolves with the exit code", () =>
@@ -110,19 +110,19 @@ test("a tree kill that never answers does not hang: the shutdown deadline resolv
     const child = new EventEmitter();
     const controller = new AbortController();
     const promise = runCheck({
-      comando: "x", cwd: folder, log, sinal: controller.signal, prazoDeEncerramentoEmMs: 50,
-      iniciar: () => child, matar: () => new Promise(() => {}),
+      command: "x", cwd: folder, log, signal: controller.signal, shutdownTimeoutMs: 50,
+      start: () => child, killProcess: () => new Promise(() => {}),
     });
     controller.abort();
     child.emit("exit", 1);
-    assert.deepEqual(await promise, { codigo: 1, prazoEsgotado: false, abortado: true });
+    assert.deepEqual(await promise, { code: 1, timedOut: false, aborted: true });
   }));
 
 test("error followed by exit rejects only once and does not close the log twice", () =>
   withFolder(async (folder, log) => {
     const child = new EventEmitter();
     const error = new Error("never started");
-    const promise = runCheck({ comando: "x", cwd: folder, log, iniciar: () => child });
+    const promise = runCheck({ command: "x", cwd: folder, log, start: () => child });
     child.emit("error", error);
     child.emit("exit", 1);
     child.emit("error", error);
@@ -131,5 +131,5 @@ test("error followed by exit rejects only once and does not close the log twice"
 
 test("a spawn that throws synchronously rejects and closes the log", () =>
   withFolder(async (folder, log) => {
-    await assert.rejects(runCheck({ comando: "x", cwd: folder, log, iniciar: () => { throw new Error("sem processo"); } }), /sem processo/);
+    await assert.rejects(runCheck({ command: "x", cwd: folder, log, start: () => { throw new Error("no process"); } }), /no process/);
   }));

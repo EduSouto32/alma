@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { locationsOf, appsDataFolder } from "./targets.mjs";
 
-const HOME = join("/casa", "ana");
+const HOME = join("/home", "ana");
 
 test("on Windows, app data lives in APPDATA, or in AppData/Roaming without it", () => {
-  assert.equal(appsDataFolder("win32", { APPDATA: "D:\dados" }, HOME), "D:\dados");
+  assert.equal(appsDataFolder("win32", { APPDATA: "D:\data" }, HOME), "D:\data");
   assert.equal(appsDataFolder("win32", {}, HOME), join(HOME, "AppData", "Roaming"));
 });
 
@@ -20,10 +20,10 @@ test("on Linux, in XDG_CONFIG_HOME, or in ~/.config without it", () => {
 });
 
 test("the Orca profiles live in the apps data folder; the rest, in soul-agents and the home", () => {
-  const locations = locationsOf({ soulAgents: "/soul-agents", casa: HOME, dadosDosApps: "/dados" });
-  assert.equal(locations.perfisDoOrca, join("/dados", "orca", "claude-profiles"));
-  assert.equal(locations.fonte, join("/soul-agents", "CLAUDE.md"));
-  assert.equal(locations.eu, join("/soul-agents", "EU.md"));
-  assert.equal(locations.claudeForaDoOrca, join(HOME, ".claude"));
-  assert.ok(locations.destinos.every((d) => d.pasta.startsWith(HOME)));
+  const locations = locationsOf({ soulAgents: "/soul-agents", home: HOME, appData: "/data" });
+  assert.equal(locations.orcaProfiles, join("/data", "orca", "claude-profiles"));
+  assert.equal(locations.source, join("/soul-agents", "CLAUDE.md"));
+  assert.equal(locations.ownerFile, join("/soul-agents", "OWNER.md"));
+  assert.equal(locations.claudeOutsideOrca, join(HOME, ".claude"));
+  assert.ok(locations.destinations.every((d) => d.folder.startsWith(HOME)));
 });

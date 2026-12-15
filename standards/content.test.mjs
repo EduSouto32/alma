@@ -17,8 +17,8 @@ test("the copy does not carry the source's BOM", () => {
 
 test("a copy generated with the current marker or the legacy one is recognized as generated", () => {
   assert.equal(isGenerated(buildCopy(SOURCE, "Codex")), true);
-  assert.equal(isGenerated("<!-- padroes:gerado -->\nconteúdo antigo\n"), true);
-  assert.equal(isGenerated("# Minhas regras\n"), false);
+  assert.equal(isGenerated("<!-- padroes:gerado -->\nold content\n"), true);
+  assert.equal(isGenerated("# My rules\n"), false);
 });
 
 test("overwrites when the file does not exist", () => {
@@ -26,7 +26,7 @@ test("overwrites when the file does not exist", () => {
 });
 
 test("overwrites a copy that this script generated", () => {
-  assert.equal(canOverwrite(buildCopy("versão antiga", "Codex"), SOURCE), true);
+  assert.equal(canOverwrite(buildCopy("old version", "Codex"), SOURCE), true);
 });
 
 test("overwrites an old manual copy of the CLAUDE.md, even with another title and CRLF", () => {
@@ -35,7 +35,7 @@ test("overwrites an old manual copy of the CLAUDE.md, even with another title an
 });
 
 test("keeps a file written by hand with other content", () => {
-  assert.equal(canOverwrite("# Minhas regras do Gemini\n\nUse sempre tabs.\n", SOURCE), false);
+  assert.equal(canOverwrite("# My Gemini rules\n\nAlways use tabs.\n", SOURCE), false);
 });
 
 test("an empty source is not fit to sync", () => {
@@ -48,20 +48,20 @@ test("a source with fewer than 200 characters of text is not fit; with 200, it i
   assert.equal(sufficientSource(`# CLAUDE.md\n${"a".repeat(200)}`), true);
 });
 
-test("in the copies, the line that imports the EU.md becomes its text, without BOM", () => {
-  const source = "# Padrão\n\nRegras.\n\n@EU.md\n";
-  assert.equal(withOwner(source, "﻿# Quem eu sou\n\nSou dev.\n\n"), "# Padrão\n\nRegras.\n\n# Quem eu sou\n\nSou dev.\n");
+test("in the copies, the line that imports the OWNER.md becomes its text, without BOM", () => {
+  const source = "# Standard\n\nRules.\n\n@OWNER.md\n";
+  assert.equal(withOwner(source, "﻿# Who I am\n\nI am a dev.\n\n"), "# Standard\n\nRules.\n\n# Who I am\n\nI am a dev.\n");
 });
 
-test("without an EU.md, the import line disappears from the copies", () => {
-  assert.equal(withOwner("# Padrão\n\n@EU.md\n", null), "# Padrão\n\n\n");
+test("without an OWNER.md, the import line disappears from the copies", () => {
+  assert.equal(withOwner("# Standard\n\n@OWNER.md\n", null), "# Standard\n\n\n");
 });
 
-test("only the whole line counts: a mention of @EU.md in the middle of the text stays", () => {
-  const source = "O `@EU.md` no fim importa o que é seu.\n";
+test("only the whole line counts: a mention of @OWNER.md in the middle of the text stays", () => {
+  const source = "The `@OWNER.md` at the end imports what is yours.\n";
   assert.equal(withOwner(source, "x"), source);
 });
 
 test("the import line with CRLF is also replaced", () => {
-  assert.equal(withOwner("# Padrão\r\n@EU.md\r\n", "Sou dev."), "# Padrão\r\nSou dev.\n");
+  assert.equal(withOwner("# Standard\r\n@OWNER.md\r\n", "I am a dev."), "# Standard\r\nI am a dev.\n");
 });

@@ -2,7 +2,7 @@
 
 /**
  * @param {string} text
- * @returns {{ pasta: string, head: string|null, branch: string|null, destacado: boolean, bare: boolean }[]}
+ * @returns {{ folder: string, head: string|null, branch: string|null, detached: boolean, bare: boolean }[]}
  */
 export function readWorktrees(text) {
   return text
@@ -10,15 +10,15 @@ export function readWorktrees(text) {
     .map((block) => block.split(/\r?\n/).filter(Boolean))
     .filter((lines) => lines.length > 0)
     .map((lines) => {
-      const worktree = { pasta: "", head: null, branch: null, destacado: false, bare: false };
+      const worktree = { folder: "", head: null, branch: null, detached: false, bare: false };
       for (const line of lines) {
-        if (line.startsWith("worktree ")) worktree.pasta = line.slice("worktree ".length);
+        if (line.startsWith("worktree ")) worktree.folder = line.slice("worktree ".length);
         else if (line.startsWith("HEAD ")) worktree.head = line.slice("HEAD ".length);
         else if (line.startsWith("branch ")) worktree.branch = line.slice("branch ".length).replace(/^refs\/heads\//, "");
-        else if (line === "detached") worktree.destacado = true;
+        else if (line === "detached") worktree.detached = true;
         else if (line === "bare") worktree.bare = true;
       }
       return worktree;
     })
-    .filter((worktree) => worktree.pasta !== "");
+    .filter((worktree) => worktree.folder !== "");
 }

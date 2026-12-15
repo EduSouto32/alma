@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node executor/promote.mjs <execucao> <branch> [--mensagem <file>]
+// node executor/promote.mjs <execution> <branch> [--message <file>]
 // Moves the integration of a finished execution onto <branch> (the one checked out), in a single commit, through the owner's hooks.
 // Does not push. Exit: 0 promoted or nothing to promote, 1 check, hook or infrastructure, 2 wrong usage or refusal.
 import { readFile } from "node:fs/promises";
@@ -15,7 +15,7 @@ import { PromotionRejection } from "./promotion/promotionRejection.mjs";
 
 const FAILURE_CODE = 1;
 const REFUSAL_CODE = 2;
-const USAGE = "Usage: node executor/promote.mjs <execution> <branch> [--mensagem <file>]";
+const USAGE = "Usage: node executor/promote.mjs <execution> <branch> [--message <file>]";
 
 function refuse(message) {
   console.error(message);
@@ -34,29 +34,29 @@ async function readMessage(filePath) {
 async function main() {
   let args;
   try {
-    args = parseArgs({ allowPositionals: true, options: { mensagem: { type: "string" } } });
+    args = parseArgs({ allowPositionals: true, options: { message: { type: "string" } } });
   } catch (error) {
     return refuse(`${error.message}\n${USAGE}`);
   }
-  const [execucao, branch, ...extra] = args.positionals;
-  if (!execucao || !branch || extra.length > 0) return refuse(USAGE);
+  const [execution, branch, ...extra] = args.positionals;
+  if (!execution || !branch || extra.length > 0) return refuse(USAGE);
 
   const controller = new AbortController();
   const detach = linkInterruption(controller);
   try {
-    const { raizDoRepo, pastaTemporaria } = await openRepository();
+    const { repoRoot, tempFolder } = await openRepository();
     const result = await promoteExecution({
-      raizDoRepo, pastaTemporaria, executionsFolder: executionsFolder(raizDoRepo), execucao, branch,
-      mensagem: await readMessage(args.values.mensagem),
-      avisar: (line) => console.log(line),
-      sinal: controller.signal,
+      repoRoot, tempFolder, executionsFolder: executionsFolder(repoRoot), execution, branch,
+      message: await readMessage(args.values.message),
+      warn: (line) => console.log(line),
+      signal: controller.signal,
     });
-    if (result.resultado === "nada-a-promover") {
-      console.log(`Nothing to promote: ${branch} already has everything that execution ${execucao} delivered.`);
+    if (result.result === "nothing-to-promote") {
+      console.log(`Nothing to promote: ${branch} already has everything that execution ${execution} delivered.`);
       return;
     }
-    if (result.nota) console.log(`Attention, ${result.nota}`);
-    console.log(`Promoted: ${branch} moved from ${result.de} to ${result.sha}. No push.`);
+    if (result.note) console.log(`Attention, ${result.note}`);
+    console.log(`Promoted: ${branch} moved from ${result.from} to ${result.sha}. No push.`);
   } catch (error) {
     if (error instanceof PromotionRejection || error instanceof ExecutionError || error instanceof RepositoryError) {
       return refuse(`${error.name}: ${error.message}`);

@@ -10,21 +10,21 @@ export const WRITE_ATTEMPTS = 3;
 const WAIT_BETWEEN_ATTEMPTS_MS = 50;
 
 /**
- * @param {{ pasta: string, registro: import("./executionRecord.mjs").RegistroDaExecucao, agora: () => Date,
- *           gravar?: typeof writeRecord, tentativas?: number, esperar?: (ms: number) => Promise<void> }} dados
+ * @param {{ folder: string, record: import("./executionRecord.mjs").ExecutionRecord, now: () => Date,
+ *           write?: typeof writeRecord, attempts?: number, wait?: (ms: number) => Promise<void> }} data
  */
 export function createRecordWriter({
-  pasta, registro, agora, gravar = writeRecord, tentativas = WRITE_ATTEMPTS, esperar = waitDefault,
+  folder, record, now, write = writeRecord, attempts = WRITE_ATTEMPTS, wait = waitDefault,
 }) {
-  let current = registro;
+  let current = record;
   const queue = createSerialQueue();
   async function writeWithRetries(next) {
     for (let attempt = 1; ; attempt++) {
       try {
-        return await gravar(pasta, next);
+        return await write(folder, next);
       } catch (error) {
-        if (attempt >= tentativas) throw error;
-        await esperar(WAIT_BETWEEN_ATTEMPTS_MS * attempt);
+        if (attempt >= attempts) throw error;
+        await wait(WAIT_BETWEEN_ATTEMPTS_MS * attempt);
       }
     }
   }
@@ -36,14 +36,14 @@ export function createRecordWriter({
       return current;
     });
   return {
-    registro: () => current,
-    gravarAgora: () => persist((r) => r),
-    /** @param {string} parte  @param {import("./partState.mjs").EstadoDaParte} estado  @param {{ resumo?: string | null, log?: string | null, worktree?: object | null, sha?: string | null, executor?: string | null, motivoDaTroca?: string | null }} [detalhes] */
-    mudarParte: (parte, estado, { resumo, log, worktree, sha, executor, motivoDaTroca } = {}) =>
-      persist((r) => updatePartState(r, { parte, estado, instante: agora(), resumo, log, worktree, sha, executor, motivoDaTroca })),
+    record: () => current,
+    writeNow: () => persist((r) => r),
+    /** @param {string} part  @param {import("./partState.mjs").PartState} state  @param {{ summary?: string | null, log?: string | null, worktree?: object | null, sha?: string | null, executor?: string | null, switchReason?: string | null }} [details] */
+    changePart: (part, state, { summary, log, worktree, sha, executor, switchReason } = {}) =>
+      persist((r) => updatePartState(r, { part, state, instant: now(), summary, log, worktree, sha, executor, switchReason })),
     /** Writes why the part stays pending (quota, postponed dependency), without a state transition. */
-    anotarEspera: (parte, motivo) => persist((r) => noteWaitingPart(r, { parte, motivo, instante: agora() })),
+    noteWait: (part, reason) => persist((r) => noteWaitingPart(r, { part, reason, instant: now() })),
     /** Fields of the record outside the parts (integration, situation, final check). */
-    acrescentar: (campos) => persist((r) => ({ ...r, ...campos })),
+    append: (fields) => persist((r) => ({ ...r, ...fields })),
   };
 }

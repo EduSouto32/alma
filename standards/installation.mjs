@@ -6,19 +6,19 @@ import { writeFile } from "./writeFile.mjs";
 import { withImportLine, importLineOf, alreadyImportsStandard } from "./importLine.mjs";
 import { linkFolder } from "./linkFolder.mjs";
 import { backupName } from "./backupName.mjs";
-import { sincronizar } from "./synchronization.mjs";
+import { synchronize } from "./synchronization.mjs";
 import { isWorktree } from "./worktree.mjs";
 
-/** @returns {{ feito: string[], sincronizacao: { recusa: string | null, avisos: string[] } }} */
-export function instalar(locations, { agora = () => new Date() } = {}) {
+/** @returns {{ done: string[], synchronization: { refusal: string | null, warnings: string[] } }} */
+export function install(locations, { now = () => new Date() } = {}) {
   if (isWorktree(locations.soulAgents)) throw new Error(`${locations.soulAgents} is a worktree; install from the soul-agents main folder.`);
 
-  const nextBackup = (path) => backupName(path, agora(), existsSync);
-  const feito = [
+  const nextBackup = (path) => backupName(path, now(), existsSync);
+  const done = [
     ...prepareClaudeMd(locations, nextBackup),
     ...prepareClaudeAgents(locations, nextBackup),
   ];
-  return { feito, sincronizacao: sincronizar(locations) };
+  return { done, synchronization: synchronize(locations) };
 }
 
 function setAside(path, nextBackup) {
@@ -32,24 +32,24 @@ function setAside(path, nextBackup) {
  * standard) is set aside and replaced by the import; the one of someone who already uses soul-agents only gets the right
  * import, as in the sync, and what the person wrote in it stays.
  */
-function prepareClaudeMd({ claudeForaDoOrca, fonte, casa }, nextBackup) {
-  const path = join(claudeForaDoOrca, "CLAUDE.md");
-  const importLine = importLineOf(fonte, casa);
+function prepareClaudeMd({ claudeOutsideOrca, source, home }, nextBackup) {
+  const path = join(claudeOutsideOrca, "CLAUDE.md");
+  const importLine = importLineOf(source, home);
   const current = existsSync(path) ? readFileSync(path, "utf8") : null;
   if (current !== null && alreadyImportsStandard(current, importLine)) {
-    const { texto, mudou } = withImportLine(current, importLine);
-    if (!mudou) return [];
-    writeFile(path, texto);
-    return [`${path} imports ${fonte}`];
+    const { text, changed } = withImportLine(current, importLine);
+    if (!changed) return [];
+    writeFile(path, text);
+    return [`${path} imports ${source}`];
   }
   const done = current === null ? [] : [setAside(path, nextBackup)];
-  mkdirSync(claudeForaDoOrca, { recursive: true });
+  mkdirSync(claudeOutsideOrca, { recursive: true });
   writeFile(path, `${importLine}\n`);
-  return [...done, `${path} imports ${fonte}`];
+  return [...done, `${path} imports ${source}`];
 }
 
-function prepareClaudeAgents({ claudeForaDoOrca, agentesDoClaude }, nextBackup) {
-  const link = join(claudeForaDoOrca, "agents");
-  const done = linkFolder(link, agentesDoClaude, nextBackup(link));
+function prepareClaudeAgents({ claudeOutsideOrca, claudeAgents }, nextBackup) {
+  const link = join(claudeOutsideOrca, "agents");
+  const done = linkFolder(link, claudeAgents, nextBackup(link));
   return done ? [done] : [];
 }

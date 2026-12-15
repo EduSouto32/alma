@@ -10,20 +10,20 @@ const WITHOUT_OUTSIDE_INSTRUCTIONS = Object.freeze({
 });
 
 /**
- * @param {{ pasta: string, pastaDeConfig: string, ambienteBase?: NodeJS.ProcessEnv, perfil?: import("./opencodeProfiles.mjs").PerfilDoOpencode }} input
+ * @param {{ folder: string, configFolder: string, baseEnv?: NodeJS.ProcessEnv, profile?: import("./opencodeProfiles.mjs").OpencodeProfile }} input
  * @returns {Record<string, string>}
  */
-export function buildEnvironment({ pasta, pastaDeConfig, ambienteBase = process.env, perfil = PRIVATE_PROFILE }) {
+export function buildEnvironment({ folder, configFolder, baseEnv = process.env, profile = PRIVATE_PROFILE }) {
   const environment = {};
-  for (const [key, value] of Object.entries(ambienteBase)) {
+  for (const [key, value] of Object.entries(baseEnv)) {
     if (value === undefined) continue;
     if (/^opencode_/i.test(key)) continue;
     if (/^(xdg_config_home|pwd|oldpwd)$/i.test(key)) continue;
     environment[key] = value;
   }
-  environment.PWD = pasta;
-  environment.XDG_CONFIG_HOME = pastaDeConfig;
+  environment.PWD = folder;
+  environment.XDG_CONFIG_HOME = configFolder;
   Object.assign(environment, WITHOUT_OUTSIDE_INSTRUCTIONS);
-  environment.OPENCODE_CONFIG_CONTENT = JSON.stringify(perfil.configuracao);
+  environment.OPENCODE_CONFIG_CONTENT = JSON.stringify(profile.configuration);
   return environment;
 }

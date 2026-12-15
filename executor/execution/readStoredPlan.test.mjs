@@ -13,36 +13,36 @@ after(() => rm(folder, { recursive: true, force: true }));
 
 const parts = [writerPart("a"), readerPart("b")];
 const recordOf = (plan) => ({
-  id: "x", objetivo: plan.objetivo, check: plan.check,
-  partes: plan.partes.map((parte) => ({ id: parte.id, papel: parte.papel })),
+  id: "x", objective: plan.objective, check: plan.check,
+  parts: plan.parts.map((part) => ({ id: part.id, role: part.role })),
 });
-const store = (plan) => writeFile(path.join(folder, "plano.json"), JSON.stringify(plan));
+const store = (plan) => writeFile(path.join(folder, "plan.json"), JSON.stringify(plan));
 const refuses = (promise, pattern) => assert.rejects(promise, (error) => error instanceof ExecutionError && pattern.test(error.message));
 
 test("returns the plan and the waves when it matches the record", async () => {
   const plan = testPlan(parts);
   await store(plan);
   const read = await readStoredPlan(folder, recordOf(plan));
-  assert.deepEqual(read.plano, plan);
-  assert.deepEqual(read.ondas, [["a", "b"]]);
+  assert.deepEqual(read.plan, plan);
+  assert.deepEqual(read.waves, [["a", "b"]]);
 });
 
 test("refuses when there is no plan.json", async () => {
   const empty = await mkdtemp(path.join(tmpdir(), "no-plan-"));
-  await refuses(readStoredPlan(empty, recordOf(testPlan(parts))), /has no plano\.json/);
+  await refuses(readStoredPlan(empty, recordOf(testPlan(parts))), /has no plan\.json/);
   await rm(empty, { recursive: true });
 });
 
 test("refuses an invalid stored plan", async () => {
-  await writeFile(path.join(folder, "plano.json"), "{ quebrado");
+  await writeFile(path.join(folder, "plan.json"), "{ broken");
   await refuses(readStoredPlan(folder, recordOf(testPlan(parts))), /is invalid/);
 });
 
 test("refuses when the objective or check diverge from the record", async () => {
   const plan = testPlan(parts);
-  await store({ ...plan, objetivo: "Outro." });
+  await store({ ...plan, objective: "Other." });
   await refuses(readStoredPlan(folder, recordOf(plan)), /the objective is different/);
-  await store({ ...plan, check: "node outro.mjs" });
+  await store({ ...plan, check: "node other.mjs" });
   await refuses(readStoredPlan(folder, recordOf(plan)), /the check is different/);
 });
 
@@ -50,7 +50,7 @@ test("refuses when ids or roles diverge from the record", async () => {
   const plan = testPlan(parts);
   await store(plan);
   const record = recordOf(plan);
-  await refuses(readStoredPlan(folder, { ...record, partes: [record.partes[0]] }), /b is only in the plan/);
-  await refuses(readStoredPlan(folder, { ...record, partes: [...record.partes, { id: "z", papel: "explorar" }] }), /z is only in the record/);
-  await refuses(readStoredPlan(folder, { ...record, partes: [record.partes[0], { id: "b", papel: "mecanico" }] }), /b has role explorar in the plan and mecanico in the record/);
+  await refuses(readStoredPlan(folder, { ...record, parts: [record.parts[0]] }), /b is only in the plan/);
+  await refuses(readStoredPlan(folder, { ...record, parts: [...record.parts, { id: "z", role: "explore" }] }), /z is only in the record/);
+  await refuses(readStoredPlan(folder, { ...record, parts: [record.parts[0], { id: "b", role: "mechanical" }] }), /b has role explore in the plan and mechanical in the record/);
 });

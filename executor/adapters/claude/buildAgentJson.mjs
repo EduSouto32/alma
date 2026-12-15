@@ -2,12 +2,12 @@
 // otherwise --json-schema has no way to return the response. Pure function.
 import { claudeTools, claudeModel } from "../../agents/forClaude.mjs";
 
-/** @param {import("../../agents/validateAgent.mjs").Agente} agent @returns {string} */
+/** @param {import("../../agents/validateAgent.mjs").Agent} agent @returns {string} */
 export function buildAgentJson(agent) {
   return JSON.stringify({
-    [agent.nome]: {
-      description: agent.descricao,
-      prompt: agent.corpo.trim(),
+    [agent.name]: {
+      description: agent.description,
+      prompt: agent.body.trim(),
       tools: [...claudeTools(agent), "StructuredOutput"],
       model: claudeModel(agent),
     },

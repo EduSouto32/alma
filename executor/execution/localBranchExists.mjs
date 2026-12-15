@@ -5,13 +5,13 @@ import { runGit } from "../worktrees/runGit.mjs";
 const MISSING_REF_EXIT = 1;
 
 /**
- * @param {{ raizDoRepo: string, branch: string, git?: typeof runGit }} data
+ * @param {{ repoRoot: string, branch: string, git?: typeof runGit }} data
  * @returns {Promise<boolean>}
  * @throws {GitError} git failed for a reason other than the missing branch
  */
-export async function localBranchExists({ raizDoRepo, branch, git = runGit }) {
+export async function localBranchExists({ repoRoot, branch, git = runGit }) {
   try {
-    await git(["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: raizDoRepo });
+    await git(["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: repoRoot });
     return true;
   } catch (error) {
     if (error instanceof GitError && error.cause?.code === MISSING_REF_EXIT) return false;

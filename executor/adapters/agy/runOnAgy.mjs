@@ -16,37 +16,37 @@ import { runProcess } from "../shared/runProcess.mjs";
 import { validateRecordOutsideFolder } from "../shared/validateRecordOutsideFolder.mjs";
 
 /**
- * @param {{ papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] }} part
+ * @param {{ role: string, task: string, done: string, startPaths?: string[], files?: string[] }} part
  * @param {{
- *   pasta: string, registro: string, prazoEmMs?: number, comando?: string, sinal?: AbortSignal,
- *   executarProcesso?: typeof runProcess, readStatus?: (pasta: string) => Promise<string>
- * }} options pasta is where Gemini works; registro is the file with the full output (the schema goes next to it, in <registro>.esquema.json)
- * @returns {Promise<{ modo: string, status: string, resumo: string, pendente: string, registro: string, unrequestedFiles: string[] }>}
+ *   folder: string, logFile: string, timeoutMs?: number, command?: string, signal?: AbortSignal,
+ *   processRunner?: typeof runProcess, readStatus?: (folder: string) => Promise<string>
+ * }} options folder is where Gemini works; logFile is the file with the full output (the schema goes next to it, in <logFile>.schema.json)
+ * @returns {Promise<{ mode: string, status: string, summary: string, pending: string, logFile: string, unrequestedFiles: string[] }>}
  * @throws {AdapterTimeoutError | AdapterOutputError | AdapterResponseError}
  */
 export async function runOnAgy(part, {
-  pasta, registro, prazoEmMs, comando = "agy", sinal,
-  executarProcesso = runProcess, readStatus = readFolderStatus,
+  folder, logFile, timeoutMs, command = "agy", signal,
+  processRunner = runProcess, readStatus = readFolderStatus,
 }) {
-  const modo = roleMode(part.papel);
-  const deadline = prazoEmMs ?? (modo === "leitura" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
-  validateRecordOutsideFolder(registro, pasta, "agy");
-  const arquivoDoEsquema = `${registro}.esquema.json`;
-  await writeFile(arquivoDoEsquema, JSON.stringify(RESPONSE_SCHEMA));
+  const mode = roleMode(part.role);
+  const deadline = timeoutMs ?? (mode === "read" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
+  validateRecordOutsideFolder(logFile, folder, "agy");
+  const schemaFile = `${logFile}.schema.json`;
+  await writeFile(schemaFile, JSON.stringify(RESPONSE_SCHEMA));
 
-  const args = buildArguments({ prompt: buildPrompt(part, modo, PINNED_NOTICE), modo, arquivoDoEsquema });
-  const statusBefore = modo === "leitura" ? await readStatus(pasta) : null;
+  const args = buildArguments({ prompt: buildPrompt(part, mode, PINNED_NOTICE), mode, schemaFile });
+  const statusBefore = mode === "read" ? await readStatus(folder) : null;
 
-  const output = await executarProcesso({ comando, argumentos: args, cwd: pasta, prazoEmMs: deadline, registro, sinal });
+  const output = await processRunner({ command, args, cwd: folder, timeoutMs: deadline, logFile, signal });
 
   // In read mode the --mode plan does not prevent writes: what changed without being asked goes in the result and also in the error, if agy failed.
-  const changed = async () => (modo === "leitura" ? unrequestedFiles(statusBefore, await readStatus(pasta)) : []);
+  const changed = async () => (mode === "read" ? unrequestedFiles(statusBefore, await readStatus(folder)) : []);
   let response;
   try {
-    response = parseOutput(output, { registro, prazoEmMs: deadline });
+    response = parseOutput(output, { logFile, timeoutMs: deadline });
   } catch (error) {
     await attachUnrequestedFiles(error, changed);
     throw error;
   }
-  return { modo, ...response, registro, unrequestedFiles: await changed() };
+  return { mode, ...response, logFile, unrequestedFiles: await changed() };
 }

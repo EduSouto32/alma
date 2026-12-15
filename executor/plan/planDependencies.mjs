@@ -1,8 +1,8 @@
-// The order between the parts: cycles, who comes before whom, and the waves. Pure functions over parts already with valid ids and dependeDe.
+// The order between the parts: cycles, who comes before whom, and the waves. Pure functions over parts already with valid ids and dependsOn.
 
 /**
- * A cycle in dependeDe, as a list of ids (the first one repeats at the end), or null.
- * @param {{ id: string, dependeDe: string[] }[]} parts
+ * A cycle in dependsOn, as a list of ids (the first one repeats at the end), or null.
+ * @param {{ id: string, dependsOn: string[] }[]} parts
  * @returns {string[] | null}
  */
 export function findCycle(parts) {
@@ -15,7 +15,7 @@ export function findCycle(parts) {
     if (state.get(id) === 1) return [...currentPath.slice(currentPath.indexOf(id)), id];
     state.set(id, 1);
     currentPath.push(id);
-    for (const dependency of byId.get(id)?.dependeDe ?? []) {
+    for (const dependency of byId.get(id)?.dependsOn ?? []) {
       const cycle = visit(dependency);
       if (cycle) return cycle;
     }
@@ -35,14 +35,14 @@ export function findCycle(parts) {
  * For each part, all the ones that must finish before it (direct and indirect). Requires a plan without cycles.
  * @returns {Map<string, Set<string>>}
  */
-export function antecessores(parts) {
+export function predecessors(parts) {
   const byId = new Map(parts.map((part) => [part.id, part]));
   const result = new Map();
 
   function ancestorsOf(id) {
     if (result.has(id)) return result.get(id);
     const set = new Set();
-    for (const dependency of byId.get(id).dependeDe) {
+    for (const dependency of byId.get(id).dependsOn) {
       set.add(dependency);
       for (const ancestor of ancestorsOf(dependency)) set.add(ancestor);
     }
@@ -70,7 +70,7 @@ export function planWaves(parts) {
 
   function levelOf(id) {
     if (level.has(id)) return level.get(id);
-    const value = Math.max(-1, ...byId.get(id).dependeDe.map(levelOf)) + 1;
+    const value = Math.max(-1, ...byId.get(id).dependsOn.map(levelOf)) + 1;
     level.set(id, value);
     return value;
   }

@@ -2,26 +2,26 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { signatureOf, handEdited } from "./signature.mjs";
 
-const generated = (body) => `<!-- gerado ${signatureOf(body)} -->\n${body}`;
+const generated = (body) => `<!-- generated ${signatureOf(body)} -->\n${body}`;
 
 test("a generated and untouched file is not edited", () => {
-  assert.equal(handEdited(generated("# Padrão\n\nRegras.\n")), false);
+  assert.equal(handEdited(generated("# Standard\n\nRules.\n")), false);
 });
 
 test("a line added by hand is noticed", () => {
-  assert.equal(handEdited(`${generated("# Padrão\n\nRegras.\n")}\n## Só do Codex\n`), true);
+  assert.equal(handEdited(`${generated("# Standard\n\nRules.\n")}\n## Codex only\n`), true);
 });
 
 test("a changed letter is noticed", () => {
-  assert.equal(handEdited(generated("# Padrão\n\nRegras.\n").replace("Regras", "Regros")), true);
+  assert.equal(handEdited(generated("# Standard\n\nRules.\n").replace("Rules", "Rulez")), true);
 });
 
 test("switching LF to CRLF does not count as an edit", () => {
-  assert.equal(handEdited(generated("# Padrão\n\nRegras.\n").replace(/\n/g, "\r\n")), false);
+  assert.equal(handEdited(generated("# Standard\n\nRules.\n").replace(/\n/g, "\r\n")), false);
 });
 
 test("without a signature (old version of soul-agents), it counts as not edited", () => {
-  assert.equal(handEdited("<!-- soul-agents:gerado -->\nqualquer coisa\n"), false);
+  assert.equal(handEdited("<!-- soul-agents:generated -->\nqualquer thing\n"), false);
 });
 
 test("the signature has a fixed format and changes with the content", () => {

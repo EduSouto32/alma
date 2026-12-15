@@ -1,21 +1,21 @@
 // The text blocks the adapter prompts share: list, finding and content delimited as data. Pure functions.
 
 /** @param {string} title @param {string[] | undefined} items @returns {string | null} */
-export function lista(title, items) {
+export function list(title, items) {
   return items?.length ? `${title}\n${items.map((item) => `- ${item}`).join("\n")}` : null;
 }
 
 const inOneLine = (text) => String(text).replace(/\s*[\r\n]+\s*/g, " ");
 
-/** @param {{ arquivo: string, linha: number | null, defeito: string, correcao: string }} finding @returns {string} one line only */
-export function describeFinding({ arquivo, linha, defeito, correcao }) {
-  const where = linha === null || linha === undefined ? inOneLine(arquivo) : `${inOneLine(arquivo)}:${linha}`;
-  return `${where}: ${inOneLine(defeito)} Suggested fix: ${inOneLine(correcao)}`;
+/** @param {{ file: string, line: number | null, defect: string, fix: string }} finding @returns {string} one line only */
+export function describeFinding({ file, line, defect, fix }) {
+  const where = line === null || line === undefined ? inOneLine(file) : `${inOneLine(file)}:${line}`;
+  return `${where}: ${inOneLine(defect)} Suggested fix: ${inOneLine(fix)}`;
 }
 
 // The mark must not appear inside the text, or the text would "close" the block and the rest would become instructions.
 function markNotInText(text) {
-  let mark = "=====DADO=====";
+  let mark = "=====DATA=====";
   while (text.includes(mark)) mark = `=${mark}=`;
   return mark;
 }

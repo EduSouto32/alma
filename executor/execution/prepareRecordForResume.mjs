@@ -4,21 +4,21 @@ import { applyReconciliation } from "./reconcileWithIntegration.mjs";
 
 /**
  * @param {{
- *   escritor: ReturnType<typeof import("./recordWriter.mjs").createRecordWriter>,
- *   registro: import("./executionRecord.mjs").RegistroDaExecucao, reconciliacao: Map<string, "pronta" | "falhou">,
- *   idsParaRefazer: string[], seguirNoLimite: boolean, inicio: Date
- * }} dados
+ *   writer: ReturnType<typeof import("./recordWriter.mjs").createRecordWriter>,
+ *   record: import("./executionRecord.mjs").ExecutionRecord, reconciliation: Map<string, "done" | "failed">,
+ *   idsToRedo: string[], ignoreLimit: boolean, start: Date
+ * }} data
  */
-export async function prepareRecordForResume({ escritor, registro, reconciliacao, idsParaRefazer, seguirNoLimite, inicio }) {
-  await escritor.acrescentar({
-    retomadas: [...(registro.retomadas ?? []), {
-      inicio: inicio.toISOString(), seguirNoLimite, refazer: idsParaRefazer,
-      situacaoAnterior: registro.situacao ?? null, motivoAnterior: registro.motivo ?? null,
+export async function prepareRecordForResume({ writer, record, reconciliation, idsToRedo, ignoreLimit, start }) {
+  await writer.append({
+    resumes: [...(record.resumes ?? []), {
+      start: start.toISOString(), ignoreLimit, redo: idsToRedo,
+      previousStatus: record.status ?? null, previousReason: record.reason ?? null,
     }],
-    situacao: null, motivo: null, fim: null, checkFinal: null,
+    status: null, reason: null, end: null, finalCheck: null,
   });
-  await applyReconciliation(escritor, reconciliacao);
-  for (const part of escritor.registro().partes) {
-    if (["falhou", "bloqueada"].includes(part.estado) || idsParaRefazer.includes(part.id)) await escritor.mudarParte(part.id, "pendente");
+  await applyReconciliation(writer, reconciliation);
+  for (const part of writer.record().parts) {
+    if (["failed", "blocked"].includes(part.state) || idsToRedo.includes(part.id)) await writer.changePart(part.id, "pending");
   }
 }

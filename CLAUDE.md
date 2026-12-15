@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-The engineering and design standard every AI agent of this soul-agents owner follows, in any account and machine. Who the owner is and what is only theirs lives in `EU.md`, imported at the end; on conflict, `EU.md` wins.
+The engineering and design standard every AI agent of this soul-agents owner follows, in any account and machine. Who the owner is and what is only theirs lives in `OWNER.md`, imported at the end; on conflict, `OWNER.md` wins.
 
 Reply to the owner in Brazilian Portuguese; code, identifiers and these files stay in English.
 
@@ -103,10 +103,10 @@ One session per topic, and one per delivery in a multi-phase plan: after a deliv
 
 ## Memory
 
-Working memory is shared by every agent and account: `~/memoria/<repo>/`, where `<repo>` is the main repository's folder name (the parent of `git rev-parse --git-common-dir`). It lives outside soul-agents because soul-agents is public.
+Working memory is shared by every agent and account: `~/memory/<repo>/`, where `<repo>` is the main repository's folder name (the parent of `git rev-parse --git-common-dir`). It lives outside soul-agents because soul-agents is public.
 
 - Claude writes there through its own memory: `sync.mjs` links each account's memory folder to it.
-- Agents without native memory read `~/memoria/<repo>/MEMORY.md` at start and open only the facts the topic needs.
+- Agents without native memory read `~/memory/<repo>/MEMORY.md` at start and open only the facts the topic needs.
 - Format: one fact per `.md` file with frontmatter `name`, `description`, `metadata.type` (`user`, `feedback`, `project`, `reference`), plus one line in `MEMORY.md` (`- [Title](file.md) — hook`). Update an existing fact instead of duplicating it.
 - Record only what matters in another session and is not in code or Git: decisions, preferences, where a delivery stopped. Never secrets.
 
@@ -116,7 +116,7 @@ This file is the single source of the owner's instructions. It lives in the **so
 
 - `node ~/soul-agents/standards/sync.mjs` copies this file into each installed agent's global instructions, links every Claude account to it and to the soul-agents agents, and runs by itself at the start of every Claude session. It is silent when all is in order.
 - An agent or account without these instructions (new agent, new Orca profile, unknown tool): add the target to `~/soul-agents/standards/targets.mjs`, run `npm test` and the script, and tell the owner in one line what was covered.
-- To change the standard, change only this file (or `~/soul-agents/agents`, then run `node executor/generateAgents.mjs`), then commit and push. Copies are generated; never edit one. What is only the owner's goes in `EU.md`, outside Git. The repository is public: no secrets, client names or project paths.
+- To change the standard, change only this file (or `~/soul-agents/agents`, then run `node executor/generateAgents.mjs`), then commit and push. Copies are generated; never edit one. What is only the owner's goes in `OWNER.md`, outside Git. The repository is public: no secrets, client names or project paths.
 
 ## Working laws
 
@@ -132,4 +132,4 @@ This file is the single source of the owner's instructions. It lives in the **so
 
 ## What is only the owner's
 
-@EU.md
+@OWNER.md

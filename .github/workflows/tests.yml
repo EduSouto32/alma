@@ -1,5 +1,5 @@
 # The soul-agents tests on Windows, Linux and Mac: the "any machine" promise from the README, checked on every push and PR.
-name: testes
+name: tests
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  testes:
+  tests:
     strategy:
       fail-fast: false
       matrix:

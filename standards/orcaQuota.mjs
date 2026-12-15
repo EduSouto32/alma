@@ -20,32 +20,32 @@ function readSeries(series, now) {
   return used;
 }
 
-/** @returns {{ sessao: number | null, semana: number | null } | null} */
+/** @returns {{ session: number | null, week: number | null } | null} */
 function readPair(sessionSeries, weeklySeries, now) {
-  const sessao = readSeries(sessionSeries, now);
-  const semana = readSeries(weeklySeries, now);
-  if (sessao === null && semana === null) return null;
-  return { sessao, semana };
+  const session = readSeries(sessionSeries, now);
+  const week = readSeries(weeklySeries, now);
+  if (session === null && week === null) return null;
+  return { session, week };
 }
 
 /**
  * Reads the Claude quota (of the requested account), the Gemini one and the summary of all the named Claude accounts.
  * Invalid JSON or a missing series becomes null, never an exception.
  *
- * @param {{ conteudo: string | null | undefined, conta: string, agora: number }} input
+ * @param {{ content: string | null | undefined, account: string, now: number }} input
  * @returns {{
- *   claude: { sessao: number | null, semana: number | null } | null,
- *   gemini: { sessao: number | null, semana: number | null } | null,
- *   contasDoClaude: Array<{ conta: string, pior: number }>
+ *   claude: { session: number | null, week: number | null } | null,
+ *   gemini: { session: number | null, week: number | null } | null,
+ *   claudeAccounts: Array<{ account: string, worst: number }>
  * }}
  */
-export function readOrcaQuota({ conteudo, conta, agora }) {
-  const empty = { claude: null, gemini: null, contasDoClaude: [] };
-  if (typeof conteudo !== "string" || !conteudo.trim()) return empty;
+export function readOrcaQuota({ content, account, now }) {
+  const empty = { claude: null, gemini: null, claudeAccounts: [] };
+  if (typeof content !== "string" || !content.trim()) return empty;
 
   let data;
   try {
-    data = JSON.parse(conteudo);
+    data = JSON.parse(content);
   } catch {
     return empty;
   }
@@ -53,14 +53,14 @@ export function readOrcaQuota({ conteudo, conta, agora }) {
   const series = data?.series;
   if (!series || typeof series !== "object" || Array.isArray(series)) return empty;
 
-  const claude = conta
-    ? readPair(series[`local|claude|${conta}|session`], series[`local|claude|${conta}|weekly`], agora)
+  const claude = account
+    ? readPair(series[`local|claude|${account}|session`], series[`local|claude|${account}|weekly`], now)
     : null;
 
   const gemini = readPair(
     series["local|antigravity|default|gemini-5h"],
     series["local|antigravity|default|gemini-weekly"],
-    agora,
+    now,
   );
 
   const accountNames = new Set();
@@ -72,12 +72,12 @@ export function readOrcaQuota({ conteudo, conta, agora }) {
     if (name && name !== "default") accountNames.add(name);
   }
 
-  const contasDoClaude = [];
+  const claudeAccounts = [];
   for (const name of accountNames) {
-    const pair = readPair(series[`local|claude|${name}|session`], series[`local|claude|${name}|weekly`], agora);
-    if (pair !== null) contasDoClaude.push({ conta: name, pior: worstWindow(pair) });
+    const pair = readPair(series[`local|claude|${name}|session`], series[`local|claude|${name}|weekly`], now);
+    if (pair !== null) claudeAccounts.push({ account: name, worst: worstWindow(pair) });
   }
-  contasDoClaude.sort((a, b) => a.pior - b.pior || a.conta.localeCompare(b.conta));
+  claudeAccounts.sort((a, b) => a.worst - b.worst || a.account.localeCompare(b.account));
 
-  return { claude, gemini, contasDoClaude };
+  return { claude, gemini, claudeAccounts };
 }

@@ -2,23 +2,23 @@
 // They apply to the first round and to the fix requested by the review.
 import { recordPartWork } from "../worktrees/recordPartWork.mjs";
 import { describeCheckFailure } from "./describeCheckFailure.mjs";
-import { interrompida, mantida, partCommitMessage } from "./partOutcomes.mjs";
-import { runCheck as rodarCheckPadrao } from "./runCheck.mjs";
+import { interrupted, kept, partCommitMessage } from "./partOutcomes.mjs";
+import { runCheck as runDefaultCheck } from "./runCheck.mjs";
 
 /** @throws {import("../worktrees/partOutOfScopeError.mjs").PartOutOfScopeError} */
-export function recordWork(dados) {
-  const { parte, worktree } = dados;
-  return recordPartWork({ pasta: worktree.pasta, base: worktree.base, arquivos: parte.arquivos, mensagem: partCommitMessage(parte) });
+export function recordWork(data) {
+  const { part, worktree } = data;
+  return recordPartWork({ folder: worktree.folder, base: worktree.base, files: part.files, message: partCommitMessage(part) });
 }
 
-/** @returns {Promise<import("./partOutcomes.mjs").DesfechoDaParte | null>} null if the check passed; `sha` is the commit already recorded, which the failure carries into the record */
-export async function verifyCheck(dados, log, sha) {
-  const result = await (dados.runCheck ?? rodarCheckPadrao)({
-    comando: dados.check, cwd: dados.worktree.pasta, log, prazoEmMs: dados.prazoDoCheckEmMs, sinal: dados.sinal,
+/** @returns {Promise<import("./partOutcomes.mjs").PartOutcome | null>} null if the check passed; `sha` is the commit already recorded, which the failure carries into the record */
+export async function verifyCheck(data, log, sha) {
+  const result = await (data.runCheck ?? runDefaultCheck)({
+    command: data.check, cwd: data.worktree.folder, log, timeoutMs: data.checkTimeoutMs, signal: data.signal,
   });
-  if (result.abortado) return interrompida(dados, log);
-  if (result.codigo !== 0 || result.prazoEsgotado) {
-    return { ...mantida(dados, describeCheckFailure(result, log, dados.prazoDoCheckEmMs), "falhou"), log, ...(sha && { sha }) };
+  if (result.aborted) return interrupted(data, log);
+  if (result.code !== 0 || result.timedOut) {
+    return { ...kept(data, describeCheckFailure(result, log, data.checkTimeoutMs), "failed"), log, ...(sha && { sha }) };
   }
   return null;
 }

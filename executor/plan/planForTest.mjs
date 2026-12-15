@@ -3,15 +3,15 @@
 export function partForTest(id, changes = {}) {
   return {
     id,
-    papel: "regra",
-    tarefa: `Do ${id}.`,
-    pronto: "Tests green.",
-    arquivos: [`src/${id}/`],
-    revisar: true,
+    role: "rule",
+    task: `Do ${id}.`,
+    done: "Tests green.",
+    files: [`src/${id}/`],
+    review: true,
     ...changes,
   };
 }
 
-export function planForTest(partes = [partForTest("a")], changes = {}) {
-  return { formato: 1, objetivo: "Deliver something.", check: "npm test", partes, ...changes };
+export function planForTest(parts = [partForTest("a")], changes = {}) {
+  return { format: 1, objective: "Deliver something.", check: "npm test", parts, ...changes };
 }

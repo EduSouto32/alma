@@ -1,44 +1,44 @@
 #!/usr/bin/env node
-// node executor/resume.mjs <execution> [--refazer <part>]... [--seguir-no-limite]
+// node executor/resume.mjs <execution> [--redo <part>]... [--ignore-limit]
 // Continues an execution that stopped, with the plan it stored. Same exit codes as run.mjs:
 // 0 all ready, 1 failed, blocked, was interrupted or had an infrastructure error, 3 stopped by the quota,
 // 2 wrong usage or resume refused (execution already finished, no plan, plan that does not match the record).
 import { parseArgs } from "node:util";
 import { resumeExecution } from "./execution/resumeExecution.mjs";
 import { buildAdapters } from "./buildAdapters.mjs";
-import { recusar, runExecutorCommand } from "./runExecutorCommand.mjs";
+import { refuse, runExecutorCommand } from "./runExecutorCommand.mjs";
 
-const USAGE = "Usage: node executor/resume.mjs <execution> [--refazer <part>]... [--seguir-no-limite]";
+const USAGE = "Usage: node executor/resume.mjs <execution> [--redo <part>]... [--ignore-limit]";
 
 async function main() {
   let args;
   try {
     args = parseArgs({
       allowPositionals: true,
-      options: { refazer: { type: "string", multiple: true, default: [] }, "seguir-no-limite": { type: "boolean", default: false } },
+      options: { redo: { type: "string", multiple: true, default: [] }, "ignore-limit": { type: "boolean", default: false } },
     });
   } catch (error) {
-    return recusar(`${error.message}\n${USAGE}`);
+    return refuse(`${error.message}\n${USAGE}`);
   }
   const [id, ...extra] = args.positionals;
-  if (!id || extra.length > 0) return recusar(USAGE);
+  if (!id || extra.length > 0) return refuse(USAGE);
 
-  await runExecutorCommand(({ raizDoRepo, pastaTemporaria, executionsFolder, sinal, avisar, aoTerminar }) =>
+  await runExecutorCommand(({ repoRoot, tempFolder, executionsFolder, signal, warn, onFinish }) =>
     resumeExecution({
       id,
-      refazer: args.values.refazer,
-      seguirNoLimite: args.values["seguir-no-limite"],
-      raizDoRepo,
-      pastaTemporaria,
+      redo: args.values.redo,
+      ignoreLimit: args.values["ignore-limit"],
+      repoRoot,
+      tempFolder,
       executionsFolder,
-      montar: async (plano) => {
-        const assembly = await buildAdapters({ plano });
-        aoTerminar(assembly.limpar);
-        for (const warning of assembly.avisos) avisar(`Warning: ${warning}`);
+      mount: async (plan) => {
+        const assembly = await buildAdapters({ plan });
+        onFinish(assembly.clean);
+        for (const warning of assembly.warnings) warn(`Warning: ${warning}`);
         return assembly;
       },
-      sinal,
-      avisar,
+      signal,
+      warn,
     }),
   );
 }

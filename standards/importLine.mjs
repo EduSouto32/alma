@@ -19,11 +19,11 @@ export function alreadyImportsStandard(text, importLine) {
 /**
  * The CLAUDE.md of an account with the import of the standard: replaces an old import or adds one at the top,
  * without touching the rest (what the person wrote only for that account stays).
- * @param {string | null} current  @returns {{ texto: string, mudou: boolean }}
+ * @param {string | null} current  @returns {{ text: string, changed: boolean }}
  */
 export function withImportLine(current, importLine) {
   const text = current ?? "";
-  if (text.split(/\r?\n/).some((line) => line.trim() === importLine)) return { texto: text, mudou: false };
-  if (OLD_IMPORT.test(text)) return { texto: text.replace(OLD_IMPORT, importLine), mudou: true };
-  return { texto: text ? `${importLine}\n\n${text}` : `${importLine}\n`, mudou: true };
+  if (text.split(/\r?\n/).some((line) => line.trim() === importLine)) return { text, changed: false };
+  if (OLD_IMPORT.test(text)) return { text: text.replace(OLD_IMPORT, importLine), changed: true };
+  return { text: text ? `${importLine}\n\n${text}` : `${importLine}\n`, changed: true };
 }

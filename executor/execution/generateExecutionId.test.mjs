@@ -42,7 +42,7 @@ test("uses the default random source when omitted and matches the id shape", () 
 });
 
 test("refuses a missing, invalid date or one outside the 4-digit year range", () => {
-  const invalid = [undefined, null, "2026-01-05T03:04:09Z", 0, new Date("invalida"), new Date(Date.UTC(-1, 0, 1))];
+  const invalid = [undefined, null, "2026-01-05T03:04:09Z", 0, new Date("invalid"), new Date(Date.UTC(-1, 0, 1))];
   for (const date of invalid) {
     assert.throws(() => generateExecutionId(date, () => 0), ExecutionError);
   }

@@ -1,24 +1,24 @@
 // The promotion candidate: the merge tree of HEAD with the integration, without touching the owner's tree.
 import { MergeConflictError } from "../worktrees/mergeConflictError.mjs";
 import { runGit } from "../worktrees/runGit.mjs";
-import { mesclar } from "../worktrees/merge.mjs";
+import { merge } from "../worktrees/merge.mjs";
 import { PromotionRejection } from "./promotionRejection.mjs";
 
-const readTree = async (git, raizDoRepo, commit) => (await git(["rev-parse", "--verify", `${commit}^{tree}`], { cwd: raizDoRepo })).trim();
+const readTree = async (git, repoRoot, commit) => (await git(["rev-parse", "--verify", `${commit}^{tree}`], { cwd: repoRoot })).trim();
 
 /**
- * @returns {Promise<{ arvore: string, arvoreDoHead: string, arvoreDaIntegracao: string }>}
+ * @returns {Promise<{ tree: string, headTree: string, integrationTree: string }>}
  * @throws {PromotionRejection} with the conflicting files
  */
-export async function buildCandidate({ raizDoRepo, branch, head, branchDaIntegracao, shaDaIntegracao, git = runGit }) {
-  let arvore;
+export async function buildCandidate({ repoRoot, branch, head, integrationBranch, integrationSha, git = runGit }) {
+  let tree;
   try {
-    arvore = await mesclar(git, { raizDoRepo, integracao: head, parte: shaDaIntegracao, branchDaParte: branchDaIntegracao, branchDaIntegracao: branch });
+    tree = await merge(git, { repoRoot, integration: head, part: integrationSha, partBranch: integrationBranch, integrationBranch: branch });
   } catch (error) {
     if (error instanceof MergeConflictError) {
-      throw new PromotionRejection(`${branchDaIntegracao} conflicts with ${branch} in: ${error.arquivos.join(", ")}`, { cause: error });
+      throw new PromotionRejection(`${integrationBranch} conflicts with ${branch} in: ${error.files.join(", ")}`, { cause: error });
     }
     throw error;
   }
-  return { arvore, arvoreDoHead: await readTree(git, raizDoRepo, head), arvoreDaIntegracao: await readTree(git, raizDoRepo, shaDaIntegracao) };
+  return { tree, headTree: await readTree(git, repoRoot, head), integrationTree: await readTree(git, repoRoot, integrationSha) };
 }

@@ -17,9 +17,9 @@ The rules are in the global `CLAUDE.md`, under "Frontend: folders and componenti
 
 1. **`types.ts`**: the shape the API returns and the screen uses.
 2. **`api/`**: one typed function per endpoint, using the project's HTTP client.
-3. **Pure functions** (`<regra>.ts`): texts, formatting, sorting, calculations, each with a test.
+3. **Pure functions** (`<rule>.ts`): texts, formatting, sorting, calculations, each with a test.
 4. **`hooks/`**: fetching, state and effects, one hook per file (`use<Thing>`).
-5. **`components/`**: one component per file, with props and JSX only. A screen (`TelaDe<Algo>`) composes and orchestrates; sections and rows only display.
+5. **`components/`**: one component per file, with props and JSX only. A screen (`<Name>Screen`) composes and orchestrates; sections and rows only display.
 6. **Route**: the file in `app/`, or the router page, only renders the screen.
 
 No import from another feature's internals. If two features need the same thing, it moves up (see `CLAUDE.md`).

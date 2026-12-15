@@ -7,17 +7,17 @@ import { agentText } from "./agentForTest.mjs";
 import { readAgents } from "./readAgents.mjs";
 
 test("a missing folder becomes an error in the list, without throwing", async () => {
-  const { agentes, erros } = await readAgents(join(tmpdir(), "agentes-que-nao-existe"));
-  assert.deepEqual(agentes, []);
-  assert.match(erros[0], /agentes-que-nao-existe: could not read the folder \(ENOENT\)/);
+  const { agents, errors } = await readAgents(join(tmpdir(), "nonexistent-agents"));
+  assert.deepEqual(agents, []);
+  assert.match(errors[0], /nonexistent-agents: could not read the folder \(ENOENT\)/);
 });
 
 test("reads the .md files of the folder, sorted, and gathers the errors of all of them", async () => {
-  const folder = await mkdtemp(join(tmpdir(), "agentes-"));
-  await writeFile(join(folder, "exemplo.md"), agentText());
-  await writeFile(join(folder, "ruim.md"), agentText({ porte: "x" }));
-  await writeFile(join(folder, "notas.txt"), "ignored");
-  const { agentes, erros } = await readAgents(folder);
-  assert.deepEqual(agentes.map((a) => a.nome), ["exemplo"]);
-  assert.equal(erros.length, 2);
+  const folder = await mkdtemp(join(tmpdir(), "agents-"));
+  await writeFile(join(folder, "example.md"), agentText());
+  await writeFile(join(folder, "bad.md"), agentText({ size: "x" }));
+  await writeFile(join(folder, "notes.txt"), "ignored");
+  const { agents, errors } = await readAgents(folder);
+  assert.deepEqual(agents.map((a) => a.name), ["example"]);
+  assert.equal(errors.length, 2);
 });

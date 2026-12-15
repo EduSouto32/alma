@@ -7,181 +7,181 @@ import { runGit } from "../worktrees/runGit.mjs";
 import { approvePart } from "./approvePart.mjs";
 import { ExecutionError } from "./executionError.mjs";
 import { runPlan } from "./runPlan.mjs";
-import { createFakeAdapter, createRepositoryWithCheck, createFakeReviewer, writerPart, testPlan, veredito } from "./executionForTest.mjs";
+import { createFakeAdapter, createRepositoryWithCheck, createFakeReviewer, writerPart, testPlan, verdict } from "./executionForTest.mjs";
 import { readRecord } from "./readRecord.mjs";
 import { lockExecution } from "./lockExecution.mjs";
 
 const repos = [];
-after(() => Promise.all(repos.map((repo) => repo.limpar())));
+after(() => Promise.all(repos.map((repo) => repo.clean())));
 
-/** A real execution in which part "a" (revisar: true) ends in aguardando-revisao (reviewer NAO_PROVADO). */
-async function executionAwaitingReview({ partes = [writerPart("a", { revisar: true })], roteiro = { a: { arquivos: { "a/x.txt": "1" } } } } = {}) {
+/** A real execution in which part "a" (review: true) ends in awaiting-review (reviewer NOT_PROVEN). */
+async function executionAwaitingReview({ parts = [writerPart("a", { review: true })], script = { a: { files: { "a/x.txt": "1" } } } } = {}) {
   const repo = await createRepositoryWithCheck();
   repos.push(repo);
   const result = await runPlan({
-    plano: testPlan(partes),
-    raizDoRepo: repo.raiz,
-    pastaTemporaria: repo.pastaTemporaria,
+    plan: testPlan(parts),
+    repoRoot: repo.root,
+    tempFolder: repo.tempFolder,
     executionsFolder: repo.executionsFolder,
-    adaptadores: { gemini: createFakeAdapter(roteiro).adaptador },
+    adapters: { gemini: createFakeAdapter(script).adapter },
     base: "main",
-    lerCota: async () => "normal",
-    reviewer: createFakeReviewer([veredito("NAO_PROVADO", [], "não deu para rodar")]).reviewer,
+    readQuota: async () => "normal",
+    reviewer: createFakeReviewer([verdict("NOT_PROVEN", [], "could not run it")]).reviewer,
   });
   const approve = (changes = {}) => approvePart({
-    raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, executionsFolder: repo.executionsFolder, execucao: result.id, parte: "a", ...changes,
+    repoRoot: repo.root, tempFolder: repo.tempFolder, executionsFolder: repo.executionsFolder, execution: result.id, part: "a", ...changes,
   });
-  const worktree = path.join(path.dirname(repo.raiz), "repo.worktrees", result.id, "a");
+  const worktree = path.join(path.dirname(repo.root), "repo.worktrees", result.id, "a");
   const partBranch = `soul-agents/${result.id}/a`;
-  const record = () => readRecord(result.pastaDaExecucao);
-  const inIntegration = async () => (await runGit(["ls-tree", "-r", "--name-only", result.branchDaIntegracao], { cwd: repo.raiz })).split("\n");
+  const record = () => readRecord(result.executionFolder);
+  const inIntegration = async () => (await runGit(["ls-tree", "-r", "--name-only", result.integrationBranch], { cwd: repo.root })).split("\n");
   return { repo, result, approve, worktree, partBranch, record, inIntegration };
 }
 
-const partOf = async (record, id = "a") => (await record()).partes.find((part) => part.id === id);
+const partOf = async (record, id = "a") => (await record()).parts.find((part) => part.id === id);
 
-test("approves the aguardando-revisao part: merges the recorded commit, marks it pronta, notes the approval and removes the worktree", async () => {
+test("approves the awaiting-review part: merges the recorded commit, marks it done, notes the approval and removes the worktree", async () => {
   const { approve, record, inIntegration, worktree, partBranch, repo, result } = await executionAwaitingReview();
   const before = await partOf(record);
-  assert.equal(before.estado, "aguardando-revisao");
+  assert.equal(before.state, "awaiting-review");
   assert.ok(!(await inIntegration()).includes("a/x.txt"));
 
-  const response = await approve({ agora: () => new Date("2030-01-02T03:04:05.000Z") });
-  assert.deepEqual(response, { aprovada: true, nota: null });
+  const response = await approve({ now: () => new Date("2030-01-02T03:04:05.000Z") });
+  assert.deepEqual(response, { approved: true, note: null });
 
   const afterApproval = await partOf(record);
-  assert.equal(afterApproval.estado, "pronta");
-  assert.deepEqual(afterApproval.aprovacao, { instante: "2030-01-02T03:04:05.000Z" });
+  assert.equal(afterApproval.state, "done");
+  assert.deepEqual(afterApproval.approval, { instant: "2030-01-02T03:04:05.000Z" });
   assert.equal(afterApproval.sha, before.sha);
-  assert.match(afterApproval.resumo, /NAO_PROVADO/);
-  assert.match(afterApproval.resumo, /approved by hand$/);
+  assert.match(afterApproval.summary, /NOT_PROVEN/);
+  assert.match(afterApproval.summary, /approved by hand$/);
   assert.ok((await inIntegration()).includes("a/x.txt"));
   assert.equal(existsSync(worktree), false);
-  assert.equal((await runGit(["branch", "--list", partBranch], { cwd: repo.raiz })).trim(), "");
-  assert.equal(existsSync(path.join(result.pastaDaExecucao, "execucao.trava")), false, "the lock is released");
+  assert.equal((await runGit(["branch", "--list", partBranch], { cwd: repo.root })).trim(), "");
+  assert.equal(existsSync(path.join(result.executionFolder, "execution.lock")), false, "the lock is released");
 });
 
-test("a part that is not aguardando-revisao: refuses, stating the current state, and nothing changes", async () => {
+test("a part that is not awaiting-review: refuses, stating the current state, and nothing changes", async () => {
   const repo = await createRepositoryWithCheck();
   repos.push(repo);
   const result = await runPlan({
-    plano: testPlan([writerPart("a", { revisar: true })]),
-    raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, executionsFolder: repo.executionsFolder,
-    adaptadores: { gemini: createFakeAdapter({ a: { arquivos: { "a/x.txt": "1" } } }).adaptador },
-    base: "main", lerCota: async () => "normal", reviewer: createFakeReviewer([veredito("PASSOU")]).reviewer,
+    plan: testPlan([writerPart("a", { review: true })]),
+    repoRoot: repo.root, tempFolder: repo.tempFolder, executionsFolder: repo.executionsFolder,
+    adapters: { gemini: createFakeAdapter({ a: { files: { "a/x.txt": "1" } } }).adapter },
+    base: "main", readQuota: async () => "normal", reviewer: createFakeReviewer([verdict("PASSED")]).reviewer,
   });
   await assert.rejects(
-    approvePart({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, executionsFolder: repo.executionsFolder, execucao: result.id, parte: "a" }),
-    (error) => error instanceof ExecutionError && /is pronta/.test(error.message),
+    approvePart({ repoRoot: repo.root, tempFolder: repo.tempFolder, executionsFolder: repo.executionsFolder, execution: result.id, part: "a" }),
+    (error) => error instanceof ExecutionError && /is done/.test(error.message),
   );
 });
 
 test("missing part and missing execution: ExecutionError", async () => {
   const { approve } = await executionAwaitingReview();
-  await assert.rejects(approve({ parte: "zzz" }), (error) => error instanceof ExecutionError && /"zzz" does not exist/.test(error.message));
-  await assert.rejects(approve({ execucao: "20990101-000000-nao-existe" }), (error) => error instanceof ExecutionError && /does not exist/.test(error.message));
-  await assert.rejects(approve({ execucao: "../fora" }), ExecutionError);
+  await assert.rejects(approve({ part: "zzz" }), (error) => error instanceof ExecutionError && /"zzz" does not exist/.test(error.message));
+  await assert.rejects(approve({ execution: "20990101-000000-does-not-exist" }), (error) => error instanceof ExecutionError && /does not exist/.test(error.message));
+  await assert.rejects(approve({ execution: "../outside" }), ExecutionError);
 });
 
-test("the branch moved after the record: nothing is merged, the part stays in aguardando-revisao and the message says what to do", async () => {
+test("the branch moved after the record: nothing is merged, the part stays in awaiting-review and the message says what to do", async () => {
   const { approve, record, inIntegration, worktree, partBranch, repo, result } = await executionAwaitingReview();
   const before = await partOf(record);
   await runGit(["-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "--allow-empty", "-m", "afterApproval"], { cwd: worktree });
-  const moved = (await runGit(["rev-parse", partBranch], { cwd: repo.raiz })).trim();
+  const moved = (await runGit(["rev-parse", partBranch], { cwd: repo.root })).trim();
   assert.notEqual(moved, before.sha);
 
   const response = await approve();
-  assert.equal(response.aprovada, false);
-  assert.match(response.motivo, /the branch .* is at/);
-  assert.match(response.motivo, /stays in aguardando-revisao/);
-  assert.ok(response.motivo.includes(before.sha), "says the recorded sha");
-  assert.ok(response.motivo.includes(`reset branch ${partBranch} to it in the worktree`));
-  assert.ok(response.motivo.includes(`node executor/resume.mjs ${result.id} --refazer a`));
+  assert.equal(response.approved, false);
+  assert.match(response.reason, /the branch .* is at/);
+  assert.match(response.reason, /stays in awaiting-review/);
+  assert.ok(response.reason.includes(before.sha), "says the recorded sha");
+  assert.ok(response.reason.includes(`reset branch ${partBranch} to it in the worktree`));
+  assert.ok(response.reason.includes(`node executor/resume.mjs ${result.id} --redo a`));
   const afterApproval = await partOf(record);
-  assert.equal(afterApproval.estado, "aguardando-revisao");
-  assert.equal(afterApproval.aprovacao, undefined);
+  assert.equal(afterApproval.state, "awaiting-review");
+  assert.equal(afterApproval.approval, undefined);
   assert.ok(!(await inIntegration()).includes("a/x.txt"));
   assert.equal(existsSync(worktree), true);
 });
 
-test("conflict with the integration: nothing is merged and the part stays in aguardando-revisao", async () => {
+test("conflict with the integration: nothing is merged and the part stays in awaiting-review", async () => {
   const { approve, record, inIntegration, worktree, result, repo } = await executionAwaitingReview();
   const before = await partOf(record);
-  const otherFolder = path.join(path.dirname(repo.raiz), "outro-na-integracao");
+  const otherFolder = path.join(path.dirname(repo.root), "other-in-integration");
   const git = (folder, ...args) => runGit(["-c", "user.name=x", "-c", "user.email=x@example.com", ...args], { cwd: folder });
-  await git(repo.raiz, "worktree", "add", otherFolder, result.branchDaIntegracao);
+  await git(repo.root, "worktree", "add", otherFolder, result.integrationBranch);
   await mkdir(path.join(otherFolder, "a"), { recursive: true });
-  await writeFile(path.join(otherFolder, "a/x.txt"), "outro conteúdo");
+  await writeFile(path.join(otherFolder, "a/x.txt"), "other content");
   await git(otherFolder, "add", ".");
-  await git(otherFolder, "commit", "-m", "outro");
-  await git(repo.raiz, "worktree", "remove", otherFolder);
+  await git(otherFolder, "commit", "-m", "other");
+  await git(repo.root, "worktree", "remove", otherFolder);
 
   const response = await approve();
-  assert.equal(response.aprovada, false);
-  assert.match(response.motivo, /conflicts with .* in: a\/x\.txt/);
-  assert.match(response.motivo, /stays in aguardando-revisao/);
-  assert.ok(response.motivo.includes(`node executor/resume.mjs ${result.id} --refazer a`));
-  assert.doesNotMatch(response.motivo, /Resolve/);
+  assert.equal(response.approved, false);
+  assert.match(response.reason, /conflicts with .* in: a\/x\.txt/);
+  assert.match(response.reason, /stays in awaiting-review/);
+  assert.ok(response.reason.includes(`node executor/resume.mjs ${result.id} --redo a`));
+  assert.doesNotMatch(response.reason, /Resolve/);
   const afterApproval = await partOf(record);
-  assert.equal(afterApproval.estado, "aguardando-revisao");
+  assert.equal(afterApproval.state, "awaiting-review");
   assert.equal(afterApproval.sha, before.sha);
-  assert.equal(await runGit(["show", `${result.branchDaIntegracao}:a/x.txt`], { cwd: repo.raiz }), "outro conteúdo");
+  assert.equal(await runGit(["show", `${result.integrationBranch}:a/x.txt`], { cwd: repo.root }), "other content");
   assert.ok((await inIntegration()).includes("a/x.txt"));
   assert.equal(existsSync(worktree), true);
 });
 
-test("second approval of the same part: refuses, because it is already pronta", async () => {
+test("second approval of the same part: refuses, because it is already done", async () => {
   const { approve } = await executionAwaitingReview();
-  assert.equal((await approve()).aprovada, true);
-  await assert.rejects(approve(), (error) => error instanceof ExecutionError && /is pronta/.test(error.message));
+  assert.equal((await approve()).approved, true);
+  await assert.rejects(approve(), (error) => error instanceof ExecutionError && /is done/.test(error.message));
 });
 
-test("loose change in the worktree does not enter the merge: the part becomes pronta, the worktree stays and the note warns", async () => {
+test("loose change in the worktree does not enter the merge: the part becomes done, the worktree stays and the note warns", async () => {
   const { approve, record, inIntegration, worktree } = await executionAwaitingReview();
-  await writeFile(path.join(worktree, "solto.txt"), "não commitado");
+  await writeFile(path.join(worktree, "loose.txt"), "not committed");
   const response = await approve();
-  assert.equal(response.aprovada, true);
-  assert.match(response.nota, /worktree kept for inspection/);
+  assert.equal(response.approved, true);
+  assert.match(response.note, /worktree kept for inspection/);
   const afterApproval = await partOf(record);
-  assert.equal(afterApproval.estado, "pronta");
-  assert.match(afterApproval.resumo, /approved by hand\nworktree kept for inspection/);
+  assert.equal(afterApproval.state, "done");
+  assert.match(afterApproval.summary, /approved by hand\nworktree kept for inspection/);
   const files = await inIntegration();
   assert.ok(files.includes("a/x.txt"));
-  assert.ok(!files.includes("solto.txt"));
-  assert.equal(existsSync(path.join(worktree, "solto.txt")), true);
+  assert.ok(!files.includes("loose.txt"));
+  assert.equal(existsSync(path.join(worktree, "loose.txt")), true);
 });
 
 test("execution locked by another process: refuses without changing the record", async () => {
   const { approve, record, result, inIntegration } = await executionAwaitingReview();
-  const lock = await lockExecution(result.pastaDaExecucao);
+  const lock = await lockExecution(result.executionFolder);
   try {
     await assert.rejects(approve(), (error) => error instanceof ExecutionError && /is already running/.test(error.message));
   } finally {
-    await lock.liberar();
+    await lock.release();
   }
-  assert.equal((await partOf(record)).estado, "aguardando-revisao");
+  assert.equal((await partOf(record)).state, "awaiting-review");
   assert.ok(!(await inIntegration()).includes("a/x.txt"));
 });
 
-test("aguardando-revisao part without recorded worktree or commit: refuses", async () => {
+test("awaiting-review part without recorded worktree or commit: refuses", async () => {
   const { approve, result } = await executionAwaitingReview();
-  const filePath = path.join(result.pastaDaExecucao, "execucao.json");
+  const filePath = path.join(result.executionFolder, "execution.json");
   const record = JSON.parse(await readFile(filePath, "utf8"));
-  record.partes[0].sha = null;
+  record.parts[0].sha = null;
   await writeFile(filePath, JSON.stringify(record));
-  await assert.rejects(approve(), (error) => error instanceof ExecutionError && /has no recorded worktree and commit/.test(error.message) && /resume\.mjs .* --refazer a/.test(error.message));
+  await assert.rejects(approve(), (error) => error instanceof ExecutionError && /has no recorded worktree and commit/.test(error.message) && /resume\.mjs .* --redo a/.test(error.message));
 });
 
-test("the record write fails after the merge: the merge stays, the record stays in aguardando-revisao and the message points to resuming", async () => {
+test("the record write fails after the merge: the merge stays, the record stays in awaiting-review and the message points to resuming", async () => {
   const { approve, record, inIntegration, result } = await executionAwaitingReview();
-  const diskFailure = new Error("disco cheio");
+  const diskFailure = new Error("disco full");
   await assert.rejects(
-    approve({ gravar: async () => { throw diskFailure; } }),
+    approve({ write: async () => { throw diskFailure; } }),
     (error) => !(error instanceof ExecutionError)
       && error.message === `the part is already in the integration, but the record was not saved; run node executor/resume.mjs ${result.id}`
       && error.cause === diskFailure,
   );
   assert.ok((await inIntegration()).includes("a/x.txt"));
-  assert.equal((await partOf(record)).estado, "aguardando-revisao");
-  assert.equal(existsSync(path.join(result.pastaDaExecucao, "execucao.trava")), false, "the lock is released");
+  assert.equal((await partOf(record)).state, "awaiting-review");
+  assert.equal(existsSync(path.join(result.executionFolder, "execution.lock")), false, "the lock is released");
 });

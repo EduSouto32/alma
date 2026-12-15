@@ -24,9 +24,9 @@ export async function withLockedExecution(executionFolder, step, warn = () => {}
     return await step();
   } finally {
     try {
-      await lock.liberar();
+      await lock.release();
     } catch (error) {
-      warn(`Warning: could not release the lock of the execution at ${executionFolder} (${error.message}); delete execucao.trava by hand if no execution is running.`);
+      warn(`Warning: could not release the lock of the execution at ${executionFolder} (${error.message}); delete execution.lock by hand if no execution is running.`);
     }
   }
 }

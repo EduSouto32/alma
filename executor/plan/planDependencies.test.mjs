@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findCycle, antecessores, planWaves, canRunTogether } from "./planDependencies.mjs";
+import { findCycle, predecessors, planWaves, canRunTogether } from "./planDependencies.mjs";
 
-const part = (id, ...dependeDe) => ({ id, dependeDe });
+const part = (id, ...dependsOn) => ({ id, dependsOn });
 
 test("with no dependency, everything falls into the first wave, in the order written", () => {
   assert.deepEqual(planWaves([part("b"), part("a")]), [["b", "a"]]);
@@ -20,13 +20,13 @@ test("finds a direct and an indirect cycle, and returns the closed path", () => 
 });
 
 test("ancestors include the indirect ones", () => {
-  const map = antecessores([part("a"), part("b", "a"), part("c", "b")]);
+  const map = predecessors([part("a"), part("b", "a"), part("c", "b")]);
   assert.deepEqual([...map.get("c")].sort(), ["a", "b"]);
   assert.deepEqual([...map.get("a")], []);
 });
 
 test("only the ones that do not wait for each other, not even indirectly, can run together", () => {
-  const map = antecessores([part("a"), part("b", "a"), part("c", "b"), part("d")]);
+  const map = predecessors([part("a"), part("b", "a"), part("c", "b"), part("d")]);
   assert.equal(canRunTogether("a", "c", map), false);
   assert.equal(canRunTogether("c", "a", map), false);
   assert.equal(canRunTogether("c", "d", map), true);

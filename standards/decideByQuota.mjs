@@ -3,7 +3,7 @@
 /** Highest usage among the known windows, or null. @returns {number | null} */
 export function worstWindow(quota) {
   if (!quota || typeof quota !== "object") return null;
-  const values = [quota.sessao, quota.semana].filter((v) => typeof v === "number" && Number.isFinite(v));
+  const values = [quota.session, quota.week].filter((v) => typeof v === "number" && Number.isFinite(v));
   return values.length > 0 ? Math.max(...values) : null;
 }
 
@@ -12,21 +12,21 @@ export function worstWindow(quota) {
  * Unknown quota (null) does not count as at the limit.
  *
  * @param {{
- *   claude: { sessao: number | null, semana: number | null } | null | undefined,
- *   gemini: { sessao: number | null, semana: number | null } | null | undefined,
- *   limite?: number
+ *   claude: { session: number | null, week: number | null } | null | undefined,
+ *   gemini: { session: number | null, week: number | null } | null | undefined,
+ *   limit?: number
  * }} input
- * @returns {"normal" | "gemini-no-limite" | "claude-no-limite" | "os-dois-no-limite"}
+ * @returns {"normal" | "gemini-at-limit" | "claude-at-limit" | "both-at-limit"}
  */
-export function decideByQuota({ claude, gemini, limite = 80 }) {
+export function decideByQuota({ claude, gemini, limit = 80 }) {
   const worstClaude = worstWindow(claude);
   const worstGemini = worstWindow(gemini);
 
-  const claudeAtLimit = worstClaude !== null && worstClaude >= limite;
-  const geminiAtLimit = worstGemini !== null && worstGemini >= limite;
+  const claudeAtLimit = worstClaude !== null && worstClaude >= limit;
+  const geminiAtLimit = worstGemini !== null && worstGemini >= limit;
 
-  if (claudeAtLimit && geminiAtLimit) return "os-dois-no-limite";
-  if (claudeAtLimit) return "claude-no-limite";
-  if (geminiAtLimit) return "gemini-no-limite";
+  if (claudeAtLimit && geminiAtLimit) return "both-at-limit";
+  if (claudeAtLimit) return "claude-at-limit";
+  if (geminiAtLimit) return "gemini-at-limit";
   return "normal";
 }

@@ -2,8 +2,8 @@
 import { writeFile } from "node:fs/promises";
 import { runGit, LONG_TIMEOUT_MS } from "../worktrees/runGit.mjs";
 
-export async function readPartDiff({ pasta, de, ate, arquivo }) {
-  const diff = await runGit(["diff", "--no-color", "--no-ext-diff", "--no-textconv", de, ate], { cwd: pasta, prazoEmMs: LONG_TIMEOUT_MS });
-  await writeFile(arquivo, diff);
+export async function readPartDiff({ folder, from, until, file }) {
+  const diff = await runGit(["diff", "--no-color", "--no-ext-diff", "--no-textconv", from, until], { cwd: folder, timeoutMs: LONG_TIMEOUT_MS });
+  await writeFile(file, diff);
   return diff;
 }

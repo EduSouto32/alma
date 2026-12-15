@@ -3,7 +3,7 @@ import { runGit } from "./runGit.mjs";
 import { readWorktrees } from "./readWorktrees.mjs";
 import { BRANCH_PREFIX } from "./branchPrefix.mjs";
 
-export async function listSoulAgentsWorktrees({ raizDoRepo, git = runGit }) {
-  const output = await git(["worktree", "list", "--porcelain"], { cwd: raizDoRepo });
+export async function listSoulAgentsWorktrees({ repoRoot, git = runGit }) {
+  const output = await git(["worktree", "list", "--porcelain"], { cwd: repoRoot });
   return readWorktrees(output).filter((worktree) => worktree.branch?.startsWith(BRANCH_PREFIX));
 }

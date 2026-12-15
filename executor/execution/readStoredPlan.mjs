@@ -7,35 +7,35 @@ import { PLAN_FILE } from "./writePlan.mjs";
 
 /**
  * @param {string} executionFolder
- * @param {import("./executionRecord.mjs").RegistroDaExecucao} registro
- * @returns {Promise<{ plano: import("../plan/validatePlan.mjs").Plano, ondas: string[][] }>}
+ * @param {import("./executionRecord.mjs").ExecutionRecord} record
+ * @returns {Promise<{ plan: import("../plan/validatePlan.mjs").Plan, waves: string[][] }>}
  * @throws {ExecutionError} no plan.json, an invalid plan, or one that does not match the record
  */
-export async function readStoredPlan(executionFolder, registro) {
+export async function readStoredPlan(executionFolder, record) {
   const filePath = path.join(executionFolder, PLAN_FILE);
   try {
     await access(filePath);
   } catch (error) {
-    throw new ExecutionError(`execution ${registro.id} has no ${PLAN_FILE} (${filePath}): without the plan it ran, it cannot be resumed`, { cause: error });
+    throw new ExecutionError(`execution ${record.id} has no ${PLAN_FILE} (${filePath}): without the plan it ran, it cannot be resumed`, { cause: error });
   }
-  const { plano, valido, erros, ondas } = await readPlan(filePath);
-  if (!valido) throw new ExecutionError(`the stored plan of execution ${registro.id} is invalid: ${erros.join("; ")}`);
-  const differences = differencesFromRecord(plano, registro);
-  if (differences.length > 0) throw new ExecutionError(`the stored plan does not match the record of execution ${registro.id}: ${differences.join("; ")}`);
-  return { plano, ondas };
+  const { plan, valid, errors, waves } = await readPlan(filePath);
+  if (!valid) throw new ExecutionError(`the stored plan of execution ${record.id} is invalid: ${errors.join("; ")}`);
+  const differences = differencesFromRecord(plan, record);
+  if (differences.length > 0) throw new ExecutionError(`the stored plan does not match the record of execution ${record.id}: ${differences.join("; ")}`);
+  return { plan, waves };
 }
 
-function differencesFromRecord(plano, registro) {
-  const recordRoles = new Map(registro.partes.map((parte) => [parte.id, parte.papel]));
+function differencesFromRecord(plan, record) {
+  const recordRoles = new Map(record.parts.map((part) => [part.id, part.role]));
   const differences = [];
-  if (plano.objetivo !== registro.objetivo) differences.push("the objective is different");
-  if (plano.check !== registro.check) differences.push("the check is different");
-  for (const parte of plano.partes) {
-    if (!recordRoles.has(parte.id)) differences.push(`${parte.id} is only in the plan`);
-    else if (recordRoles.get(parte.id) !== parte.papel) differences.push(`${parte.id} has role ${parte.papel} in the plan and ${recordRoles.get(parte.id)} in the record`);
+  if (plan.objective !== record.objective) differences.push("the objective is different");
+  if (plan.check !== record.check) differences.push("the check is different");
+  for (const part of plan.parts) {
+    if (!recordRoles.has(part.id)) differences.push(`${part.id} is only in the plan`);
+    else if (recordRoles.get(part.id) !== part.role) differences.push(`${part.id} has role ${part.role} in the plan and ${recordRoles.get(part.id)} in the record`);
   }
-  for (const parte of registro.partes) {
-    if (!plano.partes.some((item) => item.id === parte.id)) differences.push(`${parte.id} is only in the record`);
+  for (const part of record.parts) {
+    if (!plan.parts.some((item) => item.id === part.id)) differences.push(`${part.id} is only in the record`);
   }
   return differences;
 }

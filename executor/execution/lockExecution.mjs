@@ -1,11 +1,11 @@
-// Guarantees one process per execution: <executionFolder>/execucao.trava, created with "wx" and owned by a token.
+// Guarantees one process per execution: <executionFolder>/execution.lock, created with "wx" and owned by a token.
 // The pid only means something on the same machine: a folder shared over the network, WSL or a container is not protected.
 import { randomUUID } from "node:crypto";
 import { link, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ExecutionError } from "./executionError.mjs";
 
-export const LOCK_FILE = "execucao.trava";
+export const LOCK_FILE = "execution.lock";
 
 /** @param {number} pid */
 export function processIsAlive(pid) {
@@ -46,14 +46,14 @@ async function removeIfExists(filePath) {
 
 /**
  * @param {string} executionFolder
- * @param {{ processoVivo?: (pid: number) => boolean, agora?: () => Date, pid?: number }} [opcoes]
- * @returns {Promise<{ liberar: () => Promise<void> }>}
+ * @param {{ processAlive?: (pid: number) => boolean, now?: () => Date, pid?: number }} [options]
+ * @returns {Promise<{ release: () => Promise<void> }>}
  * @throws {ExecutionError} when another live process holds the lock, or it is unreadable or was contested
  */
-export async function lockExecution(executionFolder, { processoVivo = processIsAlive, agora = () => new Date(), pid = process.pid } = {}) {
+export async function lockExecution(executionFolder, { processAlive = processIsAlive, now = () => new Date(), pid = process.pid } = {}) {
   const lockPath = path.join(executionFolder, LOCK_FILE);
   const token = randomUUID();
-  const content = JSON.stringify({ pid, instante: agora().toISOString(), token });
+  const content = JSON.stringify({ pid, instant: now().toISOString(), token });
 
   async function create() {
     try {
@@ -75,7 +75,7 @@ export async function lockExecution(executionFolder, { processoVivo = processIsA
     if (!owner) {
       throw new ExecutionError(`Lock unreadable or empty at ${lockPath} (another process may be writing it right now). If no execution is running, delete the file.`);
     }
-    if (processoVivo(owner.pid)) {
+    if (processAlive(owner.pid)) {
       throw new ExecutionError(`The execution is already running in process ${owner.pid} (lock at ${lockPath}). If that process is not the executor, delete the file.`);
     }
     return read;
@@ -85,7 +85,7 @@ export async function lockExecution(executionFolder, { processoVivo = processIsA
   // party creates its own, and the two end up as owners.
   async function takeIfDead() {
     if ((await readIfDead()) === null) return false; // gone: the next wx decides
-    const guard = `${lockPath}.tomada`;
+    const guard = `${lockPath}.taken`;
     try {
       await writeFile(guard, String(pid), { flag: "wx" });
     } catch (error) {
@@ -95,7 +95,7 @@ export async function lockExecution(executionFolder, { processoVivo = processIsA
     try {
       const read = await readIfDead();
       if (read === null) return false;
-      const setAside = `${lockPath}.${token}.morta`;
+      const setAside = `${lockPath}.${token}.dead`;
       try {
         await rename(lockPath, setAside);
       } catch (error) {
@@ -121,7 +121,7 @@ export async function lockExecution(executionFolder, { processoVivo = processIsA
   }
 
   return {
-    async liberar() {
+    async release() {
       const current = readOwner((await readTextOrNull(lockPath)) ?? "");
       if (current?.token === token) await removeIfExists(lockPath);
     },

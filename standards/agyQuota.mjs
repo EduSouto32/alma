@@ -12,10 +12,10 @@ function usedFromBucket(buckets, id) {
 
 /**
  * Extracts the Gemini percentage usage (5h and weekly) from the output of `agy usage --json`.
- * Returns `{ sessao, semana }` or `null` if it cannot be read.
+ * Returns `{ session, week }` or `null` if it cannot be read.
  *
  * @param {string | null | undefined} text
- * @returns {{ sessao: number | null, semana: number | null } | null}
+ * @returns {{ session: number | null, week: number | null } | null}
  */
 export function readAgyQuota(text) {
   if (typeof text !== "string" || !text.trim()) return null;
@@ -33,9 +33,9 @@ export function readAgyQuota(text) {
   const group = groups.find((g) => g && g.name === GEMINI_GROUP);
   if (!group || !Array.isArray(group.buckets)) return null;
 
-  const sessao = usedFromBucket(group.buckets, "gemini-5h");
-  const semana = usedFromBucket(group.buckets, "gemini-weekly");
-  if (sessao === null && semana === null) return null;
+  const session = usedFromBucket(group.buckets, "gemini-5h");
+  const week = usedFromBucket(group.buckets, "gemini-weekly");
+  if (session === null && week === null) return null;
 
-  return { sessao, semana };
+  return { session, week };
 }

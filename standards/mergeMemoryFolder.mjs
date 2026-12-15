@@ -8,16 +8,16 @@ const INDEX = "MEMORY.md";
 
 /**
  * Copies the content of `source` into `destination` (the source is not changed). Same name and same content: only one.
- * Same name and different content: both stay, the one that arrived with the suffix `.conflito-<n>` before the extension, and the
+ * Same name and different content: both stay, the one that arrived with the suffix `.conflict-<n>` before the extension, and the
  * MEMORY.md of the destination gets a line for it. An entry that is neither a file nor a folder (a link) is not followed.
  * Every write goes to a temporary file and replaces the final one. Running again with the same source changes nothing.
- * @returns {{ mudou: boolean, conflitos: string[], ignorados: string[] }} paths created with a suffix and source paths not merged
+ * @returns {{ changed: boolean, conflicts: string[], ignored: string[] }} paths created with a suffix and source paths not merged
  */
 export function mergeMemoryFolder(source, destination) {
-  const result = { mudou: false, conflitos: [], ignorados: [], pares: [] };
+  const result = { changed: false, conflicts: [], ignored: [], pairs: [] };
   mergeInside(source, destination, destination, result);
-  if (result.pares.length > 0) recordConflicts(destination, result);
-  const { pares, ...publicResult } = result;
+  if (result.pairs.length > 0) recordConflicts(destination, result);
+  const { pairs, ...publicResult } = result;
   return publicResult;
 }
 
@@ -28,7 +28,7 @@ function mergeInside(source, destination, root, result) {
     const toDestination = join(destination, entry.name);
     if (entry.isDirectory()) mergeInside(fromSource, toDestination, root, result);
     else if (entry.isFile()) mergeFile(fromSource, toDestination, entry.name, root, result);
-    else result.ignorados.push(fromSource);
+    else result.ignored.push(fromSource);
   }
 }
 
@@ -36,7 +36,7 @@ function mergeFile(fromSource, toDestination, name, root, result) {
   const arrived = readFileSync(fromSource);
   if (!existsSync(toDestination)) {
     writeFile(toDestination, arrived);
-    result.mudou = true;
+    result.changed = true;
     return;
   }
   const current = readFileSync(toDestination);
@@ -45,19 +45,19 @@ function mergeFile(fromSource, toDestination, name, root, result) {
     const merged = mergeIndex(current.toString("utf8"), arrived.toString("utf8"));
     if (merged !== current.toString("utf8")) {
       writeFile(toDestination, merged);
-      result.mudou = true;
+      result.changed = true;
     }
     return;
   }
   const extension = extname(name);
   const base = toDestination.slice(0, toDestination.length - extension.length);
   for (let n = 1; ; n++) {
-    const candidate = `${base}.conflito-${n}${extension}`;
+    const candidate = `${base}.conflict-${n}${extension}`;
     if (!existsSync(candidate)) {
       writeFile(candidate, arrived);
-      result.mudou = true;
-      result.conflitos.push(candidate);
-      result.pares.push({ original: toDestination, conflito: candidate, raiz: root });
+      result.changed = true;
+      result.conflicts.push(candidate);
+      result.pairs.push({ original: toDestination, conflict: candidate, root });
       return;
     }
     if (readFileSync(candidate).equals(arrived)) return;
@@ -68,8 +68,8 @@ function mergeFile(fromSource, toDestination, name, root, result) {
 function recordConflicts(destination, result) {
   const indexPath = join(destination, INDEX);
   let text = existsSync(indexPath) ? readFileSync(indexPath, "utf8") : "";
-  for (const { original, conflito, raiz } of result.pares) {
-    text = withConflictLine(text, relativeTo(raiz, original), relativeTo(raiz, conflito));
+  for (const { original, conflict, root } of result.pairs) {
+    text = withConflictLine(text, relativeTo(root, original), relativeTo(root, conflict));
   }
   writeFile(indexPath, text);
 }

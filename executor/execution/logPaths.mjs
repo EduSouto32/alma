@@ -4,18 +4,18 @@ import path from "node:path";
 
 export const LOGS_FOLDER = "logs";
 
-/** @returns {{ agy: string, check: string, diff: string, revisao: string, correcao: string, checkDaCorrecao: string, diffDaCorrecao: string, reRevisao: string }} */
+/** @returns {{ agy: string, check: string, diff: string, review: string, fix: string, fixCheck: string, fixDiff: string, reReview: string }} */
 export function logPaths(executionFolder, part, attempt) {
   const base = path.join(executionFolder, LOGS_FOLDER, `${part}-t${attempt}`);
   return {
     agy: `${base}.agy.log`,
     check: `${base}.check.log`,
     diff: `${base}.diff`,
-    revisao: `${base}.revisao.log`,
-    correcao: `${base}.correcao.agy.log`,
-    checkDaCorrecao: `${base}.correcao.check.log`,
-    diffDaCorrecao: `${base}.correcao.diff`,
-    reRevisao: `${base}.re-revisao.log`,
+    review: `${base}.review.log`,
+    fix: `${base}.fix.agy.log`,
+    fixCheck: `${base}.fix.check.log`,
+    fixDiff: `${base}.fix.diff`,
+    reReview: `${base}.re-review.log`,
   };
 }
 

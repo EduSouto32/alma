@@ -11,66 +11,66 @@ import { createRepositoryForTest } from "./repositoryForTest.mjs";
 let repo;
 let n = 0;
 before(async () => { repo = await createRepositoryForTest(); });
-after(() => repo.limpar());
+after(() => repo.clean());
 
-const data = (execucao, parte = "parte-a") => ({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao, parte });
+const data = (execution, part = "part-a") => ({ repoRoot: repo.root, tempFolder: repo.tempFolder, execution, part });
 const git = (cwd, ...args) => runGit(args, { cwd });
 
 test("creates the worktree in the contract's folder and branch", async () => {
-  const execucao = `exec-${++n}`;
-  const { pasta, branch } = await createWorktree(data(execucao));
-  assert.equal(branch, `soul-agents/${execucao}/parte-a`);
-  assert.equal(pasta, path.join(path.dirname(repo.raiz), "repo.worktrees", execucao, "parte-a"));
-  assert.equal(existsSync(path.join(pasta, "a.txt")), true);
-  assert.equal((await git(pasta, "rev-parse", "--abbrev-ref", "HEAD")).trim(), branch);
+  const execution = `exec-${++n}`;
+  const { folder, branch } = await createWorktree(data(execution));
+  assert.equal(branch, `soul-agents/${execution}/part-a`);
+  assert.equal(folder, path.join(path.dirname(repo.root), "repo.worktrees", execution, "part-a"));
+  assert.equal(existsSync(path.join(folder, "a.txt")), true);
+  assert.equal((await git(folder, "rev-parse", "--abbrev-ref", "HEAD")).trim(), branch);
 });
 
 test("refuses to create when the folder already exists", async () => {
-  const execucao = `exec-${++n}`;
-  await mkdir(path.join(path.dirname(repo.raiz), "repo.worktrees", execucao, "parte-a"), { recursive: true });
-  await assert.rejects(createWorktree(data(execucao)), (e) => e instanceof WorktreeError && /already exists/.test(e.message));
+  const execution = `exec-${++n}`;
+  await mkdir(path.join(path.dirname(repo.root), "repo.worktrees", execution, "part-a"), { recursive: true });
+  await assert.rejects(createWorktree(data(execution)), (e) => e instanceof WorktreeError && /already exists/.test(e.message));
 });
 
 test("refuses to create when the branch already exists", async () => {
-  const execucao = `exec-${++n}`;
-  await git(repo.raiz, "branch", `soul-agents/${execucao}/parte-a`);
-  await assert.rejects(createWorktree(data(execucao)), (e) => e instanceof WorktreeError && /branch .* already exists/.test(e.message));
+  const execution = `exec-${++n}`;
+  await git(repo.root, "branch", `soul-agents/${execution}/part-a`);
+  await assert.rejects(createWorktree(data(execution)), (e) => e instanceof WorktreeError && /branch .* already exists/.test(e.message));
 });
 
 test("refuses to create on a second identical call", async () => {
-  const execucao = `exec-${++n}`;
-  await createWorktree(data(execucao));
-  await assert.rejects(createWorktree(data(execucao)), WorktreeError);
+  const execution = `exec-${++n}`;
+  await createWorktree(data(execution));
+  await assert.rejects(createWorktree(data(execution)), WorktreeError);
 });
 
 test("creates from a given base, using its SHA", async () => {
-  const execucao = `exec-${++n}`;
-  await git(repo.raiz, "branch", "outra-base");
-  const { pasta } = await createWorktree({ ...data(execucao), base: "outra-base" });
-  assert.equal((await git(pasta, "rev-parse", "HEAD")).trim(), (await git(repo.raiz, "rev-parse", "outra-base")).trim());
+  const execution = `exec-${++n}`;
+  await git(repo.root, "branch", "other-base");
+  const { folder } = await createWorktree({ ...data(execution), base: "other-base" });
+  assert.equal((await git(folder, "rev-parse", "HEAD")).trim(), (await git(repo.root, "rev-parse", "other-base")).trim());
 });
 
 test("blocks a base that looks like a git option, without creating folder or branch", async () => {
-  const execucao = `exec-${++n}`;
-  for (const base of ["--detach", "-f", "", "nao-existe"]) {
-    await assert.rejects(createWorktree({ ...data(execucao), base }), WorktreeError, base);
+  const execution = `exec-${++n}`;
+  for (const base of ["--detach", "-f", "", "does-not-exist"]) {
+    await assert.rejects(createWorktree({ ...data(execution), base }), WorktreeError, base);
   }
-  assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", execucao)), false);
-  assert.equal((await git(repo.raiz, "branch", "--list", `soul-agents/${execucao}/parte-a`)).trim(), "");
+  assert.equal(existsSync(path.join(path.dirname(repo.root), "repo.worktrees", execution)), false);
+  assert.equal((await git(repo.root, "branch", "--list", `soul-agents/${execution}/part-a`)).trim(), "");
 });
 
 test("with attempt 2, creates folder and branch with the .2 suffix and leaves attempt 1's as they are", async () => {
-  const execucao = `exec-${++n}`;
-  const first = await createWorktree(data(execucao));
-  const second = await createWorktree({ ...data(execucao), tentativa: 2 });
-  assert.equal(second.branch, `soul-agents/${execucao}/parte-a.2`);
-  assert.equal(second.pasta, `${first.pasta}.2`);
-  assert.equal(existsSync(first.pasta), true);
-  assert.equal(existsSync(path.join(second.pasta, "a.txt")), true);
+  const execution = `exec-${++n}`;
+  const first = await createWorktree(data(execution));
+  const second = await createWorktree({ ...data(execution), attempt: 2 });
+  assert.equal(second.branch, `soul-agents/${execution}/part-a.2`);
+  assert.equal(second.folder, `${first.folder}.2`);
+  assert.equal(existsSync(first.folder), true);
+  assert.equal(existsSync(path.join(second.folder, "a.txt")), true);
 });
 
 test("refuses the attempt whose folder already exists, without reusing it", async () => {
-  const execucao = `exec-${++n}`;
-  await mkdir(path.join(path.dirname(repo.raiz), "repo.worktrees", execucao, "parte-a.2"), { recursive: true });
-  await assert.rejects(createWorktree({ ...data(execucao), tentativa: 2 }), (e) => e instanceof WorktreeError && /already exists/.test(e.message));
+  const execution = `exec-${++n}`;
+  await mkdir(path.join(path.dirname(repo.root), "repo.worktrees", execution, "part-a.2"), { recursive: true });
+  await assert.rejects(createWorktree({ ...data(execution), attempt: 2 }), (e) => e instanceof WorktreeError && /already exists/.test(e.message));
 });

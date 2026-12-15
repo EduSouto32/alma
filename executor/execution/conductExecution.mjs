@@ -7,45 +7,45 @@ import { verifyIntegration } from "./verifyIntegration.mjs";
 
 /**
  * @param {{
- *   id: string, plano: import("../plan/validatePlan.mjs").Plano, ondas: string[][], shaDaBase: string,
- *   raizDoRepo: string, pastaTemporaria: string, pastaDaExecucao: string, escritor: ReturnType<typeof import("./recordWriter.mjs").createRecordWriter>,
- *   adaptadores: Record<string, Function>, seguirNoLimite: boolean, sinal?: AbortSignal,
- *   lerCota: () => Promise<string>, agora: () => Date, avisar: (linha: string) => void,
- *   notas?: string[], branchDaIntegracao?: string | null (the one that already exists, so closing does not erase it from the record if the preparation fails),
- *   prepararIntegracao: () => Promise<string>,
- *   opcoes?: { maximoSimultaneo?: number, prazoDoAdaptadorEmMs?: number, prazoDoCheckEmMs?: number, runCheck?: Function, reviewer?: Function, prazoDoRevisorEmMs?: number }
- * }} dados prepararIntegracao returns the integration branch (creates or checks it); its error becomes an infrastructure error
+ *   id: string, plan: import("../plan/validatePlan.mjs").Plan, waves: string[][], baseSha: string,
+ *   repoRoot: string, tempFolder: string, executionFolder: string, writer: ReturnType<typeof import("./recordWriter.mjs").createRecordWriter>,
+ *   adapters: Record<string, Function>, ignoreLimit: boolean, signal?: AbortSignal,
+ *   readQuota: () => Promise<string>, now: () => Date, warn: (line: string) => void,
+ *   notes?: string[], integrationBranch?: string | null (the one that already exists, so closing does not erase it from the record if the preparation fails),
+ *   prepareIntegration: () => Promise<string>,
+ *   options?: { maxConcurrent?: number, adapterTimeoutMs?: number, checkTimeoutMs?: number, runCheck?: Function, reviewer?: Function, reviewerTimeoutMs?: number }
+ * }} data prepareIntegration returns the integration branch (creates or checks it); its error becomes an infrastructure error
  */
 export async function conductExecution({
-  id, plano, ondas, shaDaBase, raizDoRepo, pastaTemporaria, pastaDaExecucao, escritor, adaptadores, seguirNoLimite, sinal,
-  lerCota, agora, avisar, notas = [], branchDaIntegracao: knownBranch = null, prepararIntegracao, opcoes = {},
+  id, plan, waves, baseSha, repoRoot, tempFolder, executionFolder, writer, adapters, ignoreLimit, signal,
+  readQuota, now, warn, notes = [], integrationBranch: knownBranch = null, prepareIntegration, options = {},
 }) {
-  const filaDoGit = createSerialQueue();
-  let branchDaIntegracao = knownBranch;
-  let paradaPelaCota = false;
-  let checkFinal = null;
-  let erroDeInfra = null;
+  const gitQueue = createSerialQueue();
+  let integrationBranch = knownBranch;
+  let stoppedByQuota = false;
+  let finalCheck = null;
+  let infraError = null;
   try {
-    branchDaIntegracao = await prepararIntegracao();
+    integrationBranch = await prepareIntegration();
     const context = {
-      execucao: id, check: plano.check, raizDoRepo, branchDaIntegracao, pastaTemporaria, pastaDaExecucao,
-      escritor, filaDoGit, adaptadores, avisar, notas, sinal, ...opcoes,
+      execution: id, check: plan.check, repoRoot, integrationBranch, tempFolder, executionFolder,
+      writer, gitQueue, adapters, warn, notes, signal, ...options,
     };
-    paradaPelaCota = await runWaves({ plano, ondas, contexto: context, escritor, seguirNoLimite, lerCota, avisar });
-    const allReady = escritor.registro().partes.every((parte) => parte.estado === "pronta");
-    if (!paradaPelaCota && allReady && !sinal?.aborted) {
-      checkFinal = await verifyIntegration({
-        raizDoRepo, execucao: id, branchDaIntegracao, pastaTemporaria, pastaDaExecucao, check: plano.check,
-        idsDasPartes: plano.partes.map((parte) => parte.id), filaDoGit, prazoEmMs: opcoes.prazoDoCheckEmMs, runCheck: opcoes.runCheck, sinal,
+    stoppedByQuota = await runWaves({ plan, waves, context, writer, ignoreLimit, readQuota, warn });
+    const allReady = writer.record().parts.every((part) => part.state === "done");
+    if (!stoppedByQuota && allReady && !signal?.aborted) {
+      finalCheck = await verifyIntegration({
+        repoRoot, execution: id, integrationBranch, tempFolder, executionFolder, check: plan.check,
+        partIds: plan.parts.map((part) => part.id), gitQueue, timeoutMs: options.checkTimeoutMs, runCheck: options.runCheck, signal,
       });
-      if (checkFinal.nota) notas.push(`final check: ${checkFinal.nota}`);
+      if (finalCheck.note) notes.push(`final check: ${finalCheck.note}`);
     }
   } catch (error) {
-    erroDeInfra = error;
-    avisar(`infrastructure error: ${error.message}`);
+    infraError = error;
+    warn(`infrastructure error: ${error.message}`);
   }
   return closeExecution({
-    id, pastaDaExecucao, branchDaIntegracao, shaDaBase, escritor, raizDoRepo, paradaPelaCota, checkFinal, erroDeInfra, notas,
-    interrompida: sinal?.aborted === true, agora,
+    id, executionFolder, integrationBranch, baseSha, writer, repoRoot, stoppedByQuota, finalCheck, infraError, notes,
+    interrupted: signal?.aborted === true, now,
   });
 }

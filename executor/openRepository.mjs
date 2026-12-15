@@ -6,14 +6,14 @@ import { runGit } from "./worktrees/runGit.mjs";
 
 /**
  * @param {string} [directory]
- * @returns {Promise<{ raizDoRepo: string, pastaTemporaria: string }>}
+ * @returns {Promise<{ repoRoot: string, tempFolder: string }>}
  * @throws {RepositoryError}
  */
 export async function openRepository(directory = process.cwd()) {
   try {
-    const raizDoRepo = await realpath((await runGit(["rev-parse", "--show-toplevel"], { cwd: directory })).trim());
-    const pastaTemporaria = await realpath(tmpdir());
-    return { raizDoRepo, pastaTemporaria };
+    const repoRoot = await realpath((await runGit(["rev-parse", "--show-toplevel"], { cwd: directory })).trim());
+    const tempFolder = await realpath(tmpdir());
+    return { repoRoot, tempFolder };
   } catch (error) {
     throw new RepositoryError(`Not a usable git repository here (${directory}): ${error.message}`, { cause: error });
   }

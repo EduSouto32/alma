@@ -3,22 +3,22 @@ import { AdapterTimeoutError, AdapterResponseError, AdapterOutputError } from ".
 import { invalidResponseReason } from "../shared/responseSchema.mjs";
 
 /**
- * @param {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} output
- * @param {{ registro: string, prazoEmMs: number }} context
- * @returns {{ status: string, resumo: string, pendente: string }}
+ * @param {{ code: number | null, stdout: string, timedOut: boolean }} output
+ * @param {{ logFile: string, timeoutMs: number }} context
+ * @returns {{ status: string, summary: string, pending: string }}
  */
-export function parseOutput(output, { registro, prazoEmMs }) {
-  if (output.prazoEsgotado) throw new AdapterTimeoutError("agy", prazoEmMs, registro);
-  if (output.codigo !== 0) throw new AdapterOutputError("agy", output.codigo, registro);
+export function parseOutput(output, { logFile, timeoutMs }) {
+  if (output.timedOut) throw new AdapterTimeoutError("agy", timeoutMs, logFile);
+  if (output.code !== 0) throw new AdapterOutputError("agy", output.code, logFile);
 
   let document;
   try {
     document = JSON.parse(output.stdout);
   } catch (error) {
-    throw new AdapterResponseError("agy", `stdout is not JSON (${error.message})`, registro);
+    throw new AdapterResponseError("agy", `stdout is not JSON (${error.message})`, logFile);
   }
   const response = document?.structured_output;
   const reason = invalidResponseReason(response);
-  if (reason) throw new AdapterResponseError("agy", reason, registro);
-  return { status: response.status, resumo: response.resumo, pendente: response.pendente };
+  if (reason) throw new AdapterResponseError("agy", reason, logFile);
+  return { status: response.status, summary: response.summary, pending: response.pending };
 }

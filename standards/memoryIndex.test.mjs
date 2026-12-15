@@ -25,16 +25,16 @@ test("adds the line break when the current index ends without one", () => {
   assert.equal(mergeIndex("- [A](a.md)", "- [B](b.md)"), "- [A](a.md)\n- [B](b.md)\n");
 });
 
-test("conflict: reuses the description of the original's line, with the link replaced and (conflito) at the end", () => {
-  const index = "- [Fato](fato.md) — o que ele diz\n";
+test("conflict: reuses the description of the original's line, with the link replaced and (conflict) at the end", () => {
+  const index = "- [Fact](fact.md) — what it says\n";
   assert.equal(
-    withConflictLine(index, "fato.md", "fato.conflito-1.md"),
-    "- [Fato](fato.md) — o que ele diz\n- [Fato](fato.conflito-1.md) — o que ele diz (conflito)\n",
+    withConflictLine(index, "fact.md", "fact.conflict-1.md"),
+    "- [Fact](fact.md) — what it says\n- [Fact](fact.conflict-1.md) — what it says (conflict)\n",
   );
 });
 
 test("conflict without the original's line in the index: a simple line; repeating does not duplicate", () => {
-  const once = withConflictLine("", "fato.md", "fato.conflito-1.md");
-  assert.equal(once, "- [fato.conflito-1.md](fato.conflito-1.md) (conflito)\n");
-  assert.equal(withConflictLine(once, "fato.md", "fato.conflito-1.md"), once);
+  const once = withConflictLine("", "fact.md", "fact.conflict-1.md");
+  assert.equal(once, "- [fact.conflict-1.md](fact.conflict-1.md) (conflict)\n");
+  assert.equal(withConflictLine(once, "fact.md", "fact.conflict-1.md"), once);
 });

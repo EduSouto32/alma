@@ -21,8 +21,8 @@ const NO_CLEANUP = async () => {};
 
 async function loadAgent(agentsDir, name) {
   const result = await readAgent(path.join(agentsDir, `${name}.md`));
-  if (!result.valido) throw new AdapterBuildError(`agent "${name}" is invalid:\n${result.erros.map((e) => `- ${e}`).join("\n")}`);
-  return result.agente;
+  if (!result.valid) throw new AdapterBuildError(`agent "${name}" is invalid:\n${result.errors.map((e) => `- ${e}`).join("\n")}`);
+  return result.agent;
 }
 
 const backupUnavailableNotice = (executor, error) => `backup ${executor} unavailable: ${error.message}`;
@@ -35,67 +35,67 @@ function backupFailureNotice(executor, error) {
 
 /**
  * @param {{
- *   plano: { check: string, partes: { papel: string, revisar?: boolean }[] },
- *   pastaDaAlma?: string, pastaTemporaria?: string, localizar?: typeof findOpencode
- * }} entrada
- * @returns {Promise<{ adaptadores: Record<string, Function>, reviewer: Function | undefined, avisos: string[], limpar: () => Promise<void> }>}
- *   avisos says why each backup was left out; limpar removes the standard's temporary folder, call it at the end of the execution
+ *   plan: { check: string, parts: { role: string, review?: boolean }[] },
+ *   soulAgentsFolder?: string, tempFolder?: string, locate?: typeof findOpencode
+ * }} input
+ * @returns {Promise<{ adapters: Record<string, Function>, reviewer: Function | undefined, warnings: string[], clean: () => Promise<void> }>}
+ *   warnings says why each backup was left out; clean removes the standard's temporary folder, call it at the end of the execution
  * @throws {AdapterBuildError} if a main executor or the reviewer cannot be assembled
  */
-export async function buildAdapters({ plano, pastaDaAlma = SOUL_AGENTS_DIR, pastaTemporaria, localizar = findOpencode }) {
-  const roles = plano.partes.map((part) => ROLES[part.papel]);
+export async function buildAdapters({ plan, soulAgentsFolder = SOUL_AGENTS_DIR, tempFolder, locate = findOpencode }) {
+  const roles = plan.parts.map((part) => ROLES[part.role]);
   const mainExecutors = new Set(roles.map((role) => role.executor));
-  const backups = new Set(roles.map((role) => role.reserva).filter((backup) => backup !== null && !mainExecutors.has(backup)));
-  const withReview = plano.partes.some((part) => part.revisar === true);
-  const adaptadores = mainExecutors.has("gemini") ? { gemini: runOnAgy } : {};
-  const avisos = [];
+  const backups = new Set(roles.map((role) => role.backup).filter((backup) => backup !== null && !mainExecutors.has(backup)));
+  const withReview = plan.parts.some((part) => part.review === true);
+  const adapters = mainExecutors.has("gemini") ? { gemini: runOnAgy } : {};
+  const warnings = [];
   if (backups.has("opencode")) {
-    if (localizar()) adaptadores.opencode = runOnOpencode;
-    else avisos.push(backupUnavailableNotice("opencode", new OpencodeNotFoundError()));
+    if (locate()) adapters.opencode = runOnOpencode;
+    else warnings.push(backupUnavailableNotice("opencode", new OpencodeNotFoundError()));
   }
-  const withoutClaude = { adaptadores, reviewer: undefined, avisos, limpar: NO_CLEANUP };
+  const withoutClaude = { adapters, reviewer: undefined, warnings, clean: NO_CLEANUP };
 
   const claudeMainExecutors = CLAUDE_EXECUTORS.filter((name) => mainExecutors.has(name));
   const required = [...claudeMainExecutors, ...(withReview ? ["reviewer"] : [])];
-  const agentsDir = path.join(pastaDaAlma, "agents");
+  const agentsDir = path.join(soulAgentsFolder, "agents");
   const agents = {};
   for (const name of required) agents[name] = await loadAgent(agentsDir, name);
   if (backups.has("implementer")) {
     try {
       agents.implementer = await loadAgent(agentsDir, "implementer");
     } catch (error) {
-      avisos.push(backupFailureNotice("implementer", error));
+      warnings.push(backupFailureNotice("implementer", error));
     }
   }
   if (Object.keys(agents).length === 0) return withoutClaude;
 
   let standard;
   try {
-    standard = await prepareClaudeStandard({ pastaDaAlma, pastaTemporaria });
+    standard = await prepareClaudeStandard({ soulAgentsFolder, tempFolder });
   } catch (error) {
     if (required.length > 0) throw error;
-    avisos.push(backupFailureNotice("implementer", error));
+    warnings.push(backupFailureNotice("implementer", error));
     return withoutClaude;
   }
-  const create = (name) => createClaudeAdapter({ agente: agents[name], check: plano.check, caminhoDoPadrao: standard.caminho });
+  const create = (name) => createClaudeAdapter({ agent: agents[name], check: plan.check, standardPath: standard.filePath });
   try {
-    for (const name of claudeMainExecutors) adaptadores[name] = create(name);
+    for (const name of claudeMainExecutors) adapters[name] = create(name);
     if (backups.has("implementer") && agents.implementer) {
       try {
-        adaptadores.implementer = create("implementer");
+        adapters.implementer = create("implementer");
       } catch (error) {
-        avisos.push(backupFailureNotice("implementer", error));
+        warnings.push(backupFailureNotice("implementer", error));
       }
     }
     // Only the backup asked for the standard and it did not assemble: nobody else will read the temporary folder.
-    if (required.length === 0 && !adaptadores.implementer) {
-      await standard.remover();
+    if (required.length === 0 && !adapters.implementer) {
+      await standard.remove();
       return withoutClaude;
     }
-    const reviewer = withReview ? createClaudeReviewer({ agente: agents.reviewer, caminhoDoPadrao: standard.caminho }) : undefined;
-    return { adaptadores, reviewer, avisos, limpar: standard.remover };
+    const reviewer = withReview ? createClaudeReviewer({ agent: agents.reviewer, standardPath: standard.filePath }) : undefined;
+    return { adapters, reviewer, warnings, clean: standard.remove };
   } catch (error) {
-    await standard.remover();
+    await standard.remove();
     if (error instanceof ClaudeInvalidCheckError) throw new AdapterBuildError(error.message, { cause: error });
     throw error;
   }

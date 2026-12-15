@@ -10,7 +10,7 @@ test("a line at the exact cap passes; one extra character is an error with the C
   assert.doesNotThrow(() => validateLineSize("claude", atCap));
   assert.throws(
     () => validateLineSize("claude", [atCap[0] + "a"]),
-    (e) => e.cli === "claude" && e.tamanho === COMMAND_LINE_CAP + 1 && e.teto === COMMAND_LINE_CAP && /claude/.test(e.message),
+    (e) => e.cli === "claude" && e.size === COMMAND_LINE_CAP + 1 && e.cap === COMMAND_LINE_CAP && /claude/.test(e.message),
   );
 });
 

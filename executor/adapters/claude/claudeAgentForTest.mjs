@@ -3,10 +3,10 @@ import { agentText } from "../../agents/agentForTest.mjs";
 import { validateAgent } from "../../agents/validateAgent.mjs";
 
 export function agentForTest(overrides = {}) {
-  const result = validateAgent(agentText({ nome: "implementer", ...overrides }, "\nYou implement.\n"), "implementer");
-  if (!result.valido) throw new Error(result.erros.join("; "));
-  return result.agente;
+  const result = validateAgent(agentText({ name: "implementer", ...overrides }, "\nYou implement.\n"), "implementer");
+  if (!result.valid) throw new Error(result.errors.join("; "));
+  return result.agent;
 }
 
-export const withTerminal = () => agentForTest({ ferramentas: "ler, buscar, editar, terminal", porte: "medio" });
-export const readOnly = () => agentForTest({ ferramentas: "ler, buscar" });
+export const withTerminal = () => agentForTest({ tools: "read, search, edit, terminal", size: "medium" });
+export const readOnly = () => agentForTest({ tools: "read, search" });

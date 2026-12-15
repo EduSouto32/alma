@@ -5,40 +5,40 @@ import { executionStatus } from "./executionStatus.mjs";
 export const INTERRUPTION_REASON = "interrupted by signal";
 
 /**
- * A part left "rodando" because its outcome could not be saved becomes falhou; then writes the final situation.
+ * A part left "running" because its outcome could not be saved becomes failed; then writes the final situation.
  * If even that is not possible, the error propagates: there is no record left to write to.
  */
 export async function closeExecution({
-  id, pastaDaExecucao, branchDaIntegracao, shaDaBase, escritor, raizDoRepo, paradaPelaCota, checkFinal, erroDeInfra, notas, interrompida, agora,
+  id, executionFolder, integrationBranch, baseSha, writer, repoRoot, stoppedByQuota, finalCheck, infraError, notes, interrupted, now,
 }) {
-  const uniqueNotes = [...new Set(notas)];
+  const uniqueNotes = [...new Set(notes)];
   try {
-    for (const parte of escritor.registro().partes.filter((item) => item.estado === "rodando")) {
-      await escritor.mudarParte(parte.id, "falhou", {
-        resumo: interrompida && !erroDeInfra ? "interrupted" : "infrastructure error: the part's outcome could not be saved",
+    for (const part of writer.record().parts.filter((item) => item.state === "running")) {
+      await writer.changePart(part.id, "failed", {
+        summary: interrupted && !infraError ? "interrupted" : "infrastructure error: the part's outcome could not be saved",
       });
     }
-    const { situacao, codigo } = executionStatus({
-      paradaPelaCota, interrompida, erroDeInfra: erroDeInfra !== null,
-      estados: escritor.registro().partes.map((parte) => parte.estado), checkFinal,
+    const { status, code } = executionStatus({
+      stoppedByQuota, interrupted, infraError: infraError !== null,
+      states: writer.record().parts.map((part) => part.state), finalCheck,
     });
-    const motivo = erroDeInfra ? `infrastructure error: ${erroDeInfra.message}` : interrompida ? INTERRUPTION_REASON : null;
-    const sha = await integrationSha(raizDoRepo, branchDaIntegracao);
-    await escritor.acrescentar({
-      integracao: branchDaIntegracao && { branch: branchDaIntegracao, base: shaDaBase, sha },
-      situacao, motivo, checkFinal, notas: uniqueNotes, fim: agora().toISOString(),
+    const reason = infraError ? `infrastructure error: ${infraError.message}` : interrupted ? INTERRUPTION_REASON : null;
+    const sha = await integrationSha(repoRoot, integrationBranch);
+    await writer.append({
+      integration: integrationBranch && { branch: integrationBranch, base: baseSha, sha },
+      status, reason, finalCheck, notes: uniqueNotes, end: now().toISOString(),
     });
-    return { id, pastaDaExecucao, branchDaIntegracao, situacao, codigo, motivo, notas: uniqueNotes };
+    return { id, executionFolder, integrationBranch, status, code, reason, notes: uniqueNotes };
   } catch (error) {
     throw new Error(`could not close the record of execution ${id}: ${error.message}`, { cause: error });
   }
 }
 
 /** If the sha cannot be read, it stays null instead of blocking the close; without it, promote refuses the execution. */
-async function integrationSha(raizDoRepo, branch) {
+async function integrationSha(repoRoot, branch) {
   if (branch === null) return null;
   try {
-    return await resolveBase({ raizDoRepo, base: branch });
+    return await resolveBase({ repoRoot, base: branch });
   } catch {
     return null;
   }

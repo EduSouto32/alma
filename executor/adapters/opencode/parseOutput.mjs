@@ -10,13 +10,13 @@ function removeFence(text) {
 }
 
 /**
- * @param {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} output
- * @param {{ registro: string, prazoEmMs: number }} context
- * @returns {{ status: string, resumo: string, pendente: string }}
+ * @param {{ code: number | null, stdout: string, timedOut: boolean }} output
+ * @param {{ logFile: string, timeoutMs: number }} context
+ * @returns {{ status: string, summary: string, pending: string }}
  */
-export function parseOutput(output, { registro, prazoEmMs }) {
-  if (output.prazoEsgotado) throw new AdapterTimeoutError("opencode", prazoEmMs, registro);
-  if (output.codigo !== 0) throw new AdapterOutputError("opencode", output.codigo, registro);
+export function parseOutput(output, { logFile, timeoutMs }) {
+  if (output.timedOut) throw new AdapterTimeoutError("opencode", timeoutMs, logFile);
+  if (output.code !== 0) throw new AdapterOutputError("opencode", output.code, logFile);
 
   let lastText = null;
   for (const line of output.stdout.split(/\r?\n/)) {
@@ -26,7 +26,7 @@ export function parseOutput(output, { registro, prazoEmMs }) {
     try {
       event = JSON.parse(clean);
     } catch (error) {
-      throw new AdapterResponseError("opencode", `the output has a line that is not JSON (${error.message})`, registro);
+      throw new AdapterResponseError("opencode", `the output has a line that is not JSON (${error.message})`, logFile);
     }
     if (event !== null && typeof event === "object" && event.type === "text") {
       lastText = typeof event.part?.text === "string" ? event.part.text : null;
@@ -34,16 +34,16 @@ export function parseOutput(output, { registro, prazoEmMs }) {
   }
 
   if (lastText === null || lastText.trim() === "") {
-    throw new AdapterResponseError("opencode", "the output had no response text", registro);
+    throw new AdapterResponseError("opencode", "the output had no response text", logFile);
   }
 
   let response;
   try {
     response = JSON.parse(removeFence(lastText));
   } catch (error) {
-    throw new AdapterResponseError("opencode", `the response text is not JSON (${error.message})`, registro);
+    throw new AdapterResponseError("opencode", `the response text is not JSON (${error.message})`, logFile);
   }
   const reason = invalidResponseReason(response);
-  if (reason) throw new AdapterResponseError("opencode", reason, registro);
-  return { status: response.status, resumo: response.resumo, pendente: response.pendente };
+  if (reason) throw new AdapterResponseError("opencode", reason, logFile);
+  return { status: response.status, summary: response.summary, pending: response.pending };
 }

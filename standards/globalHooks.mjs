@@ -14,7 +14,7 @@ export function globalHooksOf(settings, hooksFolder) {
   for (const [event, groups] of Object.entries(settings?.hooks ?? {})) {
     for (const group of groups ?? []) {
       for (const hook of group.hooks ?? []) {
-        if (isGlobal(hook, hooksFolder)) found.push({ evento: event, matcher: group.matcher, gancho: hook });
+        if (isGlobal(hook, hooksFolder)) found.push({ event, matcher: group.matcher, hook });
       }
     }
   }
@@ -27,13 +27,13 @@ const same = (a, b) => textOf(a) === textOf(b);
  * Returns the profile's settings with the source's global hooks, without touching the others' (the Orca ones stay).
  * A global hook already there in another format (timeout, matcher) is replaced by the source's version; one that left
  * the source leaves the profile too, otherwise it would call a script that no longer exists.
- * @returns {{ settings: object, mudou: boolean }}
+ * @returns {{ settings: object, changed: boolean }}
  */
 export function withGlobalHooks(settings, globals, hooksFolder) {
   const current = structuredClone(settings ?? {});
   let changed = false;
 
-  const leftSource = (h) => isGlobal(h, hooksFolder) && !globals.some(({ gancho }) => same(gancho, h));
+  const leftSource = (h) => isGlobal(h, hooksFolder) && !globals.some(({ hook }) => same(hook, h));
   for (const [event, groups] of Object.entries(current.hooks ?? {})) {
     if (!(groups ?? []).some((g) => (g.hooks ?? []).some(leftSource))) continue;
     for (const g of groups) g.hooks = (g.hooks ?? []).filter((h) => !leftSource(h));
@@ -42,18 +42,18 @@ export function withGlobalHooks(settings, globals, hooksFolder) {
     changed = true;
   }
 
-  for (const { evento, matcher, gancho } of globals) {
-    const groups = (current.hooks ??= {})[evento] ??= [];
+  for (const { event, matcher, hook } of globals) {
+    const groups = (current.hooks ??= {})[event] ??= [];
     const equal = groups.some(
-      (g) => g.matcher === matcher && (g.hooks ?? []).some((h) => JSON.stringify(h) === JSON.stringify(gancho)),
+      (g) => g.matcher === matcher && (g.hooks ?? []).some((h) => JSON.stringify(h) === JSON.stringify(hook)),
     );
     if (equal) continue;
 
     // Removes the old version of the same hook, if there is one, and puts the current one.
-    for (const g of groups) g.hooks = (g.hooks ?? []).filter((h) => !same(h, gancho));
-    current.hooks[evento] = groups.filter((g) => g.hooks.length > 0);
-    current.hooks[evento].push(matcher === undefined ? { hooks: [gancho] } : { matcher, hooks: [gancho] });
+    for (const g of groups) g.hooks = (g.hooks ?? []).filter((h) => !same(h, hook));
+    current.hooks[event] = groups.filter((g) => g.hooks.length > 0);
+    current.hooks[event].push(matcher === undefined ? { hooks: [hook] } : { matcher, hooks: [hook] });
     changed = true;
   }
-  return { settings: current, mudou: changed };
+  return { settings: current, changed };
 }

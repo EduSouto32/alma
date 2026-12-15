@@ -4,12 +4,12 @@ import { test } from "node:test";
 import { AdapterRecordInsideFolderError } from "./adapterErrors.mjs";
 import { validateRecordOutsideFolder } from "./validateRecordOutsideFolder.mjs";
 
-const folder = path.resolve("raiz", "parte");
+const folder = path.resolve("root", "part");
 
 test("accepts a record outside the folder, including in a sibling folder with a similar name", () => {
-  validateRecordOutsideFolder(path.resolve("raiz", "registros", "a.log"), folder, "agy");
-  validateRecordOutsideFolder(path.resolve("raiz", "parte-outra", "a.log"), folder, "agy");
-  validateRecordOutsideFolder(path.resolve("raiz", "a.log"), folder, "agy");
+  validateRecordOutsideFolder(path.resolve("root", "records", "a.log"), folder, "agy");
+  validateRecordOutsideFolder(path.resolve("root", "part-other", "a.log"), folder, "agy");
+  validateRecordOutsideFolder(path.resolve("root", "a.log"), folder, "agy");
 });
 
 test("refuses a record inside the folder, at any depth or with ..", () => {

@@ -16,8 +16,8 @@ function slugWith(name, transcripts) {
 }
 
 test("finds the cwd after lines that do not carry it or that are not JSON", () => {
-  const folder = slugWith("a", { "s.jsonl": ['{"type":"summary"}', "lixo", '{"cwd":"/projetos/x"}'] });
-  assert.equal(slugCwd(folder), "/projetos/x");
+  const folder = slugWith("a", { "s.jsonl": ['{"type":"summary"}', "junk", '{"cwd":"/projects/x"}'] });
+  assert.equal(slugCwd(folder), "/projects/x");
 });
 
 test("a slug without a transcript or without a cwd: null", () => {

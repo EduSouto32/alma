@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { mergeMemoryFolder } from "./mergeMemoryFolder.mjs";
 
-const root = mkdtempSync(join(tmpdir(), "soul-agents-mesclar-"));
+const root = mkdtempSync(join(tmpdir(), "soul-agents-merge-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
 function folderWith(name, files) {
@@ -22,7 +22,7 @@ test("copies what the destination does not have, subfolders included, and leaves
   const source = folderWith("o1", { "a.md": "A", "sub/b.md": "B" });
   const destination = join(root, "d1");
   const result = mergeMemoryFolder(source, destination);
-  assert.equal(result.mudou, true);
+  assert.equal(result.changed, true);
   assert.equal(readFileSync(join(destination, "sub", "b.md"), "utf8"), "B");
   assert.ok(existsSync(join(source, "a.md")));
 });
@@ -30,60 +30,60 @@ test("copies what the destination does not have, subfolders included, and leaves
 test("same name and same content: only one, without change", () => {
   const source = folderWith("o2", { "a.md": "A" });
   const destination = folderWith("d2", { "a.md": "A" });
-  assert.deepEqual(mergeMemoryFolder(source, destination), { mudou: false, conflitos: [], ignorados: [] });
+  assert.deepEqual(mergeMemoryFolder(source, destination), { changed: false, conflicts: [], ignored: [] });
 });
 
 test("same name and different content: keeps both, with a suffix on the arrival, and repeating does not duplicate", () => {
-  const source = folderWith("o3", { "a.md": "do perfil 2" });
-  const destination = folderWith("d3", { "a.md": "do perfil 1" });
+  const source = folderWith("o3", { "a.md": "do profile 2" });
+  const destination = folderWith("d3", { "a.md": "do profile 1" });
   const result = mergeMemoryFolder(source, destination);
-  assert.deepEqual(result.conflitos, [join(destination, "a.conflito-1.md")]);
-  assert.equal(readFileSync(join(destination, "a.md"), "utf8"), "do perfil 1");
-  assert.equal(readFileSync(join(destination, "a.conflito-1.md"), "utf8"), "do perfil 2");
-  assert.deepEqual(mergeMemoryFolder(source, destination), { mudou: false, conflitos: [], ignorados: [] });
+  assert.deepEqual(result.conflicts, [join(destination, "a.conflict-1.md")]);
+  assert.equal(readFileSync(join(destination, "a.md"), "utf8"), "do profile 1");
+  assert.equal(readFileSync(join(destination, "a.conflict-1.md"), "utf8"), "do profile 2");
+  assert.deepEqual(mergeMemoryFolder(source, destination), { changed: false, conflicts: [], ignored: [] });
 });
 
 test("a third different content gets the next suffix", () => {
-  const destination = folderWith("d4", { "a.md": "1", "a.conflito-1.md": "2" });
+  const destination = folderWith("d4", { "a.md": "1", "a.conflict-1.md": "2" });
   const result = mergeMemoryFolder(folderWith("o4", { "a.md": "3" }), destination);
-  assert.deepEqual(result.conflitos, [join(destination, "a.conflito-2.md")]);
+  assert.deepEqual(result.conflicts, [join(destination, "a.conflict-2.md")]);
 });
 
 test("MEMORY.md on both sides: joins the lines without duplicating and does not become a conflict", () => {
   const source = folderWith("o5", { "MEMORY.md": "- [A](a.md)\n- [B](b.md)\n" });
   const destination = folderWith("d5", { "MEMORY.md": "- [A](a.md)\n- [C](c.md)\n" });
   const result = mergeMemoryFolder(source, destination);
-  assert.deepEqual(result.conflitos, []);
+  assert.deepEqual(result.conflicts, []);
   assert.equal(readFileSync(join(destination, "MEMORY.md"), "utf8"), "- [A](a.md)\n- [C](c.md)\n- [B](b.md)\n");
-  assert.equal(existsSync(join(destination, "MEMORY.conflito-1.md")), false);
+  assert.equal(existsSync(join(destination, "MEMORY.conflict-1.md")), false);
 });
 
 test("a conflict gets a line in the destination's MEMORY.md, with the original's description", () => {
-  const source = folderWith("o6", { "fato.md": "novo" });
-  const destination = folderWith("d6", { "fato.md": "velho", "MEMORY.md": "- [Fato](fato.md) — descrição\n" });
+  const source = folderWith("o6", { "fact.md": "new" });
+  const destination = folderWith("d6", { "fact.md": "old", "MEMORY.md": "- [Fact](fact.md) — description\n" });
   mergeMemoryFolder(source, destination);
   assert.equal(
     readFileSync(join(destination, "MEMORY.md"), "utf8"),
-    "- [Fato](fato.md) — descrição\n- [Fato](fato.conflito-1.md) — descrição (conflito)\n",
+    "- [Fact](fact.md) — description\n- [Fact](fact.conflict-1.md) — description (conflict)\n",
   );
   mergeMemoryFolder(source, destination);
   assert.equal(readFileSync(join(destination, "MEMORY.md"), "utf8").split("\n").length, 3);
 });
 
 test("a conflict in a destination without MEMORY.md creates the index with its line", () => {
-  const destination = folderWith("d7", { "fato.md": "velho" });
-  mergeMemoryFolder(folderWith("o7", { "fato.md": "novo" }), destination);
-  assert.equal(readFileSync(join(destination, "MEMORY.md"), "utf8"), "- [fato.conflito-1.md](fato.conflito-1.md) (conflito)\n");
+  const destination = folderWith("d7", { "fact.md": "old" });
+  mergeMemoryFolder(folderWith("o7", { "fact.md": "new" }), destination);
+  assert.equal(readFileSync(join(destination, "MEMORY.md"), "utf8"), "- [fact.conflict-1.md](fact.conflict-1.md) (conflict)\n");
 });
 
 test("a link inside the source is not followed: it goes to the ignored list and the rest is merged", () => {
   const source = folderWith("o8", { "a.md": "A" });
-  const outside = folderWith("fora8", { "segredo.md": "S" });
-  symlinkSync(outside, join(source, "atalho"), "junction");
+  const outside = folderWith("outside8", { "secret.md": "S" });
+  symlinkSync(outside, join(source, "shortcut"), "junction");
   const destination = join(root, "d8");
   const result = mergeMemoryFolder(source, destination);
-  assert.deepEqual(result.ignorados, [join(source, "atalho")]);
-  assert.equal(existsSync(join(destination, "atalho")), false);
+  assert.deepEqual(result.ignored, [join(source, "shortcut")]);
+  assert.equal(existsSync(join(destination, "shortcut")), false);
   assert.equal(readFileSync(join(destination, "a.md"), "utf8"), "A");
 });
 

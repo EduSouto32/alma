@@ -1,6 +1,6 @@
 # About me
 
-<!-- This file is yours alone: the sync creates EU.md from this template, and it stays out of Git.
+<!-- This file is yours alone: the sync creates OWNER.md from this template, and it stays out of Git.
      Write here what an agent needs to know about you. On conflict with CLAUDE.md, what is here wins.
      Comments like this change nothing; you may delete them. -->
 

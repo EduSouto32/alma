@@ -3,7 +3,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { isInside, sameFolder } from "./compareFolders.mjs";
 
-const parent = path.resolve("/projetos/repo");
+const parent = path.resolve("/projects/repo");
 
 test("sameFolder: equal, with a trailing slash and ./ and ../ segments", () => {
   assert.equal(sameFolder(parent, parent), true);
@@ -27,14 +27,14 @@ test("isInside: the folder itself and its children are inside", () => {
 
 test("isInside: the parent folder, a sibling with a similar name, and elsewhere are not inside", () => {
   assert.equal(isInside(parent, path.dirname(parent)), false);
-  assert.equal(isInside(parent, `${parent}-outro`), false);
-  assert.equal(isInside(parent, path.join(path.dirname(parent), "outro")), false);
+  assert.equal(isInside(parent, `${parent}-other`), false);
+  assert.equal(isInside(parent, path.join(path.dirname(parent), "other")), false);
 });
 
 test("isInside: a name that starts with .. is not mistaken for leaving the folder", () => {
-  assert.equal(isInside(parent, path.join(parent, "..oculta")), true);
+  assert.equal(isInside(parent, path.join(parent, "..hidden")), true);
 });
 
 test("isInside on Windows: another drive is not inside", { skip: process.platform !== "win32" }, () => {
-  assert.equal(isInside("C:\\projetos", "D:\\projetos\\x"), false);
+  assert.equal(isInside("C:\\projects", "D:\\projects\\x"), false);
 });

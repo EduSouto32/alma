@@ -8,6 +8,6 @@ export async function checkOwnWorktree(folder, git = runGit) {
   const output = await git(["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], { cwd: folder });
   const [ownGitDir, commonDir] = output.trim().split(/\r?\n/).map((p) => path.resolve(p));
   if (ownGitDir === commonDir) {
-    throw new CallError(`${folder} is the main checkout: the implementacao mode only runs in its own worktree (git worktree add)`);
+    throw new CallError(`${folder} is the main checkout: the implement mode only runs in its own worktree (git worktree add)`);
   }
 }

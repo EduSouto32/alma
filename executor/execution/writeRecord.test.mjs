@@ -16,13 +16,13 @@ after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
 
 const baseRecord = createExecutionRecord({
   id: "20260105-030409-a1b2",
-  plano: planForTest(),
+  plan: planForTest(),
   base: "main",
-  inicio: "2026-01-05T03:04:09Z",
+  start: "2026-01-05T03:04:09Z",
 });
 
-test("writes <folder>/execucao.json creating the folder when it does not exist, leaving no temporary file", async () => {
-  const folder = path.join(root, "nova", "exec-1");
+test("writes <folder>/execution.json creating the folder when it does not exist, leaving no temporary file", async () => {
+  const folder = path.join(root, "new", "exec-1");
   const destination = await writeRecord(folder, baseRecord);
 
   assert.equal(destination, path.join(folder, RECORD_FILE));
@@ -32,13 +32,13 @@ test("writes <folder>/execucao.json creating the folder when it does not exist, 
 });
 
 test("replaces the previous write with the whole new record, leaving no temporary file", async () => {
-  const folder = path.join(root, "substituir");
+  const folder = path.join(root, "replace");
   await writeRecord(folder, baseRecord);
 
   const updated = updatePartState(baseRecord, {
-    parte: "a",
-    estado: "rodando",
-    instante: "2026-01-05T03:05:00Z",
+    part: "a",
+    state: "running",
+    instant: "2026-01-05T03:05:00Z",
     log: "logs/a.log",
   });
   await writeRecord(folder, updated);
@@ -46,11 +46,11 @@ test("replaces the previous write with the whole new record, leaving no temporar
   assert.deepEqual(await readdir(folder), [RECORD_FILE]);
   const read = JSON.parse(await readFile(path.join(folder, RECORD_FILE), "utf8"));
   assert.deepEqual(read, updated);
-  assert.equal(read.partes[0].estado, "rodando");
+  assert.equal(read.parts[0].state, "running");
 });
 
 test("when the swap fails, the error propagates and no temporary file is left in the folder", async () => {
-  const folder = path.join(root, "falha");
+  const folder = path.join(root, "failure");
   await mkdir(path.join(folder, RECORD_FILE), { recursive: true }); // a folder in place of the file makes the rename fail
 
   await assert.rejects(writeRecord(folder, baseRecord));
@@ -73,7 +73,7 @@ function createFakeFs(changes = {}) {
     }),
     rename: async () => {},
     rm: async () => {},
-    esperar: async () => {},
+    wait: async () => {},
     ...changes,
   };
 }
@@ -109,7 +109,7 @@ test("retries rename on EPERM, EBUSY and EACCES with a short wait until it succe
   let renameCalls = 0;
 
   const destination = await writeRecord(
-    "exec-retentativa",
+    "exec-retry",
     baseRecord,
     createFakeFs({
       rename: async () => {
@@ -117,12 +117,12 @@ test("retries rename on EPERM, EBUSY and EACCES with a short wait until it succe
         renameCalls++;
         if (error) throw error;
       },
-      esperar: async (ms) => { waits.push(ms); },
+      wait: async (ms) => { waits.push(ms); },
       rm: async (filePath) => { removed.push(filePath); },
     }),
   );
 
-  assert.equal(destination, path.join("exec-retentativa", RECORD_FILE));
+  assert.equal(destination, path.join("exec-retry", RECORD_FILE));
   assert.equal(renameCalls, 4);
   assert.equal(waits.length, 3);
   assert.ok(waits.every((ms) => ms > 0));
@@ -137,15 +137,15 @@ test("gives up after 5 rename attempts on EPERM and removes the temporary file",
 
   await assert.rejects(
     writeRecord(
-      "exec-eperm-esgotado",
+      "exec-eperm-exhausted",
       baseRecord,
       createFakeFs({
         rename: async () => {
           renameCalls++;
           throw originalError;
         },
-        esperar: async (ms) => { waits.push(ms); },
-        rm: async (filePath, options) => { removed.push({ caminho: filePath, opcoes: options }); },
+        wait: async (ms) => { waits.push(ms); },
+        rm: async (filePath, options) => { removed.push({ filePath, options }); },
       }),
     ),
     (error) => error === originalError,
@@ -154,7 +154,7 @@ test("gives up after 5 rename attempts on EPERM and removes the temporary file",
   assert.equal(renameCalls, 5);
   assert.equal(waits.length, 4);
   assert.equal(removed.length, 1);
-  assert.deepEqual(removed[0].opcoes, { force: true });
+  assert.deepEqual(removed[0].options, { force: true });
 });
 
 test("does not retry rename on a non-transient error and removes the temporary file", async () => {
@@ -172,7 +172,7 @@ test("does not retry rename on a non-transient error and removes the temporary f
           renameCalls++;
           throw originalError;
         },
-        esperar: async (ms) => { waits.push(ms); },
+        wait: async (ms) => { waits.push(ms); },
         rm: async (filePath) => { removed.push(filePath); },
       }),
     ),
@@ -188,11 +188,11 @@ test("a failure of rm on the temporary file does not hide the original error of 
   const renameError = errorWithCode("EIO");
   await assert.rejects(
     writeRecord(
-      "exec-rm-falha-rename",
+      "exec-rm-fails-rename",
       baseRecord,
       createFakeFs({
         rename: async () => { throw renameError; },
-        rm: async () => { throw new Error("falha no rm"); },
+        rm: async () => { throw new Error("failure no rm"); },
       }),
     ),
     (error) => error === renameError,
@@ -201,15 +201,15 @@ test("a failure of rm on the temporary file does not hide the original error of 
   const syncError = errorWithCode("EIO");
   await assert.rejects(
     writeRecord(
-      "exec-rm-falha-sync",
+      "exec-rm-fails-sync",
       baseRecord,
       createFakeFs({
         open: async () => ({
           writeFile: async () => {},
           sync: async () => { throw syncError; },
-          close: async () => { throw new Error("falha no close"); },
+          close: async () => { throw new Error("failure no close"); },
         }),
-        rm: async () => { throw new Error("falha no rm"); },
+        rm: async () => { throw new Error("failure no rm"); },
       }),
     ),
     (error) => error === syncError,
@@ -220,6 +220,6 @@ test("refuses an empty folder or a record that is not an object", async () => {
   await assert.rejects(writeRecord("", baseRecord), ExecutionError);
   await assert.rejects(writeRecord("   ", baseRecord), ExecutionError);
   await assert.rejects(writeRecord(null, baseRecord), ExecutionError);
-  await assert.rejects(writeRecord(path.join(root, "invalido"), null), ExecutionError);
-  await assert.rejects(writeRecord(path.join(root, "invalido"), []), ExecutionError);
+  await assert.rejects(writeRecord(path.join(root, "invalid"), null), ExecutionError);
+  await assert.rejects(writeRecord(path.join(root, "invalid"), []), ExecutionError);
 });

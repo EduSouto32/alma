@@ -14,62 +14,62 @@ import { CallError } from "./callError.mjs";
 import { secretInTask } from "./secretInTask.mjs";
 import { validateCall } from "./validateCall.mjs";
 
-const ROLE_BY_MODE = Object.freeze({ leitura: "explorar", publico: "explorar", implementacao: "mecanico" });
+const ROLE_BY_MODE = Object.freeze({ read: "explore", public: "explore", implement: "mechanical" });
 const ADAPTERS = Object.freeze({ gemini: runOnAgy, opencode: runOnOpencode });
 const REMOVAL_OPTIONS = Object.freeze({ recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
 /** What changed in the worktree goes in the result and in the error too: a failure in the middle leaves half-done work. */
-async function implement({ rodar, mudados }) {
+async function implement({ run, changed }) {
   let response;
   try {
-    response = await rodar();
+    response = await run();
   } catch (error) {
-    await attachUnrequestedFiles(error, mudados);
+    await attachUnrequestedFiles(error, changed);
     throw error;
   }
-  return { ...response, arquivos: (await mudados()).join(", ") };
+  return { ...response, files: (await changed()).join(", ") };
 }
 
 /**
  * @param {{
- *   ia: string, modo: string, pasta?: string, tarefa: string, sinal?: AbortSignal, pastaTemporaria?: string,
- *   adaptadores?: Record<string, Function>, clonar?: typeof clonePublicRepository,
- *   conferirWorktree?: typeof checkOwnWorktree, readStatus?: typeof readFolderStatus
- * }} request pasta is absolute
- * @returns {Promise<{ status: string, resumo: string, pendente: string, registro: string, arquivos: string }>}
- *   arquivos: in implementation, what changed in the worktree; in reading, what changed without being asked
+ *   ia: string, mode: string, folder?: string, task: string, signal?: AbortSignal, tempFolder?: string,
+ *   adapters?: Record<string, Function>, clone?: typeof clonePublicRepository,
+ *   checkWorktree?: typeof checkOwnWorktree, readStatus?: typeof readFolderStatus
+ * }} request folder is absolute
+ * @returns {Promise<{ status: string, summary: string, pending: string, logFile: string, files: string }>}
+ *   files: in implementation, what changed in the worktree; in reading, what changed without being asked
  * @throws {CallError} refused before running
  * @throws {import("../adapters/shared/adapterErrors.mjs").AdapterError} the AI did not return a usable response
  */
 export async function callAi({
-  ia, modo, pasta, tarefa, sinal, pastaTemporaria = tmpdir(),
-  adaptadores = ADAPTERS, clonar = clonePublicRepository,
-  conferirWorktree = checkOwnWorktree, readStatus = readFolderStatus,
+  ia, mode, folder, task, signal, tempFolder = tmpdir(),
+  adapters = ADAPTERS, clone = clonePublicRepository,
+  checkWorktree = checkOwnWorktree, readStatus = readFolderStatus,
 }) {
-  validateCall({ ia, modo, pasta });
-  if (tarefa.trim() === "") throw new CallError("the task is empty");
-  const secret = secretInTask(tarefa);
+  validateCall({ ia, mode, folder });
+  if (task.trim() === "") throw new CallError("the task is empty");
+  const secret = secretInTask(task);
   if (secret) throw new CallError(`the task looks like it contains a secret (${secret}): remove it before calling`);
-  if (modo === "implementacao") await conferirWorktree(pasta);
+  if (mode === "implement") await checkWorktree(folder);
 
-  const workDir = await mkdtemp(path.join(pastaTemporaria, "soul-agents-chamada-"));
-  const registro = path.join(workDir, "registro.log");
-  const part = { papel: ROLE_BY_MODE[modo], tarefa };
-  if (modo !== "publico") {
-    const options = { pasta, registro, sinal };
-    if (modo === "implementacao") return implement({ rodar: () => adaptadores[ia](part, options), mudados: async () => (await readStatus(pasta)).split("\0").filter(Boolean) });
-    const response = await adaptadores[ia](part, options);
-    return { ...response, arquivos: response.unrequestedFiles.join(", ") };
+  const workDir = await mkdtemp(path.join(tempFolder, "soul-agents-call-"));
+  const logFile = path.join(workDir, "logFile.log");
+  const part = { role: ROLE_BY_MODE[mode], task };
+  if (mode !== "public") {
+    const options = { folder, logFile, signal };
+    if (mode === "implement") return implement({ run: () => adapters[ia](part, options), changed: async () => (await readStatus(folder)).split("\0").filter(Boolean) });
+    const response = await adapters[ia](part, options);
+    return { ...response, files: response.unrequestedFiles.join(", ") };
   }
 
   const material = path.join(workDir, "material");
   try {
-    if (pasta) await clonar({ pasta, destino: material });
+    if (folder) await clone({ folder, destination: material });
     else await mkdir(material);
     // without a folder the material is an empty folder, which is not a repository: there is no status to compare
-    const options = { pasta: material, registro, sinal, perfil: PUBLIC_PROFILE, ...(pasta ? {} : { readStatus: async () => "" }) };
-    const response = await adaptadores[ia](part, options);
-    return { ...response, arquivos: response.unrequestedFiles.join(", ") };
+    const options = { folder: material, logFile, signal, profile: PUBLIC_PROFILE, ...(folder ? {} : { readStatus: async () => "" }) };
+    const response = await adapters[ia](part, options);
+    return { ...response, files: response.unrequestedFiles.join(", ") };
   } finally {
     await rm(material, REMOVAL_OPTIONS);
   }

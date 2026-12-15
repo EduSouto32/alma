@@ -10,26 +10,26 @@ import { PromotionRejection } from "./promotionRejection.mjs";
 
 let repo;
 before(async () => { repo = await createRepositoryForTest(); });
-after(() => repo.limpar());
-const git = (...args) => runGit(args, { cwd: repo.raiz });
+after(() => repo.clean());
+const git = (...args) => runGit(args, { cwd: repo.root });
 
 async function treeWithFile(name) {
   const head = (await git("rev-parse", "HEAD")).trim();
   await git("checkout", "-q", "--detach");
-  await writeFile(path.join(repo.raiz, name), "x\n");
+  await writeFile(path.join(repo.root, name), "x\n");
   await git("add", name);
   await git("commit", "-q", "-m", name);
   const tree = (await git("rev-parse", "HEAD^{tree}")).trim();
   await git("checkout", "-q", "main");
-  return { head, arvore: tree };
+  return { head, tree };
 }
 
 test("refuses without touching anything when HEAD is no longer the checked one", async () => {
-  const { arvore } = await treeWithFile("um.txt");
+  const { tree } = await treeWithFile("um.txt");
   const previous = (await git("rev-parse", "HEAD")).trim();
   await assert.rejects(
     commitInOwnerTree({
-      raizDoRepo: repo.raiz, branch: "main", headConferido: "0".repeat(40), arvore, arquivoDaMensagem: path.join(repo.raiz, "..", "m.txt"), log: path.join(repo.raiz, "..", "c.log"), execucao: "e",
+      repoRoot: repo.root, branch: "main", checkedHead: "0".repeat(40), tree, messageFile: path.join(repo.root, "..", "m.txt"), log: path.join(repo.root, "..", "c.log"), execution: "e",
     }),
     (error) => error instanceof PromotionRejection && /changed from/.test(error.message),
   );
@@ -38,10 +38,10 @@ test("refuses without touching anything when HEAD is no longer the checked one",
 });
 
 test("a failed git commit is undone even without a hook (git that never started becomes an explicit failure)", async () => {
-  const { head, arvore } = await treeWithFile("dois.txt");
+  const { head, tree } = await treeWithFile("two.txt");
   const runOwnerGit = async () => { throw new Error("no git"); };
   const error = await commitInOwnerTree({
-    raizDoRepo: repo.raiz, branch: "main", headConferido: head, arvore, arquivoDaMensagem: "m", log: "c", execucao: "e", runOwnerGit,
+    repoRoot: repo.root, branch: "main", checkedHead: head, tree, messageFile: "m", log: "c", execution: "e", runOwnerGit,
   }).then(() => null, (e) => e);
   assert.ok(error instanceof PromotionFailure);
   assert.match(error.message, /could not run: no git; the tree went back to/);
@@ -51,10 +51,10 @@ test("a failed git commit is undone even without a hook (git that never started 
 });
 
 test("past the deadline, the commit is stopped and undone", async () => {
-  const { head, arvore } = await treeWithFile("tres.txt");
-  const runOwnerGit = async () => ({ codigo: null, prazoEsgotado: true });
+  const { head, tree } = await treeWithFile("three.txt");
+  const runOwnerGit = async () => ({ code: null, timedOut: true });
   const error = await commitInOwnerTree({
-    raizDoRepo: repo.raiz, branch: "main", headConferido: head, arvore, arquivoDaMensagem: "m", log: "c", execucao: "e", runOwnerGit,
+    repoRoot: repo.root, branch: "main", checkedHead: head, tree, messageFile: "m", log: "c", execution: "e", runOwnerGit,
   }).then(() => null, (e) => e);
   assert.ok(error instanceof PromotionFailure);
   assert.match(error.message, /went past the deadline/);

@@ -1,6 +1,6 @@
 // Runs git in the owner's tree, with their identity and hooks, without a shell: the whole output goes to a log.
 // Past the deadline, or once the signal aborts, the process tree is killed and only returns after the death is confirmed:
-// `mortoConfirmado: false` means git or a hook may still be alive writing to the tree.
+// `confirmedDead: false` means git or a hook may still be alive writing to the tree.
 import { spawn } from "node:child_process";
 import { closeSync, openSync, writeSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -13,19 +13,19 @@ const IS_WINDOWS = process.platform === "win32";
 
 /**
  * @param {string[]} args
- * @param {{ cwd: string, log: string, prazoEmMs?: number, sinal?: AbortSignal, matar?: typeof killTree, prazoDeEncerramentoEmMs?: number }} opcoes
- * @returns {Promise<{ codigo: number | null, prazoEsgotado: boolean, abortado: boolean, mortoConfirmado: boolean }>} rejects only when git was never born
+ * @param {{ cwd: string, log: string, timeoutMs?: number, signal?: AbortSignal, killProcess?: typeof killTree, shutdownTimeoutMs?: number }} options
+ * @returns {Promise<{ code: number | null, timedOut: boolean, aborted: boolean, confirmedDead: boolean }>} rejects only when git was never born
  */
 export async function runOwnerGit(args, {
-  cwd, log, prazoEmMs = LONG_TIMEOUT_MS, sinal, matar = killTree, prazoDeEncerramentoEmMs = SHUTDOWN_TIMEOUT_MS,
+  cwd, log, timeoutMs = LONG_TIMEOUT_MS, signal, killProcess = killTree, shutdownTimeoutMs = SHUTDOWN_TIMEOUT_MS,
 }) {
-  if (sinal?.aborted) return { codigo: null, prazoEsgotado: false, abortado: true, mortoConfirmado: true };
+  if (signal?.aborted) return { code: null, timedOut: false, aborted: true, confirmedDead: true };
   await mkdir(path.dirname(log), { recursive: true });
   const logFile = openSync(log, "w");
   return new Promise((resolve, reject) => {
     let concluded = false;
-    let prazoEsgotado = false;
-    let abortado = false;
+    let timedOut = false;
+    let aborted = false;
     let exited = false;
     let exitCode = null;
     let onExit = () => {};
@@ -36,18 +36,18 @@ export async function runOwnerGit(args, {
       if (concluded) return;
       concluded = true;
       clearTimeout(timer);
-      sinal?.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", onAbort);
       closeSync(logFile);
       action();
     };
-    const result = (mortoConfirmado) => ({ codigo: exitCode, prazoEsgotado, abortado, mortoConfirmado });
+    const result = (confirmedDead) => ({ code: exitCode, timedOut, aborted, confirmedDead });
     let killing = false;
     async function shutDown() {
       if (exited || killing) return;
       killing = true;
       let confirmed = false;
       try {
-        confirmed = (await matar(child)) === true;
+        confirmed = (await killProcess(child)) === true;
       } catch {
         confirmed = false;
       }
@@ -55,13 +55,13 @@ export async function runOwnerGit(args, {
         // Tree dead: git's "exit" is a matter of moments; if it does not come, nothing can be guaranteed.
         await new Promise((ready) => {
           onExit = ready;
-          setTimeout(ready, prazoDeEncerramentoEmMs).unref();
+          setTimeout(ready, shutdownTimeoutMs).unref();
         });
       }
       conclude(() => resolve(result(confirmed && exited)));
     }
     function onAbort() {
-      abortado = true;
+      aborted = true;
       shutDown();
     }
 
@@ -69,7 +69,7 @@ export async function runOwnerGit(args, {
       writeSync(logFile, `$ git ${args.join(" ")}\n`);
       child = spawn("git", args, {
         cwd,
-        env: gitEnvironment({ comIdentidadeDoDono: true }),
+        env: gitEnvironment({ withOwnerIdentity: true }),
         detached: !IS_WINDOWS,
         stdio: ["ignore", logFile, logFile],
         windowsHide: true,
@@ -79,10 +79,10 @@ export async function runOwnerGit(args, {
       return;
     }
     timer = setTimeout(() => {
-      prazoEsgotado = true;
+      timedOut = true;
       shutDown();
-    }, prazoEmMs);
-    sinal?.addEventListener("abort", onAbort, { once: true });
+    }, timeoutMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
     child.on("error", (error) => conclude(() => reject(error)));
     child.on("exit", (code) => {
       exited = true;

@@ -6,13 +6,13 @@ const VALIDITY_MS = 2 * 60 * 1000;
 /**
  * Tries to take the lock (`mkdir` is atomic). A lock older than the validity is from a session that fell: it is taken over.
  * @param {string} path  @param {Date} now  @param {number} validityMs
- * @returns {{ liberar: () => void } | null} null when another session holds the lock
+ * @returns {{ release: () => void } | null} null when another session holds the lock
  */
-export function travar(path, now, validityMs = VALIDITY_MS) {
+export function acquireLock(path, now, validityMs = VALIDITY_MS) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       mkdirSync(path);
-      return { liberar: () => rmSync(path, { recursive: true, force: true }) };
+      return { release: () => rmSync(path, { recursive: true, force: true }) };
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
     }

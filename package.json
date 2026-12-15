@@ -6,6 +6,6 @@
   "scripts": {
     "test": "node --test \"standards/*.test.mjs\" \"executor/**/*.test.mjs\"",
     "setup": "node install.mjs",
-    "sincronizar": "node standards/sync.mjs"
+    "sync": "node standards/sync.mjs"
   }
 }

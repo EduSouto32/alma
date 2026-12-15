@@ -7,7 +7,7 @@ test("includes description, prompt, tools with StructuredOutput and model, under
   const agent = withTerminal();
   assert.deepEqual(JSON.parse(buildAgentJson(agent)), {
     implementer: {
-      description: agent.descricao,
+      description: agent.description,
       prompt: "You implement.",
       tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash", "StructuredOutput"],
       model: "sonnet",

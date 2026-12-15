@@ -17,9 +17,9 @@ after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
 
 const baseRecord = createExecutionRecord({
   id: "20260105-030409-a1b2",
-  plano: planForTest(),
+  plan: planForTest(),
   base: "main",
-  inicio: "2026-01-05T03:04:09Z",
+  start: "2026-01-05T03:04:09Z",
 });
 
 test("reads exactly the record written (including after it is replaced)", async () => {
@@ -28,24 +28,24 @@ test("reads exactly the record written (including after it is replaced)", async 
   assert.deepEqual(await readRecord(folder), baseRecord);
 
   const updated = updatePartState(baseRecord, {
-    parte: "a",
-    estado: "rodando",
-    instante: "2026-01-05T03:05:00Z",
+    part: "a",
+    state: "running",
+    instant: "2026-01-05T03:05:00Z",
     log: "logs/a.log",
   });
   await writeRecord(folder, updated);
   assert.deepEqual(await readRecord(folder), updated);
 });
 
-test("accepts execucao.json written with a UTF-8 BOM", async () => {
-  const folder = path.join(root, "com-bom");
+test("accepts execution.json written with a UTF-8 BOM", async () => {
+  const folder = path.join(root, "with-bom");
   await mkdir(folder, { recursive: true });
   await writeFile(path.join(folder, RECORD_FILE), `﻿${JSON.stringify(baseRecord)}`, "utf8");
   assert.deepEqual(await readRecord(folder), baseRecord);
 });
 
-test("a folder without execucao.json throws ExecutionError with the path and ENOENT", async () => {
-  const folder = path.join(root, "ausente");
+test("a folder without execution.json throws ExecutionError with the path and ENOENT", async () => {
+  const folder = path.join(root, "missing");
   await assert.rejects(
     readRecord(folder),
     (error) => error instanceof ExecutionError && error.message.includes(RECORD_FILE) && error.message.includes("ENOENT"),
@@ -53,7 +53,7 @@ test("a folder without execucao.json throws ExecutionError with the path and ENO
 });
 
 test("broken JSON throws ExecutionError with the path", async () => {
-  const folder = path.join(root, "quebrado");
+  const folder = path.join(root, "broken");
   await mkdir(folder, { recursive: true });
   await writeFile(path.join(folder, RECORD_FILE), "{ id: ", "utf8");
   await assert.rejects(
@@ -64,12 +64,12 @@ test("broken JSON throws ExecutionError with the path", async () => {
 
 test("valid JSON outside the record shape throws ExecutionError with the path", async () => {
   for (const [name, content] of [
-    ["nulo", "null"],
-    ["lista", "[]"],
-    ["vazio", "{}"],
-    ["id-vazio", JSON.stringify({ id: "   ", partes: [] })],
+    ["null", "null"],
+    ["list", "[]"],
+    ["empty", "{}"],
+    ["id-empty", JSON.stringify({ id: "   ", parts: [] })],
   ]) {
-    const folder = path.join(root, `forma-${name}`);
+    const folder = path.join(root, `shape-${name}`);
     await mkdir(folder, { recursive: true });
     await writeFile(path.join(folder, RECORD_FILE), content, "utf8");
     await assert.rejects(
@@ -81,32 +81,32 @@ test("valid JSON outside the record shape throws ExecutionError with the path", 
 
 test("refuses invalid parts (not an object, id, role or unknown state) citing the path", async () => {
   const cases = [
-    ["parte-nula", [null], /partes\[0\] invalid/],
-    ["id-vazio", [{ id: "", papel: "regra", estado: "pendente" }], /partes\[0\]\.id invalid/],
-    ["id-espacos", [{ id: "   ", papel: "regra", estado: "pendente" }], /partes\[0\]\.id invalid/],
-    ["id-numero", [{ id: 123, papel: "regra", estado: "pendente" }], /partes\[0\]\.id invalid/],
+    ["part-null", [null], /parts\[0\] invalid/],
+    ["id-empty", [{ id: "", role: "rule", state: "pending" }], /parts\[0\]\.id invalid/],
+    ["id-spaces", [{ id: "   ", role: "rule", state: "pending" }], /parts\[0\]\.id invalid/],
+    ["id-number", [{ id: 123, role: "rule", state: "pending" }], /parts\[0\]\.id invalid/],
     [
-      "id-repetido",
+      "id-repeated",
       [
-        { id: "a", papel: "regra", estado: "pendente" },
-        { id: "a", papel: "front", estado: "pendente" },
+        { id: "a", role: "rule", state: "pending" },
+        { id: "a", role: "front", state: "pending" },
       ],
-      /partes\[1\]\.id repeated/,
+      /parts\[1\]\.id repeated/,
     ],
-    ["papel-vazio", [{ id: "a", papel: "", estado: "pendente" }], /partes\[0\]\.papel invalid/],
-    ["papel-desconhecido", [{ id: "a", papel: "desconhecido", estado: "pendente" }], /partes\[0\]\.papel invalid/],
-    ["papel-prototype", [{ id: "a", papel: "toString", estado: "pendente" }], /partes\[0\]\.papel invalid/],
-    ["estado-desconhecido", [{ id: "a", papel: "regra", estado: "desconhecido" }], /partes\[0\]\.estado invalid/],
-    ["estado-prototype", [{ id: "a", papel: "regra", estado: "toString" }], /partes\[0\]\.estado invalid/],
-    ["estado-nulo", [{ id: "a", papel: "regra", estado: null }], /partes\[0\]\.estado invalid/],
+    ["role-empty", [{ id: "a", role: "", state: "pending" }], /parts\[0\]\.role invalid/],
+    ["role-unknown", [{ id: "a", role: "unknown", state: "pending" }], /parts\[0\]\.role invalid/],
+    ["role-prototype", [{ id: "a", role: "toString", state: "pending" }], /parts\[0\]\.role invalid/],
+    ["state-unknown", [{ id: "a", role: "rule", state: "unknown" }], /parts\[0\]\.state invalid/],
+    ["state-prototype", [{ id: "a", role: "rule", state: "toString" }], /parts\[0\]\.state invalid/],
+    ["state-null", [{ id: "a", role: "rule", state: null }], /parts\[0\]\.state invalid/],
   ];
 
-  for (const [name, partes, pattern] of cases) {
-    const folder = path.join(root, `parte-${name}`);
+  for (const [name, parts, pattern] of cases) {
+    const folder = path.join(root, `part-${name}`);
     await mkdir(folder, { recursive: true });
     await writeFile(
       path.join(folder, RECORD_FILE),
-      JSON.stringify({ ...baseRecord, partes }),
+      JSON.stringify({ ...baseRecord, parts }),
       "utf8",
     );
     await assert.rejects(

@@ -2,8 +2,8 @@
 import { runGit } from "../worktrees/runGit.mjs";
 
 /** @returns {Promise<string[]>} empty when the trees are equal */
-export async function filesChangedByHook({ raizDoRepo, arvoreDoCandidato, arvoreCommitada, git = runGit }) {
-  if (arvoreDoCandidato === arvoreCommitada) return [];
-  const output = await git(["diff-tree", "-r", "--name-only", "-z", arvoreDoCandidato, arvoreCommitada], { cwd: raizDoRepo });
+export async function filesChangedByHook({ repoRoot, candidateTree, committedTree, git = runGit }) {
+  if (candidateTree === committedTree) return [];
+  const output = await git(["diff-tree", "-r", "--name-only", "-z", candidateTree, committedTree], { cwd: repoRoot });
   return output.split("\0").filter((filePath) => filePath !== "");
 }

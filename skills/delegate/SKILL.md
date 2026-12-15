@@ -38,10 +38,10 @@ The task describes a part, not the session's history. Point to paths; do not pas
 Ask the agent to end with these lines, in this form:
 
 ```
-STATUS: PRONTO | BLOQUEADO | FALTA_CONTEXTO
-ARQUIVOS: <created and changed files>
-VERIFICAÇÃO: <command> | output <code> | <log path>
-PENDENTE: <what was left out, or nothing>
+STATUS: DONE | BLOCKED | NEEDS_CONTEXT
+FILES: <created and changed files>
+VERIFICATION: <command> | output <code> | <log path>
+PENDING: <what was left out, or nothing>
 ```
 
 Anything more goes in a file, and you read it only if the check requires it. What enters your context stays there for every following message.
@@ -57,5 +57,5 @@ Anything more goes in a file, and you read it only if the check requires it. Wha
 ## 5. Rework
 
 - Send only the difference: the finding and the expected behavior, not the whole task again. Continue the same agent, which already has the context.
-- `BLOQUEADO` or `FALTA_CONTEXTO` is a question back. Change the context, the scope or the executor before resending; never resend the same task to the same model.
+- `BLOCKED` or `NEEDS_CONTEXT` is a question back. Change the context, the scope or the executor before resending; never resend the same task to the same model.
 - After a fix, ask the `reviewer` to re-review only the fix's diff (see the `reviewer` agent).

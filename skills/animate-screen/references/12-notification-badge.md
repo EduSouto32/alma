@@ -8,17 +8,17 @@ The badge appears when the count goes from zero to one (or from one state to ano
 
 ## Triggers (HTML and state)
 
-- The count or state goes in the **trigger's accessible label**: `aria-label="Mensagens, 3 não lidas"`. The visual badge is `aria-hidden="true"`, because repeating the number in two places confuses screen readers.
-- `data-badge="entrando|visivel|vazio"` (entering|visible|empty) on the badge drives entry, rest and exit. `entrando` is the starting point: force the first frame (`void selo.offsetWidth`) and switch to `visivel`. On the first render with a count, the badge is born `visivel`, still.
+- The count or state goes in the **trigger's accessible label**: `aria-label="Messages, 3 unread"`. The visual badge is `aria-hidden="true"`, because repeating the number in two places confuses screen readers.
+- `data-badge="entering|visible|empty"` (entering|visible|empty) on the badge drives entry, rest and exit. `entering` is the starting point: force the first frame (`void badge.offsetWidth`) and switch to `visible`. On the first render with a count, the badge is born `visible`, still.
 - A change of count while the badge is already visible is the frequent-case digit swap from `11-number.md`, with that file's HTML and CSS inside the badge; it is not a new entry.
 - Use `font-variant-numeric: tabular-nums` so the badge does not change width when the count grows.
 
 ```html
-<button class="icone-notificacao" type="button" aria-label="Mensagens, 3 não lidas">
-  <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><!-- envelope --></svg>
-  <span class="selo" data-badge="entrando" aria-hidden="true">
-    <span class="numero" data-tipo="frequente">
-      <span class="digitos"><span class="casa"><span class="digito" data-fase="parado">3</span></span></span>
+<button class="notification-icon" type="button" aria-label="Messages, 3 unread">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><!-- envelope --></svg>
+  <span class="badge" data-badge="entering" aria-hidden="true">
+    <span class="number" data-type="frequent">
+      <span class="digits"><span class="home"><span class="digit" data-phase="stopped">3</span></span></span>
     </span>
   </span>
 </button>
@@ -26,17 +26,17 @@ The badge appears when the count goes from zero to one (or from one state to ano
 
 ## How (with the tokens)
 
-The badge slides in diagonally from outside the corner and gives a contained pop: it starts displaced by `--mov-distancia-curta` on both axes and at a smaller scale, and reaches rest with `--mov-ease-mola` over `--mov-duracao-enfase`. The spring is short; it is a landing, not a jump.
+The badge slides in diagonally from outside the corner and gives a contained pop: it starts displaced by `--mov-distance-short` on both axes and at a smaller scale, and reaches rest with `--mov-ease-spring` over `--mov-duration-emphasis`. The spring is short; it is a landing, not a jump.
 
-When the count changes with the badge already present, only the number moves, without repeating the pop. When it reaches zero, the badge shrinks and disappears with `--mov-duracao-rapida` and `--mov-ease-suave`, no spring.
+When the count changes with the badge already present, only the number moves, without repeating the pop. When it reaches zero, the badge shrinks and disappears with `--mov-duration-fast` and `--mov-ease-soft`, no spring.
 
 ```css
-.icone-notificacao { position: relative; }
+.notification-icon { position: relative; }
 
-.selo {
+.badge {
   position: absolute;
-  inset-block-start: calc(var(--mov-distancia-curta) * -1);
-  inset-inline-end: calc(var(--mov-distancia-curta) * -1.5);
+  inset-block-start: calc(var(--mov-distance-short) * -1);
+  inset-inline-end: calc(var(--mov-distance-short) * -1.5);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -44,23 +44,23 @@ When the count changes with the badge already present, only the number moves, wi
   height: 1.125rem;
   padding-inline: 0.25rem;
   border-radius: 999px;
-  background: var(--cor-acento);
-  color: var(--cor-sobre-acento);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   opacity: 0;
-  transform: translate(var(--mov-distancia-curta), calc(var(--mov-distancia-curta) * -1)) scale(0.7);
-  transition: transform var(--mov-duracao-rapida) var(--mov-ease-suave),
-              opacity var(--mov-duracao-rapida) var(--mov-ease-suave);
+  transform: translate(var(--mov-distance-short), calc(var(--mov-distance-short) * -1)) scale(0.7);
+  transition: transform var(--mov-duration-fast) var(--mov-ease-soft),
+              opacity var(--mov-duration-fast) var(--mov-ease-soft);
 }
 
-.selo[data-badge="visivel"] {
+.badge[data-badge="visible"] {
   opacity: 1;
   transform: none;
-  transition: transform var(--mov-duracao-enfase) var(--mov-ease-mola),
-              opacity var(--mov-duracao-rapida) var(--mov-ease-suave);
+  transition: transform var(--mov-duration-emphasis) var(--mov-ease-spring),
+              opacity var(--mov-duration-fast) var(--mov-ease-soft);
 }
-.selo[data-badge="vazio"]   { opacity: 0; transform: scale(0.6); }
+.badge[data-badge="empty"]   { opacity: 0; transform: scale(0.6); }
 ```
 
 Counts above 99 become "99+" as text, so the badge does not grow without limit.
@@ -82,9 +82,9 @@ Counts above 99 become "99+" as text, so the badge does not grow without limit.
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .selo[data-badge] {
+  .badge[data-badge] {
     transform: none;
-    transition: opacity var(--mov-duracao-rapida) linear;
+    transition: opacity var(--mov-duration-fast) linear;
   }
 }
 ```

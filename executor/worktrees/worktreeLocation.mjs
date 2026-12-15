@@ -16,23 +16,23 @@ function validateId(label, value) {
 /**
  * Attempt 1 keeps the part's name; from 2 onward, the folder and branch get the `.<n>` suffix (the "." does not exist in the ids,
  * so it never collides with another part). The worktree of an earlier attempt is never reused.
- * @param {{ raizDoRepo: string, execucao: string, parte: string, pastaTemporaria: string, tentativa?: number }} entrada
- * @returns {{ pasta: string, branch: string }}
+ * @param {{ repoRoot: string, execution: string, part: string, tempFolder: string, attempt?: number }} input
+ * @returns {{ folder: string, branch: string }}
  */
-export function worktreeLocation({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa = 1 }) {
-  validateId("execucao", execucao);
-  validateId("parte", parte);
-  if (!Number.isInteger(tentativa) || tentativa < 1) {
-    throw new WorktreeError(`invalid attempt (${JSON.stringify(tentativa)}): use an integer starting at 1`);
+export function worktreeLocation({ repoRoot, execution, part, tempFolder, attempt = 1 }) {
+  validateId("execution", execution);
+  validateId("part", part);
+  if (!Number.isInteger(attempt) || attempt < 1) {
+    throw new WorktreeError(`invalid attempt (${JSON.stringify(attempt)}): use an integer starting at 1`);
   }
-  const name = tentativa === 1 ? parte : `${parte}.${tentativa}`;
-  if (typeof pastaTemporaria !== "string" || pastaTemporaria.trim() === "") {
-    throw new WorktreeError("invalid pastaTemporaria: provide the path of the system temp folder");
+  const name = attempt === 1 ? part : `${part}.${attempt}`;
+  if (typeof tempFolder !== "string" || tempFolder.trim() === "") {
+    throw new WorktreeError("invalid tempFolder: provide the path of the system temp folder");
   }
-  const root = path.resolve(raizDoRepo);
-  const folder = path.join(path.dirname(root), `${path.basename(root)}.worktrees`, execucao, name);
-  if (isInside(pastaTemporaria, folder)) {
-    throw new WorktreeError(`the folder ${folder} is inside the temp folder ${pastaTemporaria}, which the sandbox allows for writing`);
+  const root = path.resolve(repoRoot);
+  const folder = path.join(path.dirname(root), `${path.basename(root)}.worktrees`, execution, name);
+  if (isInside(tempFolder, folder)) {
+    throw new WorktreeError(`the folder ${folder} is inside the temp folder ${tempFolder}, which the sandbox allows for writing`);
   }
-  return { pasta: folder, branch: `${BRANCH_PREFIX}${execucao}/${name}` };
+  return { folder, branch: `${BRANCH_PREFIX}${execution}/${name}` };
 }

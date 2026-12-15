@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // node executor/approve.mjs <execution> <part>
-// Approves a part in aguardando-revisao by hand and merges its recorded commit into the integration.
+// Approves a part in awaiting-review by hand and merges its recorded commit into the integration.
 // Exit: 0 approved, 1 could not merge or infrastructure error, 2 wrong usage or refusal.
 import { openRepository } from "./openRepository.mjs";
 import { RepositoryError } from "./repositoryError.mjs";
@@ -18,19 +18,19 @@ function refuse(message) {
 }
 
 async function main() {
-  const [execucao, parte, ...extra] = process.argv.slice(2);
-  if (!execucao || !parte || extra.length > 0) return refuse(USAGE);
+  const [execution, part, ...extra] = process.argv.slice(2);
+  if (!execution || !part || extra.length > 0) return refuse(USAGE);
 
   try {
-    const { raizDoRepo, pastaTemporaria } = await openRepository();
-    const result = await approvePart({ raizDoRepo, pastaTemporaria, executionsFolder: executionsFolder(raizDoRepo), execucao, parte, avisar: (line) => console.log(line) });
-    if (!result.aprovada) {
-      console.error(result.motivo);
+    const { repoRoot, tempFolder } = await openRepository();
+    const result = await approvePart({ repoRoot, tempFolder, executionsFolder: executionsFolder(repoRoot), execution, part, warn: (line) => console.log(line) });
+    if (!result.approved) {
+      console.error(result.reason);
       process.exitCode = FAILURE_CODE;
       return;
     }
-    if (result.nota) console.log(`Attention, ${result.nota}`);
-    console.log(`Part ${parte} approved and merged into the integration. To continue the rest of the execution: node executor/resume.mjs ${execucao}`);
+    if (result.note) console.log(`Attention, ${result.note}`);
+    console.log(`Part ${part} approved and merged into the integration. To continue the rest of the execution: node executor/resume.mjs ${execution}`);
   } catch (error) {
     if (error instanceof RepositoryError || error instanceof ExecutionError) return refuse(`${error.name}: ${error.message}`);
     console.error(`${error.name}: ${error.message}`);

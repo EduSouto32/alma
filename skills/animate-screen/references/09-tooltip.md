@@ -14,17 +14,17 @@ A short label that answers "what does this control do?" when it has no visible t
 The trigger announces the text, and the bubble identifies itself as its description:
 
 ```html
-<span class="com-dica">
-  <button type="button" aria-describedby="dica-salvar" aria-label="Salvar">
+<span class="with-hint">
+  <button type="button" aria-describedby="save-hint" aria-label="Save">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">...</svg>
   </button>
-  <span class="tooltip" role="tooltip" id="dica-salvar" data-open="false">Salvar (Ctrl+S)</span>
+  <span class="tooltip" role="tooltip" id="save-hint" data-open="false">Save (Ctrl+S)</span>
 </span>
 ```
 
 - `role="tooltip"` and an `id` on the bubble; `aria-describedby` on the trigger points to that `id`. Keep the node mounted and toggle `data-open="true|false"`; do not recreate the element on every open.
-- Opens on `pointerenter` of `.com-dica` and on focus of the trigger (keyboard); the short delay is in the CSS.
-- Closes on `pointerleave` of `.com-dica`, on `blur` and on `Esc`, immediately. The container wraps trigger and bubble, and the `::after` covers the gap between them: the pointer crosses without closing it.
+- Opens on `pointerenter` of `.with-hint` and on focus of the trigger (keyboard); the short delay is in the CSS.
+- Closes on `pointerleave` of `.with-hint`, on `blur` and on `Esc`, immediately. The container wraps trigger and bubble, and the `::after` covers the gap between them: the pointer crosses without closing it.
 - Do not depend on the native `title` as the only route — it does not animate, cannot be styled and disappears without control.
 
 ## How (with the tokens)
@@ -32,18 +32,18 @@ The trigger announces the text, and the bubble identifies itself as its descript
 A fade with a minimal scale and a short displacement, leaving from the trigger.
 
 ```css
-.com-dica { position: relative; display: inline-block; }
+.with-hint { position: relative; display: inline-block; }
 .tooltip {
   position: absolute;
-  inset-block-end: calc(100% + var(--mov-distancia-base));
+  inset-block-end: calc(100% + var(--mov-distance-base));
   inset-inline-start: 0;
   z-index: 80;
   width: max-content;
   max-width: 24ch;
   visibility: hidden;
   opacity: 0;
-  transform: scale(0.98) translateY(var(--mov-distancia-curta));
-  transform-origin: var(--tooltip-origem, bottom);
+  transform: scale(0.98) translateY(var(--mov-distance-short));
+  transform-origin: var(--tooltip-origin, bottom);
   pointer-events: none;
   transition:
     opacity 0s linear,
@@ -54,7 +54,7 @@ A fade with a minimal scale and a short displacement, leaving from the trigger.
   content: "";
   position: absolute;
   inset: 100% 0 auto;
-  height: var(--mov-distancia-base);
+  height: var(--mov-distance-base);
 }
 .tooltip[data-open="true"] {
   visibility: visible;
@@ -62,13 +62,13 @@ A fade with a minimal scale and a short displacement, leaving from the trigger.
   opacity: 1;
   transform: scale(1) translateY(0);
   transition:
-    opacity var(--mov-duracao-rapida) var(--mov-ease-saida) var(--mov-duracao-micro),
-    transform var(--mov-duracao-rapida) var(--mov-ease-saida) var(--mov-duracao-micro);
+    opacity var(--mov-duration-fast) var(--mov-ease-exit) var(--mov-duration-micro),
+    transform var(--mov-duration-fast) var(--mov-ease-exit) var(--mov-duration-micro);
 }
 ```
 
-- Opens in `--mov-duracao-rapida` with `--mov-ease-saida`, preceded by the `--mov-duracao-micro` delay: the bubble waits for the pointer to settle before appearing.
-- Scale from `0.98` to `1` and a displacement of `--mov-distancia-curta`: enough to show where it came from, far from a "pop".
+- Opens in `--mov-duration-fast` with `--mov-ease-exit`, preceded by the `--mov-duration-micro` delay: the bubble waits for the pointer to settle before appearing.
+- Scale from `0.98` to `1` and a displacement of `--mov-distance-short`: enough to show where it came from, far from a "pop".
 - `transform-origin` and position are computed from the trigger's origin, so the bubble grows from the right side.
 - Instant exit (`0s` transitions): in the closed state there is no animation; the bubble simply goes.
 
@@ -93,7 +93,7 @@ A fade with a minimal scale and a short displacement, leaving from the trigger.
   .tooltip,
   .tooltip[data-open="true"] {
     transform: none;
-    transition: opacity var(--mov-duracao-micro) linear;
+    transition: opacity var(--mov-duration-micro) linear;
   }
 }
 ```

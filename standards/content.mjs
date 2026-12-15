@@ -2,7 +2,7 @@
 import { signatureOf } from "./signature.mjs";
 
 /** The start of the first line of every generated copy; after it comes the content signature. */
-export const BRAND = "<!-- soul-agents:gerado";
+export const BRAND = "<!-- soul-agents:generated";
 
 /** The marker of copies generated before the rename to soul-agents: still recognized, so they are updated instead of treated as hand-written. */
 const LEGACY_BRANDS = ["<!-- padroes:gerado"];
@@ -27,11 +27,11 @@ export function buildCopy(source, agent) {
 }
 
 /** The CLAUDE.md line that imports what belongs only to the person. Claude resolves it itself; in the copies, it becomes the text. */
-export const OWNER_IMPORT = "@EU.md";
+export const OWNER_IMPORT = "@OWNER.md";
 
 /**
- * The CLAUDE.md with the EU.md in place of the line that imports it, for the agents that cannot import.
- * @param {string} source  @param {string | null} owner the EU.md, or null when it does not exist (the line disappears)
+ * The CLAUDE.md with the OWNER.md in place of the line that imports it, for the agents that cannot import.
+ * @param {string} source  @param {string | null} owner the OWNER.md, or null when it does not exist (the line disappears)
  */
 export function withOwner(source, owner) {
   const line = new RegExp(`^${OWNER_IMPORT.replace(".", "\\.")}[ \\t]*\\r?$`, "m");

@@ -3,14 +3,14 @@ import { ExecutionError } from "./executionError.mjs";
 import { executorsWithoutAdapter } from "./executorsWithoutAdapter.mjs";
 
 /**
- * @param {{ plano: import("../plan/validatePlan.mjs").Plano, adaptadores: Record<string, Function>, reviewer?: Function }} dados
+ * @param {{ plan: import("../plan/validatePlan.mjs").Plan, adapters: Record<string, Function>, reviewer?: Function }} data
  * @throws {ExecutionError}
  */
-export function checkPlanAdapters({ plano, adaptadores, reviewer }) {
-  const withoutAdapter = executorsWithoutAdapter(plano, Object.keys(adaptadores));
+export function checkPlanAdapters({ plan, adapters, reviewer }) {
+  const withoutAdapter = executorsWithoutAdapter(plan, Object.keys(adapters));
   if (withoutAdapter.length > 0) throw new ExecutionError(`the plan has parts without an adapter: ${withoutAdapter.join("; ")}`);
-  const toReview = plano.partes.filter((parte) => parte.revisar === true).map((parte) => parte.id);
+  const toReview = plan.parts.filter((part) => part.review === true).map((part) => part.id);
   if (toReview.length > 0 && typeof reviewer !== "function") {
-    throw new ExecutionError(`the plan has parts with revisar: true (${toReview.join(", ")}), but no reviewer was configured`);
+    throw new ExecutionError(`the plan has parts with review: true (${toReview.join(", ")}), but no reviewer was configured`);
   }
 }

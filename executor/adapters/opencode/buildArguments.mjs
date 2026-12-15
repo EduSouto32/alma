@@ -2,14 +2,14 @@
 import { validateLineSize } from "../shared/validateLineSize.mjs";
 import { PRIVATE_PROFILE } from "./opencodeProfiles.mjs";
 
-/** @param {{ prompt: string, perfil?: import("./opencodeProfiles.mjs").PerfilDoOpencode }} input @returns {string[]} */
-export function buildArguments({ prompt, perfil = PRIVATE_PROFILE }) {
+/** @param {{ prompt: string, profile?: import("./opencodeProfiles.mjs").OpencodeProfile }} input @returns {string[]} */
+export function buildArguments({ prompt, profile = PRIVATE_PROFILE }) {
   const args = [
     "run",
     "--pure",
     "--format", "json",
     "--print-logs", "--log-level", "ERROR", // no stderr: this is where the missing quota shows up (see runOnOpencode.mjs)
-    "-m", perfil.modelo,
+    "-m", profile.model,
     prompt,
   ];
   validateLineSize("opencode", args);

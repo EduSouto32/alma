@@ -11,8 +11,8 @@ let root;
 before(async () => { root = await mkdtemp(path.join(tmpdir(), "soul-agents-write-plan-")); });
 after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
 
-test("writes <folder>/plano.json creating the folder, leaving no temporary file", async () => {
-  const folder = path.join(root, "nova", "exec-1");
+test("writes <folder>/plan.json creating the folder, leaving no temporary file", async () => {
+  const folder = path.join(root, "new", "exec-1");
   const plan = planForTest();
   const destination = await writePlan(folder, plan);
   assert.equal(destination, path.join(folder, PLAN_FILE));
@@ -22,7 +22,7 @@ test("writes <folder>/plano.json creating the folder, leaving no temporary file"
 
 test("refuses an empty folder and a plan that is not an object, naming the plan", async () => {
   await assert.rejects(writePlan("", planForTest()), (e) => e instanceof ExecutionError && /invalid folder/.test(e.message));
-  for (const invalid of [null, [], "texto", undefined]) {
+  for (const invalid of [null, [], "text", undefined]) {
     await assert.rejects(writePlan(root, invalid), (e) => e instanceof ExecutionError && /invalid plan/.test(e.message));
   }
 });

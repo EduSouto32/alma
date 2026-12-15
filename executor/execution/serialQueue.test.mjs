@@ -16,8 +16,8 @@ test("runs one task at a time, in the order they were requested", async () => {
 
 test("a task's failure rejects only whoever asked for it, and the queue goes on", async () => {
   const queue = createSerialQueue();
-  const failure = queue(async () => { throw new Error("quebrou"); });
+  const failure = queue(async () => { throw new Error("broke"); });
   const next = queue(async () => "ok");
-  await assert.rejects(failure, /quebrou/);
+  await assert.rejects(failure, /broke/);
   assert.equal(await next, "ok");
 });

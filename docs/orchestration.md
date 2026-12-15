@@ -18,15 +18,15 @@ The agents (`~/.claude/agents`): `explorer` (Haiku, read-only; Gemini's and Open
 Gemini and OpenCode are not agents: call them directly, with no model in between, always through this command, and never by building the `agy` or `opencode` command by hand:
 
 ```
-node ~/soul-agents/executor/call.mjs <gemini|opencode> --modo <mode> --pasta <folder> --tarefa <file>
+node ~/soul-agents/executor/call.mjs <gemini|opencode> --mode <mode> --folder <folder> --task <file>
 ```
 
-Write the task to a file outside the project, run it in the background (the timeouts are 5 minutes for reading and 15 for writing), and in parallel when there are several. The output is the answer and the STATUS, ARQUIVOS, VERIFICAÇÃO (with the log) and PENDENTE lines; open the log only if the output is not enough. The modes:
+Write the task to a file outside the project, run it in the background (the timeouts are 5 minutes for reading and 15 for writing), and in parallel when there are several. The output is the answer and the STATUS, FILES, VERIFICATION (with the log) and PENDING lines; open the log only if the output is not enough. The modes:
 
-- `gemini --modo leitura`: explores the folder on Gemini 4 Hydrogen (light and fast). Its terminal is available, but confined to the folder by the sandbox.
-- `gemini --modo implementacao`: writes on Gemini 4 Neon (the strong one for programming), only in the part's own worktree, created beforehand with `git worktree add`; the main checkout is refused. It does not run builds, tests or git.
-- `opencode --modo leitura`: reads any code, with a free model that does not store the data. It only finds files by name; it does not search content. It never implements, because it has no system sandbox. If the free quota runs out, it returns BLOCKED at once: send the question to `gemini`.
-- `opencode --modo publico`: reads web pages (without `--pasta`) or a fresh clone of a public GitHub repository. NVIDIA logs everything: the task must not carry code, logs or any data that is not public.
+- `gemini --mode read`: explores the folder on Gemini 4 Hydrogen (light and fast). Its terminal is available, but confined to the folder by the sandbox.
+- `gemini --mode implement`: writes on Gemini 4 Neon (the strong one for programming), only in the part's own worktree, created beforehand with `git worktree add`; the main checkout is refused. It does not run builds, tests or git.
+- `opencode --mode read`: reads any code, with a free model that does not store the data. It only finds files by name; it does not search content. It never implements, because it has no system sandbox. If the free quota runs out, it returns BLOCKED at once: send the question to `gemini`.
+- `opencode --mode public`: reads web pages (without `--folder`) or a fresh clone of a public GitHub repository. NVIDIA logs everything: the task must not carry code, logs or any data that is not public.
 
 Who does what:
 
@@ -46,10 +46,10 @@ The orchestrator picks the part's role; the table says who executes it. A part t
 
 **A delivery with three or more parts that change code runs through the soul-agents executor, without the owner asking.** It is the program that enforces the rules below: waves, a worktree per part, quota, backup, check and reviewer. With fewer parts, or if the project does not suit it (no Git, or a check that does not run in a fresh worktree), use the agents directly and tell the owner in one line why.
 
-1. Write the plan in `~/memoria/<repo>/planos/<delivery>/plano.json` (format in the soul-agents README) and check it with `node ~/soul-agents/executor/validate.mjs <plano>`. The `check` runs only the tests of the area and installs what a fresh worktree lacks. A part does not delete files: removal is the orchestrator's job, after promoting.
+1. Write the plan in `~/memory/<repo>/plans/<delivery>/plan.json` (format in the soul-agents README) and check it with `node ~/soul-agents/executor/validate.mjs <plan>`. The `check` runs only the tests of the area and installs what a fresh worktree lacks. A part does not delete files: removal is the orchestrator's job, after promoting.
 2. Show the owner the parts in a table and proceed. Wait for the owner's OK only if there is a one-way decision or a tax rule.
-3. With everything committed to a delivery branch, run `node ~/soul-agents/executor/run.mjs <plano>` in the background, in the repository folder. It cannot see work that is not committed.
-4. If it stopped: read the reason in the record and fix the cause before `resume.mjs`, which redoes the part from scratch. A part in `aguardando-revisao` belongs to the owner: `approve.mjs` only with the owner's OK.
+3. With everything committed to a delivery branch, run `node ~/soul-agents/executor/run.mjs <plan>` in the background, in the repository folder. It cannot see work that is not committed.
+4. If it stopped: read the reason in the record and fix the cause before `resume.mjs`, which redoes the part from scratch. A part in `awaiting-review` belongs to the owner: `approve.mjs` only with the owner's OK.
 5. When it finishes: `promote.mjs` into the delivery branch, never into the main one. Then the full suite, as in "Done means proven".
 
 - **Several small executors, not one big one.** A delivery is split into parts that each deliver on their own, each assigned to one executor (`gemini` or `implementer`, see the table), with a short task of its own. What does not depend on another part runs in parallel; what does depends on it runs in sequence, with the previous result. Parallel parts never touch the same files; when the build or tests of one get in the way of the other (the same .NET project, for example), each runs in its own worktree (`isolation: "worktree"`) and the orchestrator joins them.
@@ -63,11 +63,11 @@ The orchestrator picks the part's role; the table says who executes it. A part t
 - What comes back is checked against the diff and the test proof (see "Done means proven") before the commit.
 - **Review per part, not at the end of the delivery.** When a part needs the `reviewer`, it reads only that part's diff, as soon as the part finishes and before the parts that depend on it; the ones that do not depend on it do not wait for the review. Defects surface early, nobody builds on top of them, and the reviewer reads less. After fixing what it found, ask for a re-review of only the fix's diff; code that cannot fail goes in adversarial mode.
 - **The work is split between the two AIs by role.** Gemini runs on the owner's plan without using up Claude's limit: it takes the volume (reading, screens, the repetitive). Claude takes what cannot go wrong and reviews what Gemini delivers. It divides the work, it does not repeat it. What the orchestrator knows about an agent is what this file says about it: when the agent changes, the description here changes with it. Whoever runs the check on what Gemini did is the orchestrator, and records the output in a log. The task goes like any agent's: short, with no secrets, with the done criterion. What it delivers goes through the same check of the diff and the tests. There is no second review by another model.
-- **The quota decides the switch.** Before splitting a delivery, run `node ~/soul-agents/standards/quota.mjs`: it reads Claude's quota that Orca records and Gemini's through `agy usage`, and gives the decision (80% limit on the tightest window). `normal`: the table applies. `gemini-no-limite`: exploring goes to `opencode` only, and the other `gemini` roles go to their backups. `claude-no-limite`: no Claude backup is used, what only Claude does waits, and the owner gets one line naming the account with more headroom than the command listed. `os-dois-no-limite`: stop and ask the owner. The stop is automatic, but the owner's order outranks it: if the owner says to proceed, keep going on the current account until the real limit is hit, without repeating the warning on every part.
+- **The quota decides the switch.** Before splitting a delivery, run `node ~/soul-agents/standards/quota.mjs`: it reads Claude's quota that Orca records and Gemini's through `agy usage`, and gives the decision (80% limit on the tightest window). `normal`: the table applies. `gemini-at-limit`: exploring goes to `opencode` only, and the other `gemini` roles go to their backups. `claude-at-limit`: no Claude backup is used, what only Claude does waits, and the owner gets one line naming the account with more headroom than the command listed. `both-at-limit`: stop and ask the owner. The stop is automatic, but the owner's order outranks it: if the owner says to proceed, keep going on the current account until the real limit is hit, without repeating the warning on every part.
 - A worker in Orca only when the task needs its own workspace for longer than one session.
 
 ## What can stop the delivery
 
-- When a part falls into `aguardando-revisao` (second failure, `NAO_PROVADO`, a response outside the format), the executor **stops and waits for the owner**: `approve.mjs <execucao> <parte>` joins the commit that passed the check. Without it, the delivery does not move.
-- The quota is read before each wave and applies per AI; with both at the limit, everything waits (unless the owner passes `--seguir-no-limite`).
-- OpenCode returns `BLOQUEADO` at once when its free quota runs out; send the question to Gemini.
+- When a part falls into `awaiting-review` (second failure, `NOT_PROVEN`, a response outside the format), the executor **stops and waits for the owner**: `approve.mjs <execution> <part>` joins the commit that passed the check. Without it, the delivery does not move.
+- The quota is read before each wave and applies per AI; with both at the limit, everything waits (unless the owner passes `--ignore-limit`).
+- OpenCode returns `BLOCKED` at once when its free quota runs out; send the question to Gemini.

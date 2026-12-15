@@ -34,4 +34,4 @@ Group by severity:
 - **Important:** pulls it away from the bar (confusing hierarchy, a fixed value outside the tokens, template look).
 - **Polish:** a detail that separates good from excellent.
 
-Each item says where it is (`arquivo:linha` or the capture), what is wrong, and how to fix it. End with the verdict: **approved** or **needs adjustment**. Only make the fixes if asked.
+Each item says where it is (`file:line` or the capture), what is wrong, and how to fix it. End with the verdict: **approved** or **needs adjustment**. Only make the fixes if asked.

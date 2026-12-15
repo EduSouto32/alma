@@ -19,22 +19,22 @@ export function syncCopies(destinations, source, now = new Date()) {
       const done = syncCopy(destination, source, now);
       if (done) warnings.push(done);
     } catch (error) {
-      warnings.push(`${destination.agente}: failed in ${join(destination.pasta, destination.arquivo)}: ${error.message}`);
+      warnings.push(`${destination.agent}: failed in ${join(destination.folder, destination.file)}: ${error.message}`);
     }
   }
   return warnings;
 }
 
-function syncCopy({ agente, pasta, arquivo }, source, now) {
-  if (!existsSync(pasta)) return null;
+function syncCopy({ agent, folder, file }, source, now) {
+  if (!existsSync(folder)) return null;
 
-  const path = join(pasta, arquivo);
+  const path = join(folder, file);
   const current = readOrNothing(path);
-  const wanted = buildCopy(source, agente);
+  const wanted = buildCopy(source, agent);
   if (current === wanted) return null;
 
   if (!canOverwrite(current, source)) {
-    return `${agente}: ${path} was written by hand; not overwritten. Merge into the CLAUDE.md what is yours and delete the file.`;
+    return `${agent}: ${path} was written by hand; not overwritten. Merge into the CLAUDE.md what is yours and delete the file.`;
   }
 
   // Without the marker, the file was not generated here; with the marker and a signature that does not match, someone edited it later.
@@ -44,7 +44,7 @@ function syncCopy({ agente, pasta, arquivo }, source, now) {
   if (backup) copyFileSync(path, backup);
 
   writeFile(path, wanted);
-  if (current === null) return `${agente}: created ${path}`;
-  const reason = edited ? "; the copy had been edited by hand (edit the CLAUDE.md or the EU.md of soul-agents, never the copy)" : "";
-  return `${agente}: updated ${path}${reason}${backup ? `; what was there went to ${backup}` : ""}`;
+  if (current === null) return `${agent}: created ${path}`;
+  const reason = edited ? "; the copy had been edited by hand (edit the CLAUDE.md or the OWNER.md of soul-agents, never the copy)" : "";
+  return `${agent}: updated ${path}${reason}${backup ? `; what was there went to ${backup}` : ""}`;
 }

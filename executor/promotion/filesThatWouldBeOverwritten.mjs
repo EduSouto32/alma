@@ -14,8 +14,8 @@ async function diskKind(filePath) {
 }
 
 /** Tracked at HEAD (index == HEAD, the tree is clean): the path itself or something inside it. `icase` covers Windows. */
-async function isTracked(git, raizDoRepo, filePath) {
-  const output = await git(["ls-files", "-z", "--", `:(icase,literal)${filePath}`], { cwd: raizDoRepo });
+async function isTracked(git, repoRoot, filePath) {
+  const output = await git(["ls-files", "-z", "--", `:(icase,literal)${filePath}`], { cwd: repoRoot });
   return output !== "";
 }
 
@@ -26,18 +26,18 @@ function pathsInvolved(file) {
 }
 
 /** @returns {Promise<string[]>} empty when nothing would be overwritten */
-export async function filesThatWouldBeOverwritten({ raizDoRepo, head, arvore, git = runGit }) {
-  const output = await git(["diff-tree", "-r", "--name-only", "--diff-filter=A", "-z", head, arvore], { cwd: raizDoRepo });
+export async function filesThatWouldBeOverwritten({ repoRoot, head, tree, git = runGit }) {
+  const output = await git(["diff-tree", "-r", "--name-only", "--diff-filter=A", "-z", head, tree], { cwd: repoRoot });
   const entering = output.split("\0").filter((filePath) => filePath !== "");
   const conflicts = new Set();
   const seen = new Map();
   for (const file of entering) {
     for (const filePath of pathsInvolved(file)) {
       if (!seen.has(filePath)) {
-        const kind = await diskKind(path.join(raizDoRepo, filePath));
+        const kind = await diskKind(path.join(repoRoot, filePath));
         // a folder in the path of an incoming file is normal; but the file itself, or a file in place of a folder, is not
         const bothers = kind === "file" || (kind === "folder" && filePath === file);
-        seen.set(filePath, bothers && !(await isTracked(git, raizDoRepo, filePath)));
+        seen.set(filePath, bothers && !(await isTracked(git, repoRoot, filePath)));
       }
       if (seen.get(filePath)) conflicts.add(filePath);
     }

@@ -6,20 +6,20 @@ import { runGit } from "./runGit.mjs";
 
 export async function createRepositoryForTest() {
   const tempRoot = await realpath(await mkdtemp(path.join(tmpdir(), "soul-agents-worktrees-")));
-  const raiz = path.join(tempRoot, "repo");
-  await mkdir(raiz);
-  const git = (...args) => runGit(args, { cwd: raiz });
+  const root = path.join(tempRoot, "repo");
+  await mkdir(root);
+  const git = (...args) => runGit(args, { cwd: root });
   await git("init", "-b", "main");
-  await git("config", "user.name", "Teste");
-  await git("config", "user.email", "teste@example.com");
+  await git("config", "user.name", "Test");
+  await git("config", "user.email", "test@example.com");
   await git("config", "commit.gpgsign", "false");
   await git("config", "tag.gpgsign", "false");
-  await writeFile(path.join(raiz, "a.txt"), "a\n");
+  await writeFile(path.join(root, "a.txt"), "a\n");
   await git("add", ".");
   await git("commit", "-m", "initial");
   return {
-    raiz,
-    pastaTemporaria: path.join(tempRoot, "temp-falsa"),
-    limpar: () => rm(tempRoot, { recursive: true, force: true, maxRetries: 3 }),
+    root,
+    tempFolder: path.join(tempRoot, "fake-temp"),
+    clean: () => rm(tempRoot, { recursive: true, force: true, maxRetries: 3 }),
   };
 }

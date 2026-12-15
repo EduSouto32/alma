@@ -8,19 +8,19 @@ Do not use it for navigation between screens, nor for items that enter and leave
 
 ## Triggers (HTML and state)
 
-The control carries the current state in `data-estado`; each visible text is a child with `data-fase="saindo|entrando"` (leaving|entering). The control keeps the width of the longest label, so it does not jump.
+The control carries the current state in `data-state`; each visible text is a child with `data-phase="leaving|entering"` (leaving|entering). The control keeps the width of the longest label, so it does not jump.
 
 ```html
-<button class="controle" type="button" data-estado="salvando" aria-live="polite">
-  <span class="texto" data-fase="saindo" aria-hidden="true">Salvar</span>
-  <span class="texto" data-fase="entrando">Salvando</span>
+<button class="control" type="button" data-state="saving" aria-live="polite">
+  <span class="text" data-phase="leaving" aria-hidden="true">Save</span>
+  <span class="text" data-phase="entering">Saving</span>
 </button>
 ```
 
-- `data-estado` identifies the transition (`salvar` → `salvando` → `salvo`, i.e. save → saving → saved).
-- The outgoing text gets `data-fase="saindo"` and `aria-hidden`; the incoming one gets `data-fase="entrando"`.
+- `data-state` identifies the transition (`save` → `saving` → `saved`, i.e. save → saving → saved).
+- The outgoing text gets `data-phase="leaving"` and `aria-hidden`; the incoming one gets `data-phase="entering"`.
 - `aria-live="polite"` is added only when the state must be announced. A purely visual label does not need it.
-- At rest there is a single text, with no `data-fase`: the first render does not animate.
+- At rest there is a single text, with no `data-phase`: the first render does not animate.
 - The stable width comes from the container, with `min-inline-size` or an invisible sizer with the same metrics.
 
 ## How (with the tokens)
@@ -28,38 +28,38 @@ The control carries the current state in `data-estado`; each visible text is a c
 The outgoing text rises and blurs; the incoming one comes from below. Both occupy the same grid cell, and the old one is removed when its animation ends.
 
 ```css
-.controle {
+.control {
   display: inline-grid;
   align-items: center;
   justify-items: center;
-  min-inline-size: var(--largura-controle, 10ch);
+  min-inline-size: var(--control-width, 10ch);
   overflow: hidden;
 }
-.controle .texto { grid-area: 1 / 1; white-space: nowrap; }
+.control .text { grid-area: 1 / 1; white-space: nowrap; }
 
-.controle .texto[data-fase="saindo"] {
-  animation: texto-sai var(--mov-duracao-rapida) var(--mov-ease-padrao) both;
+.control .text[data-phase="leaving"] {
+  animation: text-exit var(--mov-duration-fast) var(--mov-ease-standard) both;
 }
-.controle .texto[data-fase="entrando"] {
-  animation: texto-entra var(--mov-duracao-rapida) var(--mov-ease-padrao) both;
+.control .text[data-phase="entering"] {
+  animation: text-enter var(--mov-duration-fast) var(--mov-ease-standard) both;
 }
 
-@keyframes texto-sai {
+@keyframes text-exit {
   from { opacity: 1; transform: none; filter: blur(0); }
-  to   { opacity: 0; transform: translateY(calc(var(--mov-distancia-curta) * -1)); filter: blur(var(--mov-blur)); }
+  to   { opacity: 0; transform: translateY(calc(var(--mov-distance-short) * -1)); filter: blur(var(--mov-blur)); }
 }
-@keyframes texto-entra {
-  from { opacity: 0; transform: translateY(var(--mov-distancia-curta)); filter: blur(var(--mov-blur)); }
+@keyframes text-enter {
+  from { opacity: 0; transform: translateY(var(--mov-distance-short)); filter: blur(var(--mov-blur)); }
   to   { opacity: 1; transform: none; filter: blur(0); }
 }
 ```
 
-The JS switches `data-estado`, marks the old text as `saindo`, and mounts the new one as `entrando` in the same frame; on `animationend`, it removes the old one and strips `data-fase` from the new one. The swap is short because the control must respond to a touch.
+The JS switches `data-state`, marks the old text as `leaving`, and mounts the new one as `entering` in the same frame; on `animationend`, it removes the old one and strips `data-phase` from the new one. The swap is short because the control must respond to a touch.
 
 ## Don't
 
 - Let the button's width follow the text. On each swap the control jumps and the neighboring layout moves.
-- Use a long transition (`--mov-duracao-base` or more) on a control that must respond immediately.
+- Use a long transition (`--mov-duration-base` or more) on a control that must respond immediately.
 - Change the text inside `aria-live` on every keystroke; that turns a selector into a machine gun of announcements.
 - Overlap the two still texts, with no outgoing one while the other enters: it becomes an illegible blur.
 - Animate with a large displacement; the swap is micro and the eye should not chase the label.
@@ -73,13 +73,13 @@ The JS switches `data-estado`, marks the old text as `saindo`, and mounts the ne
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .controle .texto[data-fase="saindo"] {
-    animation: texto-fade-sai var(--mov-duracao-rapida) linear both;
+  .control .text[data-phase="leaving"] {
+    animation: text-fade-exit var(--mov-duration-fast) linear both;
   }
-  .controle .texto[data-fase="entrando"] {
-    animation: texto-fade-entra var(--mov-duracao-rapida) linear both;
+  .control .text[data-phase="entering"] {
+    animation: text-fade-enter var(--mov-duration-fast) linear both;
   }
-  @keyframes texto-fade-sai { from { opacity: 1; } to { opacity: 0; } }
-  @keyframes texto-fade-entra { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes text-fade-exit { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes text-fade-enter { from { opacity: 0; } to { opacity: 1; } }
 }
 ```

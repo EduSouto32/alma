@@ -1,6 +1,6 @@
 // Continues an execution that stopped (failure, block, quota, interruption or dead process) with the plan it stored.
 // Locks the execution before reading the record and only releases it at the end. First reconciles the record with git (see
-// reconcileWithIntegration); then falhou and bloqueada go back to pendente, and only the pendentes run: prontas never run again.
+// reconcileWithIntegration); then failed and blocked go back to pending, and only the pending run: done never run again.
 import { createIntegrationBranch } from "../worktrees/createIntegrationBranch.mjs";
 import { integrationBranchName } from "../worktrees/integrationBranchName.mjs";
 import { localBranchExists } from "./localBranchExists.mjs";
@@ -19,65 +19,65 @@ import { prepareRecordForResume } from "./prepareRecordForResume.mjs";
 
 /**
  * @param {{
- *   id: string, refazer?: string[], seguirNoLimite?: boolean,
- *   raizDoRepo: string, pastaTemporaria: string, executionsFolder: string,
- *   montar: (plano: import("../plan/validatePlan.mjs").Plano) => Promise<{ adaptadores: Record<string, Function>, reviewer?: Function }>,
- *   sinal?: AbortSignal, lerCota?: () => Promise<string>, agora?: () => Date, avisar?: (line: string) => void,
- *   gravar?: Function, maximoSimultaneo?: number, prazoDoAdaptadorEmMs?: number, prazoDoCheckEmMs?: number, runCheck?: Function, prazoDoRevisorEmMs?: number
- * }} dados montar receives the stored plan (already validated) and returns its adapters
- * @returns {Promise<{ id: string, pastaDaExecucao: string, branchDaIntegracao: string | null, situacao: string, codigo: number, motivo: string | null, notas: string[] }>}
- * @throws {ExecutionError} nothing to resume, execution without a plan or part outside the plan, wrong use of refazer, lost integration: before changing the record (code 2)
+ *   id: string, redo?: string[], ignoreLimit?: boolean,
+ *   repoRoot: string, tempFolder: string, executionsFolder: string,
+ *   mount: (plan: import("../plan/validatePlan.mjs").Plan) => Promise<{ adapters: Record<string, Function>, reviewer?: Function }>,
+ *   signal?: AbortSignal, readQuota?: () => Promise<string>, now?: () => Date, warn?: (line: string) => void,
+ *   write?: Function, maxConcurrent?: number, adapterTimeoutMs?: number, checkTimeoutMs?: number, runCheck?: Function, reviewerTimeoutMs?: number
+ * }} data mount receives the stored plan (already validated) and returns its adapters
+ * @returns {Promise<{ id: string, executionFolder: string, integrationBranch: string | null, status: string, code: number, reason: string | null, notes: string[] }>}
+ * @throws {ExecutionError} nothing to resume, execution without a plan or part outside the plan, wrong use of redo, lost integration: before changing the record (code 2)
  * @throws {Error} the record could not be written or closed (code 1)
  */
 export async function resumeExecution({
-  id, refazer = [], seguirNoLimite = false, raizDoRepo, pastaTemporaria, executionsFolder, montar, sinal,
-  lerCota = readQuotaDecision, agora = () => new Date(), avisar = () => {},
-  gravar, maximoSimultaneo, prazoDoAdaptadorEmMs, prazoDoCheckEmMs, runCheck, prazoDoRevisorEmMs,
+  id, redo = [], ignoreLimit = false, repoRoot, tempFolder, executionsFolder, mount, signal,
+  readQuota = readQuotaDecision, now = () => new Date(), warn = () => {},
+  write, maxConcurrent, adapterTimeoutMs, checkTimeoutMs, runCheck, reviewerTimeoutMs,
 }) {
-  const pastaDaExecucao = executionLocation(executionsFolder, id);
-  return withLockedExecution(pastaDaExecucao, async () => {
-    const registro = await readRecord(pastaDaExecucao);
-    if (registro.situacao === "concluida") throw new ExecutionError(`execution ${id} is already concluida: there is nothing to resume`);
-    const { plano, ondas } = await readStoredPlan(pastaDaExecucao, registro);
-    const idsToRedo = [...new Set(refazer)];
-    const outsidePlan = idsToRedo.filter((parte) => !plano.partes.some((item) => item.id === parte));
-    if (outsidePlan.length > 0) throw new ExecutionError(`--refazer with a part that is not in the plan: ${outsidePlan.join(", ")}`);
+  const executionFolder = executionLocation(executionsFolder, id);
+  return withLockedExecution(executionFolder, async () => {
+    const record = await readRecord(executionFolder);
+    if (record.status === "completed") throw new ExecutionError(`execution ${id} is already completed: there is nothing to resume`);
+    const { plan, waves } = await readStoredPlan(executionFolder, record);
+    const idsToRedo = [...new Set(redo)];
+    const outsidePlan = idsToRedo.filter((part) => !plan.parts.some((item) => item.id === part));
+    if (outsidePlan.length > 0) throw new ExecutionError(`--redo with a part that is not in the plan: ${outsidePlan.join(", ")}`);
 
     const branch = integrationBranchName(id);
-    const integrationExists = await localBranchExists({ raizDoRepo, branch });
+    const integrationExists = await localBranchExists({ repoRoot, branch });
     const merges = integrationExists
-      ? await readMergesInIntegration({ raizDoRepo, base: registro.base, branchDaIntegracao: branch, idsDasPartes: plano.partes.map((parte) => parte.id) })
+      ? await readMergesInIntegration({ repoRoot, base: record.base, integrationBranch: branch, partIds: plan.parts.map((part) => part.id) })
       : new Set();
-    const reconciliacao = planReconciliation(registro.partes, merges);
-    const stateAfter = (parte) => reconciliacao.get(parte.id) ?? parte.estado;
-    const ready = registro.partes.filter((parte) => stateAfter(parte) === "pronta").map((parte) => parte.id);
+    const reconciliation = planReconciliation(record.parts, merges);
+    const stateAfter = (part) => reconciliation.get(part.id) ?? part.state;
+    const ready = record.parts.filter((part) => stateAfter(part) === "done").map((part) => part.id);
     if (!integrationExists && ready.length > 0) {
       throw new ExecutionError(`the integration branch ${branch} no longer exists, but there are ready parts (${ready.join(", ")}): recreating it would lose them`);
     }
-    const notAwaiting = registro.partes.filter((parte) => idsToRedo.includes(parte.id) && stateAfter(parte) !== "aguardando-revisao");
+    const notAwaiting = record.parts.filter((part) => idsToRedo.includes(part.id) && stateAfter(part) !== "awaiting-review");
     if (notAwaiting.length > 0) {
-      throw new ExecutionError(`--refazer only applies to a part in aguardando-revisao: ${notAwaiting.map((parte) => `${parte.id} (${stateAfter(parte)})`).join(", ")}`);
+      throw new ExecutionError(`--redo only applies to a part in awaiting-review: ${notAwaiting.map((part) => `${part.id} (${stateAfter(part)})`).join(", ")}`);
     }
 
-    const { adaptadores, reviewer } = await montar(plano);
-    checkPlanAdapters({ plano, adaptadores, reviewer });
+    const { adapters, reviewer } = await mount(plan);
+    checkPlanAdapters({ plan, adapters, reviewer });
 
-    const escritor = createRecordWriter({ pasta: pastaDaExecucao, registro, agora, gravar });
-    const inicio = agora();
+    const writer = createRecordWriter({ folder: executionFolder, record, now, write });
+    const start = now();
     return conductExecution({
-      id, plano, ondas, shaDaBase: registro.base, raizDoRepo, pastaTemporaria, pastaDaExecucao, escritor, adaptadores, seguirNoLimite, sinal,
-      lerCota, agora, avisar, branchDaIntegracao: integrationExists ? branch : null, notas: [...new Set(registro.notas ?? [])],
-      prepararIntegracao: async () => {
-        await prepareRecordForResume({ escritor, registro, reconciliacao, idsParaRefazer: idsToRedo, seguirNoLimite, inicio });
-        avisar(`execution ${id}: resumed; ready: ${ready.length}/${plano.partes.length}`);
+      id, plan, waves, baseSha: record.base, repoRoot, tempFolder, executionFolder, writer, adapters, ignoreLimit, signal,
+      readQuota, now, warn, integrationBranch: integrationExists ? branch : null, notes: [...new Set(record.notes ?? [])],
+      prepareIntegration: async () => {
+        await prepareRecordForResume({ writer, record, reconciliation, idsToRedo, ignoreLimit, start });
+        warn(`execution ${id}: resumed; ready: ${ready.length}/${plan.parts.length}`);
         if (!integrationExists) {
-          await createIntegrationBranch({ raizDoRepo, execucao: id, base: registro.base });
-          await escritor.acrescentar({ integracao: { branch, base: registro.base } });
-          avisar(`execution ${id}: integration recreated on ${branch}`);
+          await createIntegrationBranch({ repoRoot, execution: id, base: record.base });
+          await writer.append({ integration: { branch, base: record.base } });
+          warn(`execution ${id}: integration recreated on ${branch}`);
         }
         return branch;
       },
-      opcoes: { maximoSimultaneo, prazoDoAdaptadorEmMs, prazoDoCheckEmMs, runCheck, reviewer, prazoDoRevisorEmMs },
+      options: { maxConcurrent, adapterTimeoutMs, checkTimeoutMs, runCheck, reviewer, reviewerTimeoutMs },
     });
-  }, avisar);
+  }, warn);
 }

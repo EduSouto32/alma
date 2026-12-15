@@ -12,16 +12,16 @@ A short notice that appears, delivers its message and disappears on its own, wit
 ## Triggers (HTML and state)
 
 - Live region: `aria-live="polite"` for success and information; `role="alert"` on the notice itself (assertive) only for an error that needs immediate action. A common notice does not carry `role="status"`: the region already announces it, and both together are read twice.
-- Each notice has `data-estado="entrando|visivel|saindo"` (entering|visible|leaving); JS inserts the node as `entrando`, forces the first frame (`void aviso.offsetWidth`), switches to `visivel`, and after `saindo`, removes the node on `transitionend`. Without that frame there is no entry.
+- Each notice has `data-state="entering|visible|leaving"` (entering|visible|leaving); JS inserts the node as `entering`, forces the first frame (`void warning.offsetWidth`), switches to `visible`, and after `leaving`, removes the node on `transitionend`. Without that frame there is no entry.
 - Queue: notices stack in arrival order, capped at 3 with spacing; the oldest leaves first.
-- Per-item timer, paused on `hover` and keyboard focus (`data-pausado="true"`); resumed on leave.
+- Per-item timer, paused on `hover` and keyboard focus (`data-paused="true"`); resumed on leave.
 - The close button exists when the message has an action ("Undo") or long text.
 
 ```html
-<section class="notificacoes" aria-live="polite" aria-relevant="additions">
-  <article class="notificacao" data-estado="entrando">
-    <p>Link copiado.</p>
-    <button type="button">Fechar</button>
+<section class="notifications" aria-live="polite" aria-relevant="additions">
+  <article class="notification" data-state="entering">
+    <p>Link copied.</p>
+    <button type="button">Close</button>
   </article>
 </section>
 ```
@@ -31,42 +31,42 @@ A short notice that appears, delivers its message and disappears on its own, wit
 Entry from bottom to top with a fade and light blur; a shorter exit, without over-softening.
 
 ```css
-.notificacoes {
+.notifications {
   position: fixed;
   inset-block-end: 24px;
   inset-inline-end: 24px;
   display: flex;
   flex-direction: column;
-  gap: var(--mov-distancia-base);
+  gap: var(--mov-distance-base);
   z-index: 70;
 }
 
-.notificacao {
+.notification {
   opacity: 0;
-  transform: translateY(var(--mov-distancia-media));
+  transform: translateY(var(--mov-distance-medium));
   filter: blur(var(--mov-blur));
   transition:
-    opacity var(--mov-duracao-lenta) var(--mov-ease-suave),
-    transform var(--mov-duracao-lenta) var(--mov-ease-suave),
-    filter var(--mov-duracao-lenta) var(--mov-ease-suave);
+    opacity var(--mov-duration-slow) var(--mov-ease-soft),
+    transform var(--mov-duration-slow) var(--mov-ease-soft),
+    filter var(--mov-duration-slow) var(--mov-ease-soft);
 }
 
-.notificacao[data-estado="visivel"] {
+.notification[data-state="visible"] {
   opacity: 1;
   transform: none;
   filter: none;
 }
 
-.notificacao[data-estado="saindo"] {
+.notification[data-state="leaving"] {
   opacity: 0;
-  transform: translateY(calc(var(--mov-distancia-base) * -1));
+  transform: translateY(calc(var(--mov-distance-base) * -1));
   filter: blur(var(--mov-blur));
-  transition-duration: var(--mov-duracao-rapida);
+  transition-duration: var(--mov-duration-fast);
 }
 ```
 
-- Entry with `--mov-duracao-lenta` and `--mov-ease-suave`; the arrival is soft, but it ends.
-- Exit with `--mov-duracao-rapida`: the notice has done its job and must not hold the screen.
+- Entry with `--mov-duration-slow` and `--mov-ease-soft`; the arrival is soft, but it ends.
+- Exit with `--mov-duration-fast`: the notice has done its job and must not hold the screen.
 - `--mov-blur` is light (2px); more than that becomes a smear and draws too much attention.
 - Blur and opacity are painted on the GPU; do not animate the stack's height on every item.
 - Pausing the timer on `hover`/focus is a behavior rule, not CSS.
@@ -88,10 +88,10 @@ Entry from bottom to top with a fade and light blur; a shorter exit, without ove
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .notificacao[data-estado] {
+  .notification[data-state] {
     transform: none;
     filter: none;
-    transition: opacity var(--mov-duracao-rapida) linear;
+    transition: opacity var(--mov-duration-fast) linear;
   }
 }
 ```

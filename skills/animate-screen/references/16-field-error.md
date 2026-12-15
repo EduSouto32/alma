@@ -12,48 +12,48 @@ The field carries `aria-invalid="true"` and `aria-describedby` pointing to the m
 
 ```html
 <label for="email">E-mail</label>
-<input id="email" name="email" class="campo" type="email"
-       aria-invalid="true" aria-describedby="erro-email" data-erro>
-<p id="erro-email" class="mensagem-erro" role="alert">
-  Informe um e-mail válido.
+<input id="email" name="email" class="field" type="email"
+       aria-invalid="true" aria-describedby="email-error" data-error>
+<p id="email-error" class="error-message" role="alert">
+  Enter a valid email.
 </p>
 ```
 
-- `data-erro` on the field keeps the error border while the value is invalid.
+- `data-error` on the field keeps the error border while the value is invalid.
 - `aria-invalid="true"` exists only in error; when fixed, the attribute and the message go.
 - `role="alert"` announces the message once, at the moment it enters.
-- A short-lived `esta-sacudindo` class (is-shaking) triggers the motion and is removed on `animationend`; `data-erro` stays.
+- A short-lived `is-shaking` class (is-shaking) triggers the motion and is removed on `animationend`; `data-error` stays.
 
 ## How (with the tokens)
 
 The shake is short, a few pixels, and happens once together with the error border. The message enters with a fade. The error border persists until the fix.
 
 ```css
-.campo {
-  border: 1px solid var(--cor-borda);
-  transition: border-color var(--mov-duracao-rapida) var(--mov-ease-padrao);
+.field {
+  border: 1px solid var(--color-border);
+  transition: border-color var(--mov-duration-fast) var(--mov-ease-standard);
 }
-.campo[data-erro] { border-color: var(--cor-erro); }
+.field[data-error] { border-color: var(--color-error); }
 
-.campo.esta-sacudindo {
-  animation: sacudir var(--mov-duracao-rapida) var(--mov-ease-padrao) 1;
+.field.is-shaking {
+  animation: shake var(--mov-duration-fast) var(--mov-ease-standard) 1;
 }
-@keyframes sacudir {
+@keyframes shake {
   0%, 100% { transform: translateX(0); }
-  25%      { transform: translateX(calc(var(--mov-distancia-curta) * -1)); }
-  75%      { transform: translateX(var(--mov-distancia-curta)); }
+  25%      { transform: translateX(calc(var(--mov-distance-short) * -1)); }
+  75%      { transform: translateX(var(--mov-distance-short)); }
 }
 
-.mensagem-erro {
-  animation: erro-entra var(--mov-duracao-rapida) var(--mov-ease-suave) both;
+.error-message {
+  animation: error-enter var(--mov-duration-fast) var(--mov-ease-soft) both;
 }
-@keyframes erro-entra {
+@keyframes error-enter {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
 ```
 
-The JS adds `esta-sacudindo` only on the failed attempt, removes the class on `animationend`, and keeps `data-erro`. On fix, it removes `data-erro`, `aria-invalid` and the message. The duration stays between `--mov-duracao-rapida` and `--mov-duracao-base`; above that the shake becomes theater.
+The JS adds `is-shaking` only on the failed attempt, removes the class on `animationend`, and keeps `data-error`. On fix, it removes `data-error`, `aria-invalid` and the message. The duration stays between `--mov-duration-fast` and `--mov-duration-base`; above that the shake becomes theater.
 
 ## Don't
 
@@ -74,7 +74,7 @@ The JS adds `esta-sacudindo` only on the failed attempt, removes the class on `a
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .campo.esta-sacudindo { animation: none; }
-  .mensagem-erro { animation: none; }
+  .field.is-shaking { animation: none; }
+  .error-message { animation: none; }
 }
 ```

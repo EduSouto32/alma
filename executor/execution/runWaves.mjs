@@ -9,46 +9,46 @@ import { runWave } from "./runWave.mjs";
  * pending part) do not run and stay pending; the others go on. A failure or block in a dependency beats the wait: the part becomes blocked.
  * @returns {Promise<boolean>} true if any part stayed pending because of the quota
  */
-export async function runWaves({ plano, ondas, contexto, escritor, seguirNoLimite, lerCota, avisar }) {
-  const partsById = new Map(plano.partes.map((parte) => [parte.id, parte]));
-  const disponiveis = Object.keys(contexto.adaptadores);
+export async function runWaves({ plan, waves, context, writer, ignoreLimit, readQuota, warn }) {
+  const partsById = new Map(plan.parts.map((part) => [part.id, part]));
+  const available = Object.keys(context.adapters);
   let stoppedByQuota = false;
-  for (const [index, planWave] of ondas.entries()) {
-    if (contexto.sinal?.aborted) return stoppedByQuota;
-    const recorded = new Map(escritor.registro().partes.map((parte) => [parte.id, parte]));
-    const states = new Map([...recorded].map(([id, parte]) => [id, parte.estado]));
-    const wave = planWave.filter((parte) => states.get(parte) === "pendente");
-    const blocked = partsBlockedByDependency(wave, plano.partes, states);
-    for (const { id, motivo } of blocked) {
-      await escritor.mudarParte(id, "bloqueada", { resumo: motivo });
-      avisar(`${id}: bloqueada (${motivo})`);
+  for (const [index, planWave] of waves.entries()) {
+    if (context.signal?.aborted) return stoppedByQuota;
+    const recorded = new Map(writer.record().parts.map((part) => [part.id, part]));
+    const states = new Map([...recorded].map(([id, part]) => [id, part.state]));
+    const wave = planWave.filter((part) => states.get(part) === "pending");
+    const blocked = partsBlockedByDependency(wave, plan.parts, states);
+    for (const { id, reason } of blocked) {
+      await writer.changePart(id, "blocked", { summary: reason });
+      warn(`${id}: blocked (${reason})`);
     }
     const blockedIds = new Set(blocked.map((item) => item.id));
-    const candidates = wave.filter((parte) => !blockedIds.has(parte));
-    const deferred = partsDeferredByDependency(candidates, plano.partes, states);
+    const candidates = wave.filter((part) => !blockedIds.has(part));
+    const deferred = partsDeferredByDependency(candidates, plan.parts, states);
     const deferredIds = new Set(deferred.map((item) => item.id));
-    const toRun = candidates.filter((parte) => !deferredIds.has(parte)).map((parte) => partsById.get(parte));
+    const toRun = candidates.filter((part) => !deferredIds.has(part)).map((part) => partsById.get(part));
     const runnable = [];
     const holding = [];
-    const waits = deferred.map(({ id, motivo }) => ({ id, motivo }));
+    const waits = deferred.map(({ id, reason }) => ({ id, reason }));
     if (toRun.length > 0) {
       // Whoever goes on at the limit does not read the quota: without a decision, nobody switches or waits for it.
-      const decisao = seguirNoLimite ? null : await lerCota();
-      for (const parte of toRun) {
-        const choice = chooseExecutor({ parte, partes: plano.partes, decisao, disponiveis, gravado: executorGravado(recorded.get(parte.id)) });
-        if (choice.espera) {
-          holding.push(`${parte.id} (${choice.espera})`);
-          waits.push({ id: parte.id, motivo: choice.espera });
-        } else runnable.push({ parte, ...choice });
+      const decision = ignoreLimit ? null : await readQuota();
+      for (const part of toRun) {
+        const choice = chooseExecutor({ part, parts: plan.parts, decision, available, stored: storedExecutor(recorded.get(part.id)) });
+        if (choice.wait) {
+          holding.push(`${part.id} (${choice.wait})`);
+          waits.push({ id: part.id, reason: choice.wait });
+        } else runnable.push({ part, ...choice });
       }
     }
     if (holding.length > 0) {
-      avisar(`wave ${index + 1}: stay pending because of the quota: ${holding.join(", ")} (use --seguir-no-limite to run them anyway)`);
+      warn(`wave ${index + 1}: stay pending because of the quota: ${holding.join(", ")} (use --ignore-limit to run them anyway)`);
     }
-    if (deferred.length > 0) avisar(`wave ${index + 1}: wait for a part pending because of the quota: ${deferred.map(({ id, motivo }) => `${id} (${motivo})`).join(", ")}`);
-    for (const { id, motivo } of waits) await escritor.anotarEspera(id, motivo);
+    if (deferred.length > 0) warn(`wave ${index + 1}: wait for a part pending because of the quota: ${deferred.map(({ id, reason }) => `${id} (${reason})`).join(", ")}`);
+    for (const { id, reason } of waits) await writer.noteWait(id, reason);
     stoppedByQuota ||= waits.length > 0;
-    if (runnable.length > 0) await runWave({ escolhidas: runnable, contexto });
+    if (runnable.length > 0) await runWave({ choices: runnable, context });
   }
   return stoppedByQuota;
 }
@@ -57,7 +57,7 @@ export async function runWaves({ plano, ondas, contexto, escritor, seguirNoLimit
  * The choice of the last attempt that had an executor. The part that went back to pending carries it in the history; one that never ran
  * (or only has attempts from an old record, without an executor) is chosen from scratch.
  */
-function executorGravado(recorded) {
-  const attempt = [...(recorded.historico ?? []), recorded].findLast((item) => item.executor);
-  return attempt ? { executor: attempt.executor, motivoDaTroca: attempt.motivoDaTroca ?? null } : null;
+function storedExecutor(recorded) {
+  const attempt = [...(recorded.history ?? []), recorded].findLast((item) => item.executor);
+  return attempt ? { executor: attempt.executor, switchReason: attempt.switchReason ?? null } : null;
 }

@@ -4,38 +4,38 @@ import { FIELDS, CAPABILITIES, SIZES } from "./capabilities.mjs";
 import { readFrontmatter } from "./readFrontmatter.mjs";
 
 /**
- * @typedef {{ nome: string, descricao: string, ferramentas: string[], porte: string, corpo: string }} Agente
+ * @typedef {{ name: string, description: string, tools: string[], size: string, body: string }} Agent
  * @param {string} text the file content
  * @param {string} fileName the name without the extension
- * @returns {{ valido: boolean, erros: string[], agente: Agente | null }}
+ * @returns {{ valid: boolean, errors: string[], agent: Agent | null }}
  */
 export function validateAgent(text, fileName) {
-  const { campos, corpo, erros } = readFrontmatter(text);
+  const { fields, body, errors } = readFrontmatter(text);
 
-  for (const field of Object.keys(campos)) {
-    if (!FIELDS.includes(field)) erros.push(`unknown field: \`${field}\``);
+  for (const field of Object.keys(fields)) {
+    if (!FIELDS.includes(field)) errors.push(`unknown field: \`${field}\``);
   }
   for (const field of FIELDS) {
-    if (!campos[field]) erros.push(`missing field: \`${field}\``);
+    if (!fields[field]) errors.push(`missing field: \`${field}\``);
   }
 
-  if (campos.nome && campos.nome !== fileName) {
-    erros.push(`name \`${campos.nome}\` differs from the file \`${fileName}\``);
+  if (fields.name && fields.name !== fileName) {
+    errors.push(`name \`${fields.name}\` differs from the file \`${fileName}\``);
   }
 
-  const ferramentas = campos.ferramentas ? campos.ferramentas.split(",").map((f) => f.trim()) : [];
-  for (const tool of ferramentas) {
+  const tools = fields.tools ? fields.tools.split(",").map((f) => f.trim()) : [];
+  for (const tool of tools) {
     if (!CAPABILITIES.includes(tool)) {
-      erros.push(`invalid capability: \`${tool}\` (use ${CAPABILITIES.join(", ")})`);
+      errors.push(`invalid capability: \`${tool}\` (use ${CAPABILITIES.join(", ")})`);
     }
   }
-  if (new Set(ferramentas).size !== ferramentas.length) erros.push("ferramentas: repeated capability");
+  if (new Set(tools).size !== tools.length) errors.push("tools: repeated capability");
 
-  if (campos.porte && !SIZES.includes(campos.porte)) {
-    erros.push(`invalid size: \`${campos.porte}\` (use ${SIZES.join(" or ")})`);
+  if (fields.size && !SIZES.includes(fields.size)) {
+    errors.push(`invalid size: \`${fields.size}\` (use ${SIZES.join(" or ")})`);
   }
-  if (!corpo.trim()) erros.push("the body (the instructions) is empty");
+  if (!body.trim()) errors.push("the body (the instructions) is empty");
 
-  if (erros.length > 0) return { valido: false, erros, agente: null };
-  return { valido: true, erros: [], agente: { nome: campos.nome, descricao: campos.descricao, ferramentas, porte: campos.porte, corpo } };
+  if (errors.length > 0) return { valid: false, errors, agent: null };
+  return { valid: true, errors: [], agent: { name: fields.name, description: fields.description, tools, size: fields.size, body } };
 }

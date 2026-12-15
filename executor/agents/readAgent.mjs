@@ -14,8 +14,8 @@ export async function readAgent(filePath, read = (p) => readFile(p, "utf8")) {
   try {
     text = await read(filePath);
   } catch (error) {
-    return { valido: false, erros: [`${filePath}: could not read (${error.code ?? error.message})`], agente: null };
+    return { valid: false, errors: [`${filePath}: could not read (${error.code ?? error.message})`], agent: null };
   }
   const result = validateAgent(text, basename(filePath, extname(filePath)));
-  return { ...result, erros: result.erros.map((error) => `${filePath}: ${error}`) };
+  return { ...result, errors: result.errors.map((error) => `${filePath}: ${error}`) };
 }

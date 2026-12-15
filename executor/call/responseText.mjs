@@ -1,15 +1,15 @@
 // What the orchestrator reads: the AI response and the four lines that the delegating skill asks of every agent. Pure function.
 
 /**
- * @param {{ ia: string, modo: string, status: string, resumo: string, pendente: string, registro: string, arquivos: string }} response
+ * @param {{ ia: string, mode: string, status: string, summary: string, pending: string, logFile: string, files: string }} response
  * @returns {string}
  */
-export function responseText({ ia, modo, status, resumo, pendente, registro, arquivos }) {
+export function responseText({ ia, mode, status, summary, pending, logFile, files }) {
   return [
-    ...(resumo ? [resumo, ""] : []),
+    ...(summary ? [summary, ""] : []),
     `STATUS: ${status}`,
-    `ARQUIVOS: ${arquivos || "nada"}`,
-    `VERIFICAÇÃO: ${ia} (${modo}) | ${registro}`,
-    `PENDENTE: ${pendente || "nada"}`,
+    `FILES: ${files || "none"}`,
+    `VERIFICATION: ${ia} (${mode}) | ${logFile}`,
+    `PENDING: ${pending || "none"}`,
   ].join("\n");
 }

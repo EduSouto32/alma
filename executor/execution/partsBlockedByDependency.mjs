@@ -3,18 +3,18 @@
 
 /**
  * @param {string[]} wave ids of the wave's parts
- * @param {{ id: string, dependeDe?: string[] }[]} planParts
+ * @param {{ id: string, dependsOn?: string[] }[]} planParts
  * @param {Map<string, string>} states current state of each part
- * @returns {{ id: string, motivo: string }[]}
+ * @returns {{ id: string, reason: string }[]}
  */
 export function partsBlockedByDependency(wave, planParts, states) {
-  const byId = new Map(planParts.map((parte) => [parte.id, parte]));
+  const byId = new Map(planParts.map((part) => [part.id, part]));
   const blocked = [];
   for (const id of wave) {
-    const notReady = (byId.get(id).dependeDe ?? []).filter((dependency) => !["pronta", "pendente"].includes(states.get(dependency)));
+    const notReady = (byId.get(id).dependsOn ?? []).filter((dependency) => !["done", "pending"].includes(states.get(dependency)));
     if (notReady.length > 0) {
       const list = notReady.map((dependency) => `"${dependency}" (${states.get(dependency)})`).join(", ");
-      blocked.push({ id, motivo: `depends on ${list}, which did not become ready` });
+      blocked.push({ id, reason: `depends on ${list}, which did not become ready` });
     }
   }
   return blocked;

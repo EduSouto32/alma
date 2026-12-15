@@ -8,21 +8,21 @@ import { buildReviewPrompt } from "./buildReviewPrompt.mjs";
 import { runClaudeWithSchema } from "./runClaudeWithSchema.mjs";
 
 /**
- * @typedef {{ arquivo: string, linha: number | null, defeito: string, correcao: string, bloqueia: boolean }} Achado
- * @param {{ agente: import("../../agents/validateAgent.mjs").Agente, caminhoDoPadrao: string }} config
+ * @typedef {{ file: string, line: number | null, defect: string, fix: string, blocks: boolean }} Finding
+ * @param {{ agent: import("../../agents/validateAgent.mjs").Agent, standardPath: string }} config
  * @returns {(
- *   request: { parte: { tarefa: string, pronto: string, arquivos?: string[] }, diff: string, modo: "normal" | "adversarial" | "re-revisao", achadosAnteriores?: Achado[] },
- *   options: { pasta: string, registro: string, prazoEmMs?: number, comando?: string, sinal?: AbortSignal, executarProcesso?: Function },
- * ) => Promise<{ veredito: "PASSOU" | "FALHOU" | "NAO_PROVADO", achados: Achado[], naoConferido: string }>}
+ *   request: { part: { task: string, done: string, files?: string[] }, diff: string, mode: "normal" | "adversarial" | "re-review", previousFindings?: Finding[] },
+ *   options: { folder: string, logFile: string, timeoutMs?: number, command?: string, signal?: AbortSignal, processRunner?: Function },
+ * ) => Promise<{ verdict: "PASSED" | "FAILED" | "NOT_PROVEN", findings: Finding[], notChecked: string }>}
  */
-export function createClaudeReviewer({ agente, caminhoDoPadrao }) {
-  return async function reviewOnClaude(request, { pasta, registro, prazoEmMs, comando, sinal, executarProcesso }) {
+export function createClaudeReviewer({ agent, standardPath }) {
+  return async function reviewOnClaude(request, { folder, logFile, timeoutMs, command, signal, processRunner }) {
     const { structuredOutput } = await runClaudeWithSchema(
-      { agente, prompt: buildReviewPrompt(request), esquema: REVIEW_SCHEMA, caminhoDoPadrao },
-      { pasta, registro, prazoEmMs, comando, sinal, executarProcesso },
+      { agent, prompt: buildReviewPrompt(request), schema: REVIEW_SCHEMA, standardPath },
+      { folder, logFile, timeoutMs, command, signal, processRunner },
     );
     const reason = invalidReviewReason(structuredOutput);
-    if (reason) throw new AdapterResponseError("claude", reason, registro);
+    if (reason) throw new AdapterResponseError("claude", reason, logFile);
     return normalizeReview(structuredOutput);
   };
 }

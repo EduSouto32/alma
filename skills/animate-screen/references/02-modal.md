@@ -21,19 +21,19 @@ A centered surface over an overlay that darkens the rest. It has no anchor: it a
 ```html
 <div class="modal" data-open="false">
   <div class="modal-overlay"></div>
-  <div class="modal-dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-excluir" aria-describedby="apoio-excluir">
-    <h2 id="titulo-excluir">Excluir o pedido?</h2>
-    <p id="apoio-excluir">Esta ação não pode ser desfeita.</p>
-    <button type="button">Cancelar</button>
-    <button type="button">Excluir pedido</button>
+  <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-support">
+    <h2 id="delete-title">Delete the order?</h2>
+    <p id="delete-support">This action cannot be undone.</p>
+    <button type="button">Cancel</button>
+    <button type="button">Delete order</button>
   </div>
 </div>
 ```
 
 ## How (with the tokens)
 
-- Open in `--mov-duracao-base` with `--mov-ease-suave`: scale from `--mov-escala-abertura` (`0.96`) up to `1`, and opacity from `0` to `1` over the same time.
-- Close faster, in `--mov-duracao-rapida` with `--mov-ease-padrao`, because the exit is already decided and the response must be immediate.
+- Open in `--mov-duration-base` with `--mov-ease-soft`: scale from `--mov-scale-open` (`0.96`) up to `1`, and opacity from `0` to `1` over the same time.
+- Close faster, in `--mov-duration-fast` with `--mov-ease-standard`, because the exit is already decided and the response must be immediate.
 - The overlay animates along, opacity only, from transparent to the background tone, in the same window as the dialog. An instant overlay with an animated dialog looks like a bug.
 - Lock background scroll on open (`overflow: hidden` on `html`/`body` or the root container) and unlock on close; never mid-animation, so the screen does not reflow under the dialog.
 - Center with layout (grid/flex), not with a position `translate`, so the scale starts from the true center.
@@ -47,7 +47,7 @@ A centered surface over an overlay that darkens the rest. It has no anchor: it a
   display: grid;
   place-items: center;
   visibility: hidden;
-  transition: visibility 0s var(--mov-duracao-rapida);
+  transition: visibility 0s var(--mov-duration-fast);
 }
 .modal[data-open="true"] {
   visibility: visible;
@@ -56,34 +56,34 @@ A centered surface over an overlay that darkens the rest. It has no anchor: it a
 .modal-overlay {
   position: absolute;
   inset: 0;
-  background: var(--cor-fundo-escurecido);
+  background: var(--color-backdrop);
   opacity: 0;
-  transition: opacity var(--mov-duracao-rapida) var(--mov-ease-padrao);
+  transition: opacity var(--mov-duration-fast) var(--mov-ease-standard);
 }
-.modal-dialogo {
+.modal-dialog {
   position: relative;
-  background: var(--cor-superficie);
+  background: var(--color-surface);
   opacity: 0;
-  transform: scale(var(--mov-escala-abertura));
-  transition: opacity var(--mov-duracao-rapida) var(--mov-ease-padrao),
-    transform var(--mov-duracao-rapida) var(--mov-ease-padrao);
+  transform: scale(var(--mov-scale-open));
+  transition: opacity var(--mov-duration-fast) var(--mov-ease-standard),
+    transform var(--mov-duration-fast) var(--mov-ease-standard);
 }
 .modal[data-open="true"] .modal-overlay {
   opacity: 1;
-  transition: opacity var(--mov-duracao-base) var(--mov-ease-suave);
+  transition: opacity var(--mov-duration-base) var(--mov-ease-soft);
 }
-.modal[data-open="true"] .modal-dialogo {
+.modal[data-open="true"] .modal-dialog {
   opacity: 1;
   transform: scale(1);
-  transition: opacity var(--mov-duracao-base) var(--mov-ease-suave),
-    transform var(--mov-duracao-base) var(--mov-ease-suave);
+  transition: opacity var(--mov-duration-base) var(--mov-ease-soft),
+    transform var(--mov-duration-base) var(--mov-ease-soft);
 }
 @media (prefers-reduced-motion: reduce) {
-  .modal[data-open="false"] { transition: visibility 0s var(--mov-duracao-micro); }
+  .modal[data-open="false"] { transition: visibility 0s var(--mov-duration-micro); }
   .modal[data-open] .modal-overlay,
-  .modal[data-open] .modal-dialogo {
+  .modal[data-open] .modal-dialog {
     transform: none;
-    transition: opacity var(--mov-duracao-micro) linear;
+    transition: opacity var(--mov-duration-micro) linear;
   }
 }
 ```
@@ -103,5 +103,5 @@ A centered surface over an overlay that darkens the rest. It has no anchor: it a
 - Real focus trap: `Tab` and `Shift+Tab` do not escape the dialog; items outside are unreachable while open.
 - Initial focus inside the dialog (first field or primary action). `Esc` closes and focus returns to the trigger that opened it.
 - Outside click closes only when that does not lose data; otherwise, offer an explicit cancel.
-- With `prefers-reduced-motion: reduce`, no scale: only a fade of `--mov-duracao-micro`. The mode change stays readable without the motion.
+- With `prefers-reduced-motion: reduce`, no scale: only a fade of `--mov-duration-micro`. The mode change stays readable without the motion.
 - The overlay darkens the background enough for the dialog's contrast, regardless of the animation.

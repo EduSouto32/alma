@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import { commonPathKey, repositoryKey, mainRepositoryOf } from "./repositoryKey.mjs";
 import { pathSlug } from "./pathSlug.mjs";
 
-const root = realpathSync.native(mkdtempSync(join(tmpdir(), "soul-agents-chave-")));
+const root = realpathSync.native(mkdtempSync(join(tmpdir(), "soul-agents-key-")));
 after(() => rmSync(root, { recursive: true, force: true }));
 const git = (folder, ...args) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always", ...args], { cwd: folder, stdio: "ignore" });
@@ -21,18 +21,18 @@ function repository(name) {
 }
 
 test("the key is the name of the repository folder, and a worktree gets the main repository's", () => {
-  const main = repository("meu-repo");
-  const worktree = join(root, "outro-nome");
-  git(main, "worktree", "add", "-q", worktree, "-b", "ramo");
-  assert.equal(repositoryKey(main), "meu-repo");
-  assert.equal(repositoryKey(worktree), "meu-repo");
+  const main = repository("my-repo");
+  const worktree = join(root, "other-name");
+  git(main, "worktree", "add", "-q", worktree, "-b", "branch");
+  assert.equal(repositoryKey(main), "my-repo");
+  assert.equal(repositoryKey(worktree), "my-repo");
 });
 
 test("a folder that is not git or does not exist: null", () => {
-  const loose = join(root, "solta");
+  const loose = join(root, "loose");
   mkdirSync(loose);
   assert.equal(repositoryKey(loose), null);
-  assert.equal(repositoryKey(join(root, "nao-existe")), null);
+  assert.equal(repositoryKey(join(root, "does-not-exist")), null);
 });
 
 test("a bare repository uses the name without .git", () => {
@@ -44,29 +44,29 @@ test("a bare repository uses the name without .git", () => {
 
 test("a submodule has no key", () => {
   const main = repository("super");
-  const child = repository("filho");
+  const child = repository("child");
   git(main, "submodule", "add", "-q", child, "sub");
   assert.equal(repositoryKey(join(main, "sub")), null);
 });
 
 test("missing git rises as an error, not as silence", () => {
-  assert.throws(() => repositoryKey(root, "git-que-nao-existe-soul-agents"), /git not found/);
+  assert.throws(() => repositoryKey(root, "nonexistent-git-soul-agents"), /git not found/);
 });
 
 test("paths that give no key: empty, dot, drive root, submodule; bare and common give a name", () => {
   for (const bad of ["", "  ", ".", "C:/.git", "C:/", "/.git", "/x/.git/modules/sub", "C:\\x\\.git\\modules\\sub"]) {
     assert.equal(commonPathKey(bad), null, JSON.stringify(bad));
   }
-  assert.equal(commonPathKey("C:\\projetos\\produto\\.git\n"), "produto");
-  assert.equal(commonPathKey("/srv/produto.git"), "produto");
+  assert.equal(commonPathKey("C:\\projects\\product\\.git\n"), "product");
+  assert.equal(commonPathKey("/srv/product.git"), "product");
 });
 
 test("the main repository of a worktree carries the main's path", () => {
-  const main = repository("principal-com-caminho");
-  const worktree = join(root, "wt-com-caminho");
-  git(main, "worktree", "add", "-q", worktree, "-b", "ramo2");
+  const main = repository("main-with-path");
+  const worktree = join(root, "wt-with-path");
+  git(main, "worktree", "add", "-q", worktree, "-b", "branch2");
   const found = mainRepositoryOf(worktree);
-  assert.equal(found.chave, "principal-com-caminho");
-  assert.equal(pathSlug(found.caminho), pathSlug(main));
-  assert.equal(mainRepositoryOf(join(root, "nao-existe-2")), null);
+  assert.equal(found.key, "main-with-path");
+  assert.equal(pathSlug(found.filePath), pathSlug(main));
+  assert.equal(mainRepositoryOf(join(root, "does-not-exist-2")), null);
 });

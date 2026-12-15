@@ -9,82 +9,82 @@ import { AdapterBuildError } from "./adapterBuildError.mjs";
 import { buildAdapters } from "./buildAdapters.mjs";
 
 const REAL_AGENTS = new URL("../agents", import.meta.url);
-const part = (role, extras = {}) => ({ id: role, papel: role, tarefa: "t", pronto: "p", ...extras });
-const plan = (parts, check = "npm test") => ({ check, partes: parts });
+const part = (role, extras = {}) => ({ id: role, role, task: "t", done: "p", ...extras });
+const plan = (parts, check = "npm test") => ({ check, parts });
 
-async function withSoulAgents({ claude = "# Standard\n@EU.md\n", eu = "I am the owner.\n" } = {}, body) {
-  const root = await mkdtemp(path.join(tmpdir(), "soul-agents-teste-"));
+async function withSoulAgents({ claude = "# Standard\n@OWNER.md\n", ownerFile = "I am the owner.\n" } = {}, body) {
+  const root = await mkdtemp(path.join(tmpdir(), "soul-agents-test-"));
   const soulAgents = path.join(root, "soul-agents");
   const temporary = path.join(root, "tmp");
   await mkdir(temporary);
   await mkdir(soulAgents);
   await cp(REAL_AGENTS, path.join(soulAgents, "agents"), { recursive: true });
   if (claude !== null) await writeFile(path.join(soulAgents, "CLAUDE.md"), claude);
-  if (eu !== null) await writeFile(path.join(soulAgents, "EU.md"), eu);
+  if (ownerFile !== null) await writeFile(path.join(soulAgents, "OWNER.md"), ownerFile);
   try {
-    await body({ pastaDaAlma: soulAgents, pastaTemporaria: temporary });
+    await body({ soulAgentsFolder: soulAgents, tempFolder: temporary });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 }
 
-const success = { codigo: 0, prazoEsgotado: false, stdout: JSON.stringify({ structured_output: { status: "PRONTO", resumo: "ok", pendente: "" } }) };
+const success = { code: 0, timedOut: false, stdout: JSON.stringify({ structured_output: { status: "DONE", summary: "ok", pending: "" } }) };
 
 const withOpencode = () => "/bin/opencode";
 const withoutOpencode = () => null;
-const keysOf = (assembly) => Object.keys(assembly.adaptadores).sort();
+const keysOf = (assembly) => Object.keys(assembly.adapters).sort();
 
 test("read-only plan on Gemini: agy and the opencode backup, no reviewer, does not require CLAUDE.md or a temporary folder", async () => {
-  const assembly = await buildAdapters({ plano: plan([part("explorar")]), pastaDaAlma: path.join(tmpdir(), "nao-existe-alma"), localizar: withOpencode });
+  const assembly = await buildAdapters({ plan: plan([part("explore")]), soulAgentsFolder: path.join(tmpdir(), "does-not-exist-soul-agents"), locate: withOpencode });
   assert.deepEqual(keysOf(assembly), ["gemini", "opencode"]);
-  assert.equal(assembly.adaptadores.gemini, runOnAgy);
-  assert.equal(assembly.adaptadores.opencode, runOnOpencode);
+  assert.equal(assembly.adapters.gemini, runOnAgy);
+  assert.equal(assembly.adapters.opencode, runOnOpencode);
   assert.equal(assembly.reviewer, undefined);
-  assert.deepEqual(assembly.avisos, []);
-  await assembly.limpar();
+  assert.deepEqual(assembly.warnings, []);
+  await assembly.clean();
 });
 
-test("plan without explorar does not look for OpenCode", () =>
+test("plan without explore does not look for OpenCode", () =>
   withSoulAgents({}, async (options) => {
-    const localizar = () => assert.fail("should not look for opencode");
-    const assembly = await buildAdapters({ plano: plan([part("front"), part("regra", { revisar: true })]), ...options, localizar });
-    assert.deepEqual(assembly.avisos, []);
-    await assembly.limpar();
+    const locate = () => assert.fail("should not look for opencode");
+    const assembly = await buildAdapters({ plan: plan([part("front"), part("rule", { review: true })]), ...options, locate });
+    assert.deepEqual(assembly.warnings, []);
+    await assembly.clean();
   }));
 
-test("front and mecanico get the implementer backup, which runs with the check and the standard, and limpar deletes the folder", () =>
+test("front and mechanical get the implementer backup, which runs with the check and the standard, and clean deletes the folder", () =>
   withSoulAgents({}, async (options) => {
-    for (const role of ["front", "mecanico"]) {
-      const assembly = await buildAdapters({ plano: plan([part(role)]), ...options });
+    for (const role of ["front", "mechanical"]) {
+      const assembly = await buildAdapters({ plan: plan([part(role)]), ...options });
       assert.deepEqual(keysOf(assembly), ["gemini", "implementer"]);
       assert.equal(assembly.reviewer, undefined);
-      assert.deepEqual(assembly.avisos, []);
+      assert.deepEqual(assembly.warnings, []);
 
       const calls = [];
       const runProcess = async (request) => { calls.push(request); return success; };
-      await assembly.adaptadores.implementer(part(role), { pasta: path.join(options.pastaDaAlma, "parte"), registro: path.join(options.pastaTemporaria, "..", "r.log"), executarProcesso: runProcess, readStatus: async () => "" });
-      assert.ok(calls[0].argumentos.includes("Bash(npm test)"));
+      await assembly.adapters.implementer(part(role), { folder: path.join(options.soulAgentsFolder, "part"), logFile: path.join(options.tempFolder, "..", "r.log"), processRunner: runProcess, readStatus: async () => "" });
+      assert.ok(calls[0].args.includes("Bash(npm test)"));
 
-      await assembly.limpar();
-      assert.deepEqual(await readdir(options.pastaTemporaria), []);
+      await assembly.clean();
+      assert.deepEqual(await readdir(options.tempFolder), []);
     }
   }));
 
 test("OpenCode not installed: the backup is left out and becomes a warning", async () => {
-  const assembly = await buildAdapters({ plano: plan([part("explorar")]), localizar: withoutOpencode });
+  const assembly = await buildAdapters({ plan: plan([part("explore")]), locate: withoutOpencode });
   assert.deepEqual(keysOf(assembly), ["gemini"]);
-  assert.equal(assembly.avisos.length, 1);
-  assert.match(assembly.avisos[0], /backup opencode unavailable: .*not found on PATH/);
+  assert.equal(assembly.warnings.length, 1);
+  assert.match(assembly.warnings[0], /backup opencode unavailable: .*not found on PATH/);
 });
 
 async function assertImplementerBackupMissing(options, reason, assemblyPlan = plan([part("front")])) {
-  const assembly = await buildAdapters({ plano: assemblyPlan, ...options });
+  const assembly = await buildAdapters({ plan: assemblyPlan, ...options });
   assert.deepEqual(keysOf(assembly), ["gemini"]);
-  assert.equal(assembly.avisos.length, 1);
-  assert.match(assembly.avisos[0], /^backup implementer unavailable: /);
-  assert.match(assembly.avisos[0], reason);
-  assert.deepEqual(await readdir(options.pastaTemporaria), []);
-  await assembly.limpar();
+  assert.equal(assembly.warnings.length, 1);
+  assert.match(assembly.warnings[0], /^backup implementer unavailable: /);
+  assert.match(assembly.warnings[0], reason);
+  assert.deepEqual(await readdir(options.tempFolder), []);
+  await assembly.clean();
 }
 
 test("missing CLAUDE.md: the implementer backup becomes a warning", () =>
@@ -92,13 +92,13 @@ test("missing CLAUDE.md: the implementer backup becomes a warning", () =>
 
 test("missing implementer agent: the backup becomes a warning", () =>
   withSoulAgents({}, async (options) => {
-    await rm(path.join(options.pastaDaAlma, "agents", "implementer.md"));
+    await rm(path.join(options.soulAgentsFolder, "agents", "implementer.md"));
     await assertImplementerBackupMissing(options, /agent "implementer" is invalid/);
   }));
 
 test("invalid implementer agent: the backup becomes a warning", () =>
   withSoulAgents({}, async (options) => {
-    await writeFile(path.join(options.pastaDaAlma, "agents", "implementer.md"), "no frontmatter");
+    await writeFile(path.join(options.soulAgentsFolder, "agents", "implementer.md"), "no frontmatter");
     await assertImplementerBackupMissing(options, /agent "implementer" is invalid/);
   }));
 
@@ -107,104 +107,104 @@ test("check that Claude does not accept: the backup becomes a warning and the te
 
 test("unexpected error while preparing the backup propagates, it does not become a warning", () =>
   withSoulAgents({ claude: null }, async (options) => {
-    await mkdir(path.join(options.pastaDaAlma, "CLAUDE.md"));
-    await assert.rejects(buildAdapters({ plano: plan([part("front")]), ...options }), (e) => e.code === "EISDIR");
-    assert.deepEqual(await readdir(options.pastaTemporaria), []);
+    await mkdir(path.join(options.soulAgentsFolder, "CLAUDE.md"));
+    await assert.rejects(buildAdapters({ plan: plan([part("front")]), ...options }), (e) => e.code === "EISDIR");
+    assert.deepEqual(await readdir(options.tempFolder), []);
   }));
 
-test("backup refused by the check does not take down the reviewer, and limpar deletes its folder", () =>
+test("backup refused by the check does not take down the reviewer, and clean deletes its folder", () =>
   withSoulAgents({}, async (options) => {
-    const assembly = await buildAdapters({ plano: plan([part("front", { revisar: true })], "npm test (x)"), ...options });
+    const assembly = await buildAdapters({ plan: plan([part("front", { review: true })], "npm test (x)"), ...options });
     assert.deepEqual(keysOf(assembly), ["gemini"]);
     assert.equal(typeof assembly.reviewer, "function");
-    assert.match(assembly.avisos[0], /backup implementer unavailable/);
-    await assembly.limpar();
-    assert.deepEqual(await readdir(options.pastaTemporaria), []);
+    assert.match(assembly.warnings[0], /backup implementer unavailable/);
+    await assembly.clean();
+    assert.deepEqual(await readdir(options.tempFolder), []);
   }));
 
 test("without the backup agent, the main tester is still assembled", () =>
   withSoulAgents({}, async (options) => {
-    await rm(path.join(options.pastaDaAlma, "agents", "implementer.md"));
-    const assembly = await buildAdapters({ plano: plan([part("front"), part("testes-de-dados", { revisar: true })]), ...options });
+    await rm(path.join(options.soulAgentsFolder, "agents", "implementer.md"));
+    const assembly = await buildAdapters({ plan: plan([part("front"), part("data-tests", { review: true })]), ...options });
     assert.deepEqual(keysOf(assembly), ["gemini", "tester"]);
-    assert.match(assembly.avisos[0], /backup implementer unavailable/);
-    await assembly.limpar();
+    assert.match(assembly.warnings[0], /backup implementer unavailable/);
+    await assembly.clean();
   }));
 
 test("main implementer and backup at the same time: the implementer stays required", () =>
   withSoulAgents({}, async (options) => {
-    await rm(path.join(options.pastaDaAlma, "agents", "implementer.md"));
+    await rm(path.join(options.soulAgentsFolder, "agents", "implementer.md"));
     await assert.rejects(
-      buildAdapters({ plano: plan([part("front"), part("regra", { revisar: true })]), ...options }),
+      buildAdapters({ plan: plan([part("front"), part("rule", { review: true })]), ...options }),
       (e) => e instanceof AdapterBuildError && /agent "implementer" is invalid/.test(e.message),
     );
-    assert.deepEqual(await readdir(options.pastaTemporaria), []);
+    assert.deepEqual(await readdir(options.tempFolder), []);
   }));
 
-test("regra and testes-de-dados get implementer and tester; the standard passed to Claude includes EU.md", () =>
+test("rule and data-tests get implementer and tester; the standard passed to Claude includes OWNER.md", () =>
   withSoulAgents({}, async (options) => {
-    const assembly = await buildAdapters({ plano: plan([part("front"), part("regra", { revisar: true }), part("testes-de-dados", { revisar: true })]), ...options });
-    assert.deepEqual(Object.keys(assembly.adaptadores).sort(), ["gemini", "implementer", "tester"]);
+    const assembly = await buildAdapters({ plan: plan([part("front"), part("rule", { review: true }), part("data-tests", { review: true })]), ...options });
+    assert.deepEqual(Object.keys(assembly.adapters).sort(), ["gemini", "implementer", "tester"]);
     assert.equal(typeof assembly.reviewer, "function");
 
     const calls = [];
     const runProcess = async (request) => { calls.push(request); return success; };
-    await assembly.adaptadores.implementer(part("regra"), { pasta: path.join(options.pastaDaAlma, "parte"), registro: path.join(options.pastaTemporaria, "..", "r.log"), executarProcesso: runProcess, readStatus: async () => "" });
-    const args = calls[0].argumentos;
+    await assembly.adapters.implementer(part("rule"), { folder: path.join(options.soulAgentsFolder, "part"), logFile: path.join(options.tempFolder, "..", "r.log"), processRunner: runProcess, readStatus: async () => "" });
+    const args = calls[0].args;
     const standardFile = args[args.indexOf("--append-system-prompt-file") + 1];
-    assert.ok(standardFile.startsWith(options.pastaTemporaria));
+    assert.ok(standardFile.startsWith(options.tempFolder));
     assert.match(await readFile(standardFile, "utf8"), /I am the owner\./);
     assert.ok(args.includes("Bash(npm test)"));
 
-    await assembly.limpar();
-    assert.deepEqual(await readdir(options.pastaTemporaria), []);
+    await assembly.clean();
+    assert.deepEqual(await readdir(options.tempFolder), []);
   }));
 
-test("Gemini part with revisar: true also gets the reviewer, and the reviewer does not get a terminal", () =>
+test("Gemini part with review: true also gets the reviewer, and the reviewer does not get a terminal", () =>
   withSoulAgents({}, async (options) => {
-    const assembly = await buildAdapters({ plano: plan([part("front", { revisar: true })]), ...options });
+    const assembly = await buildAdapters({ plan: plan([part("front", { review: true })]), ...options });
     assert.deepEqual(keysOf(assembly), ["gemini", "implementer"]);
     const calls = [];
-    const response = { veredito: "PASSOU", achados: [], naoConferido: "" };
+    const response = { verdict: "PASSED", findings: [], notChecked: "" };
     await assembly.reviewer(
-      { parte: part("front"), diff: "+x", modo: "normal" },
-      { pasta: options.pastaDaAlma, registro: path.join(options.pastaTemporaria, "..", "r.log"), executarProcesso: async (p) => { calls.push(p); return { codigo: 0, prazoEsgotado: false, stdout: JSON.stringify({ structured_output: response }) }; } },
+      { part: part("front"), diff: "+x", mode: "normal" },
+      { folder: options.soulAgentsFolder, logFile: path.join(options.tempFolder, "..", "r.log"), processRunner: async (p) => { calls.push(p); return { code: 0, timedOut: false, stdout: JSON.stringify({ structured_output: response }) }; } },
     );
-    assert.ok(!calls[0].argumentos.some((a) => a.startsWith("Bash")));
-    await assembly.limpar();
+    assert.ok(!calls[0].args.some((a) => a.startsWith("Bash")));
+    await assembly.clean();
   }));
 
-test("missing CLAUDE.md is refused with a message, and without EU.md the assembly goes on", async () => {
+test("missing CLAUDE.md is refused with a message, and without OWNER.md the assembly goes on", async () => {
   await withSoulAgents({ claude: null }, async (options) => {
-    await assert.rejects(buildAdapters({ plano: plan([part("regra", { revisar: true })]), ...options }), (e) => e instanceof AdapterBuildError && /CLAUDE\.md/.test(e.message));
+    await assert.rejects(buildAdapters({ plan: plan([part("rule", { review: true })]), ...options }), (e) => e instanceof AdapterBuildError && /CLAUDE\.md/.test(e.message));
   });
-  await withSoulAgents({ eu: null }, async (options) => {
-    const assembly = await buildAdapters({ plano: plan([part("regra", { revisar: true })]), ...options });
-    await assembly.limpar();
+  await withSoulAgents({ ownerFile: null }, async (options) => {
+    const assembly = await buildAdapters({ plan: plan([part("rule", { review: true })]), ...options });
+    await assembly.clean();
   });
 });
 
 test("invalid agent is refused with the name and the errors, leaving no temporary folder", () =>
   withSoulAgents({}, async (options) => {
-    await writeFile(path.join(options.pastaDaAlma, "agents", "implementer.md"), "no frontmatter");
-    await assert.rejects(buildAdapters({ plano: plan([part("regra", { revisar: true })]), ...options }), (e) => e instanceof AdapterBuildError && /agent "implementer" is invalid/.test(e.message));
-    assert.deepEqual(await readdir(options.pastaTemporaria), []);
+    await writeFile(path.join(options.soulAgentsFolder, "agents", "implementer.md"), "no frontmatter");
+    await assert.rejects(buildAdapters({ plan: plan([part("rule", { review: true })]), ...options }), (e) => e instanceof AdapterBuildError && /agent "implementer" is invalid/.test(e.message));
+    assert.deepEqual(await readdir(options.tempFolder), []);
   }));
 
 test("missing agent is refused with a message", () =>
   withSoulAgents({}, async (options) => {
-    await rm(path.join(options.pastaDaAlma, "agents", "reviewer.md"));
-    await assert.rejects(buildAdapters({ plano: plan([part("front", { revisar: true })]), ...options }), /agent "reviewer" is invalid/);
+    await rm(path.join(options.soulAgentsFolder, "agents", "reviewer.md"));
+    await assert.rejects(buildAdapters({ plan: plan([part("front", { review: true })]), ...options }), /agent "reviewer" is invalid/);
   }));
 
 test("check that does not work as a rule is refused with a message and the temporary folder is removed", () =>
   withSoulAgents({}, async (options) => {
-    await assert.rejects(buildAdapters({ plano: plan([part("regra", { revisar: true })], "npm test (x)"), ...options }), (e) => e instanceof AdapterBuildError && /check/.test(e.message));
-    assert.deepEqual(await readdir(options.pastaTemporaria), []);
+    await assert.rejects(buildAdapters({ plan: plan([part("rule", { review: true })], "npm test (x)"), ...options }), (e) => e instanceof AdapterBuildError && /check/.test(e.message));
+    assert.deepEqual(await readdir(options.tempFolder), []);
   }));
 
 test("Gemini-only plan accepts a check that Claude would not accept", async () => {
-  const assembly = await buildAdapters({ plano: plan([part("front")], "npm test (x)") });
+  const assembly = await buildAdapters({ plan: plan([part("front")], "npm test (x)") });
   assert.deepEqual(keysOf(assembly), ["gemini"]);
-  await assembly.limpar();
+  await assembly.clean();
 });

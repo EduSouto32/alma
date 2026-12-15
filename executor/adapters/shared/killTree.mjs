@@ -11,18 +11,18 @@ const POLL_INTERVAL_IN_MS = 25;
 const WAIT_BETWEEN_TASKKILLS_IN_MS = 100;
 
 /** `process.kill(target, 0)` does not kill: it only says whether the target still exists (EPERM means it exists but cannot be signaled). */
-function exists(target, sinalizar) {
+function exists(target, sendSignal) {
   try {
-    sinalizar(target, 0);
+    sendSignal(target, 0);
     return true;
   } catch (error) {
     return error.code === "EPERM";
   }
 }
 
-async function waitUntilGone(target, { sinalizar, prazoEmMs }) {
-  const deadline = Date.now() + prazoEmMs;
-  while (exists(target, sinalizar)) {
+async function waitUntilGone(target, { sendSignal, timeoutMs }) {
+  const deadline = Date.now() + timeoutMs;
+  while (exists(target, sendSignal)) {
     if (Date.now() >= deadline) return false;
     await wait(POLL_INTERVAL_IN_MS);
   }
@@ -30,15 +30,15 @@ async function waitUntilGone(target, { sinalizar, prazoEmMs }) {
 }
 
 /** A taskkill that hits a process that has just exited returns an error (e.g. 255) even though it killed the rest: it tries again, and 128 (the root no longer exists) confirms. */
-async function killOnWindows(child, { iniciar, tentativas }) {
-  for (let attempt = 1; attempt <= tentativas; attempt++) {
+async function killOnWindows(child, { start, attempts }) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
     const code = await new Promise((resolve) => {
-      const taskkill = iniciar("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+      const taskkill = start("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
       taskkill.on("error", () => resolve(null));
       taskkill.on("close", resolve);
     });
     if (code === 0 || code === 128) return true;
-    if (attempt < tentativas) await wait(WAIT_BETWEEN_TASKKILLS_IN_MS);
+    if (attempt < attempts) await wait(WAIT_BETWEEN_TASKKILLS_IN_MS);
   }
   child.kill();
   return false;
@@ -46,20 +46,20 @@ async function killOnWindows(child, { iniciar, tentativas }) {
 
 /**
  * @param {import("node:child_process").ChildProcess} child
- * @param {{ plataforma?: string, iniciar?: typeof spawn, sinalizar?: typeof process.kill, prazoDeConfirmacaoEmMs?: number, tentativasDoTaskkill?: number }} options injectable options for tests
+ * @param {{ platform?: string, start?: typeof spawn, sendSignal?: typeof process.kill, confirmationTimeoutMs?: number, taskkillAttempts?: number }} options injectable options for tests
  * @returns {Promise<boolean>} true when the death of the tree was confirmed
  */
 export function killTree(child, {
-  plataforma = process.platform, iniciar = spawn, sinalizar = process.kill,
-  prazoDeConfirmacaoEmMs = CONFIRMATION_TIMEOUT_MS, tentativasDoTaskkill = TASKKILL_ATTEMPTS,
+  platform = process.platform, start = spawn, sendSignal = process.kill,
+  confirmationTimeoutMs = CONFIRMATION_TIMEOUT_MS, taskkillAttempts = TASKKILL_ATTEMPTS,
 } = {}) {
   if (child.pid === undefined) return Promise.resolve(true);
-  if (plataforma === "win32") return killOnWindows(child, { iniciar, tentativas: tentativasDoTaskkill });
+  if (platform === "win32") return killOnWindows(child, { start, attempts: taskkillAttempts });
   try {
-    sinalizar(-child.pid, "SIGKILL");
+    sendSignal(-child.pid, "SIGKILL");
   } catch {
     child.kill("SIGKILL"); // the group is already gone; only the process itself remains
-    return waitUntilGone(child.pid, { sinalizar, prazoEmMs: prazoDeConfirmacaoEmMs });
+    return waitUntilGone(child.pid, { sendSignal, timeoutMs: confirmationTimeoutMs });
   }
-  return waitUntilGone(-child.pid, { sinalizar, prazoEmMs: prazoDeConfirmacaoEmMs });
+  return waitUntilGone(-child.pid, { sendSignal, timeoutMs: confirmationTimeoutMs });
 }

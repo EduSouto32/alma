@@ -2,51 +2,51 @@
 // Never throws: every outcome, including error and interruption, comes back as a state and summary for the record.
 import { ROLES } from "../plan/roles.mjs";
 import { verifyCheck, recordWork } from "./checkPart.mjs";
-import { withPending, interrompida, mergeAndComplete, mantida, removePartWorktree } from "./partOutcomes.mjs";
+import { withPending, interrupted, mergeAndComplete, kept, removePartWorktree } from "./partOutcomes.mjs";
 import { reviewPart } from "./reviewPart.mjs";
 import { runCheck as runDefaultCheck } from "./runCheck.mjs";
 
 /**
  * @param {{
- *   parte: import("../plan/validatePlan.mjs").Parte, execucao: string, check: string,
- *   worktree: { pasta: string, branch: string, base: string }, branchDaIntegracao: string,
- *   raizDoRepo: string, pastaTemporaria: string, logs: ReturnType<typeof import("./logPaths.mjs").logPaths>,
- *   adaptador: (parte: object, opcoes: { pasta: string, registro: string, prazoEmMs?: number, sinal?: AbortSignal }) => Promise<{ status: string, resumo: string, pendente: string, unrequestedFiles: string[] }>,
- *   reviewer?: Function, prazoDoRevisorEmMs?: number,
- *   filaDoGit: <T>(task: () => Promise<T>) => Promise<T>, sinal?: AbortSignal,
- *   prazoDoAdaptadorEmMs?: number, prazoDoCheckEmMs?: number, runCheck?: typeof runDefaultCheck
- * }} dados
- * @returns {Promise<import("./partOutcomes.mjs").DesfechoDaParte>}
+ *   part: import("../plan/validatePlan.mjs").Part, execution: string, check: string,
+ *   worktree: { folder: string, branch: string, base: string }, integrationBranch: string,
+ *   repoRoot: string, tempFolder: string, logs: ReturnType<typeof import("./logPaths.mjs").logPaths>,
+ *   adapter: (part: object, options: { folder: string, logFile: string, timeoutMs?: number, signal?: AbortSignal }) => Promise<{ status: string, summary: string, pending: string, unrequestedFiles: string[] }>,
+ *   reviewer?: Function, reviewerTimeoutMs?: number,
+ *   gitQueue: <T>(task: () => Promise<T>) => Promise<T>, signal?: AbortSignal,
+ *   adapterTimeoutMs?: number, checkTimeoutMs?: number, runCheck?: typeof runDefaultCheck
+ * }} data
+ * @returns {Promise<import("./partOutcomes.mjs").PartOutcome>}
  */
-export async function runOnePart(dados) {
-  const { parte, worktree, logs } = dados;
+export async function runOnePart(data) {
+  const { part, worktree, logs } = data;
   try {
-    const response = await dados.adaptador(parte, { pasta: worktree.pasta, registro: logs.agy, prazoEmMs: dados.prazoDoAdaptadorEmMs, sinal: dados.sinal });
-    if (dados.sinal?.aborted) return interrompida(dados, logs.agy);
-    if (response.status !== "PRONTO") {
-      return { ...mantida(dados, `${response.status}: ${withPending(response)}`, "bloqueada"), log: logs.agy };
+    const response = await data.adapter(part, { folder: worktree.folder, logFile: logs.agy, timeoutMs: data.adapterTimeoutMs, signal: data.signal });
+    if (data.signal?.aborted) return interrupted(data, logs.agy);
+    if (response.status !== "DONE") {
+      return { ...kept(data, `${response.status}: ${withPending(response)}`, "blocked"), log: logs.agy };
     }
     if (response.unrequestedFiles.length > 0) {
-      return { ...mantida(dados, `the read-only part changed: ${response.unrequestedFiles.join(", ")}`, "falhou"), log: logs.agy };
+      return { ...kept(data, `the read-only part changed: ${response.unrequestedFiles.join(", ")}`, "failed"), log: logs.agy };
     }
-    return ROLES[parte.papel].escreve ? await completePartThatWrites(dados, response) : await completePartThatReads(dados, response);
+    return ROLES[part.role].writes ? await completePartThatWrites(data, response) : await completePartThatReads(data, response);
   } catch (error) {
-    if (dados.sinal?.aborted) return interrompida(dados, logs.agy, error);
-    return { ...mantida(dados, `${error.name}: ${error.message}`, "falhou"), log: logs.agy };
+    if (data.signal?.aborted) return interrupted(data, logs.agy, error);
+    return { ...kept(data, `${error.name}: ${error.message}`, "failed"), log: logs.agy };
   }
 }
 
-async function completePartThatReads(dados, response) {
-  const nota = await removePartWorktree(dados);
-  return { estado: "pronta", resumo: [withPending(response), nota].filter(Boolean).join("\n"), ...(nota && { nota }) };
+async function completePartThatReads(data, response) {
+  const note = await removePartWorktree(data);
+  return { state: "done", summary: [withPending(response), note].filter(Boolean).join("\n"), ...(note && { note }) };
 }
 
-async function completePartThatWrites(dados, response) {
-  const { parte, logs } = dados;
-  const registrado = await recordWork(dados);
-  const checkFailure = await verifyCheck(dados, logs.check, registrado.sha);
+async function completePartThatWrites(data, response) {
+  const { part, logs } = data;
+  const recorded = await recordWork(data);
+  const checkFailure = await verifyCheck(data, logs.check, recorded.sha);
   if (checkFailure) return checkFailure;
-  const resumo = [withPending(response), registrado.commitou ? null : "no change in the files"].filter(Boolean).join("\n");
-  if (parte.revisar === true) return reviewPart(dados, { resumo, registrado });
-  return mergeAndComplete(dados, resumo, logs.check, registrado.sha);
+  const summary = [withPending(response), recorded.committed ? null : "no change in the files"].filter(Boolean).join("\n");
+  if (part.review === true) return reviewPart(data, { summary, recorded });
+  return mergeAndComplete(data, summary, logs.check, recorded.sha);
 }

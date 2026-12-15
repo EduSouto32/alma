@@ -1,4 +1,4 @@
-// Reads the record of an execution from <folder>/execucao.json.
+// Reads the record of an execution from <folder>/execution.json.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -16,9 +16,9 @@ function filledText(value) {
 }
 
 /**
- * Reads and parses `<folder>/execucao.json`; a read failure, broken JSON or an invalid shape throws ExecutionError with the path.
+ * Reads and parses `<folder>/execution.json`; a read failure, broken JSON or an invalid shape throws ExecutionError with the path.
  * @param {string} folder
- * @returns {Promise<import("./executionRecord.mjs").RegistroDaExecucao>}
+ * @returns {Promise<import("./executionRecord.mjs").ExecutionRecord>}
  */
 export async function readRecord(folder) {
   if (!filledText(folder)) {
@@ -40,11 +40,11 @@ export async function readRecord(folder) {
     throw new ExecutionError(`${filePath}: invalid JSON (${error.message})`, { cause: error });
   }
 
-  if (!isObject(record) || !filledText(record.id) || !Array.isArray(record.partes)) {
+  if (!isObject(record) || !filledText(record.id) || !Array.isArray(record.parts)) {
     throw new ExecutionError(`${filePath}: invalid execution record`);
   }
 
-  validateParts(record.partes, filePath);
+  validateParts(record.parts, filePath);
 
   return record;
 }
@@ -53,7 +53,7 @@ function validateParts(parts, filePath) {
   const seenIds = new Set();
   for (let index = 0; index < parts.length; index++) {
     const part = parts[index];
-    const where = `partes[${index}]`;
+    const where = `parts[${index}]`;
     if (!isObject(part)) {
       throw new ExecutionError(`${filePath}: ${where} invalid`);
     }
@@ -64,11 +64,11 @@ function validateParts(parts, filePath) {
       throw new ExecutionError(`${filePath}: ${where}.id repeated (${JSON.stringify(part.id)})`);
     }
     seenIds.add(part.id);
-    if (typeof part.papel !== "string" || !roleExists(part.papel)) {
-      throw new ExecutionError(`${filePath}: ${where}.papel invalid (${JSON.stringify(part.papel)})`);
+    if (typeof part.role !== "string" || !roleExists(part.role)) {
+      throw new ExecutionError(`${filePath}: ${where}.role invalid (${JSON.stringify(part.role)})`);
     }
-    if (!stateExists(part.estado)) {
-      throw new ExecutionError(`${filePath}: ${where}.estado invalid (${JSON.stringify(part.estado)})`);
+    if (!stateExists(part.state)) {
+      throw new ExecutionError(`${filePath}: ${where}.state invalid (${JSON.stringify(part.state)})`);
     }
   }
 }

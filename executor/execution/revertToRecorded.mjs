@@ -2,7 +2,7 @@
 // nor count as "out of scope". Only in the part's worktree; `clean` without -x, so what .gitignore covers stays.
 import { runGit, LONG_TIMEOUT_MS } from "../worktrees/runGit.mjs";
 
-export async function revertToRecorded({ pasta, sha }) {
-  await runGit(["reset", "--hard", "--quiet", sha], { cwd: pasta, prazoEmMs: LONG_TIMEOUT_MS });
-  await runGit(["clean", "-fd", "--quiet"], { cwd: pasta, prazoEmMs: LONG_TIMEOUT_MS });
+export async function revertToRecorded({ folder, sha }) {
+  await runGit(["reset", "--hard", "--quiet", sha], { cwd: folder, timeoutMs: LONG_TIMEOUT_MS });
+  await runGit(["clean", "-fd", "--quiet"], { cwd: folder, timeoutMs: LONG_TIMEOUT_MS });
 }

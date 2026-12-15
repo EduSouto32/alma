@@ -13,24 +13,24 @@ function readDocument(stdout) {
 }
 
 /**
- * @param {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} output
- * @param {{ registro: string, prazoEmMs: number }} context
- * @returns {{ structuredOutput: object, permissionDenials: object[], custoEmUsd: number | null }}
+ * @param {{ code: number | null, stdout: string, timedOut: boolean }} output
+ * @param {{ logFile: string, timeoutMs: number }} context
+ * @returns {{ structuredOutput: object, permissionDenials: object[], costUsd: number | null }}
  */
-export function parseClaudeOutput(output, { registro, prazoEmMs }) {
-  if (output.prazoEsgotado) throw new AdapterTimeoutError("claude", prazoEmMs, registro);
+export function parseClaudeOutput(output, { logFile, timeoutMs }) {
+  if (output.timedOut) throw new AdapterTimeoutError("claude", timeoutMs, logFile);
   const document = readDocument(output.stdout);
-  if (document?.is_error === true) throw new ClaudeFailureError(String(document.subtype ?? "no subtype"), registro);
-  if (output.codigo !== 0) throw new AdapterOutputError("claude", output.codigo, registro);
-  if (document === null) throw new AdapterResponseError("claude", "stdout is not a JSON object", registro);
+  if (document?.is_error === true) throw new ClaudeFailureError(String(document.subtype ?? "no subtype"), logFile);
+  if (output.code !== 0) throw new AdapterOutputError("claude", output.code, logFile);
+  if (document === null) throw new AdapterResponseError("claude", "stdout is not a JSON object", logFile);
 
   const response = document.structured_output;
   if (response === null || typeof response !== "object" || Array.isArray(response)) {
-    throw new AdapterResponseError("claude", "structured_output is missing", registro);
+    throw new AdapterResponseError("claude", "structured_output is missing", logFile);
   }
   return {
     structuredOutput: response,
     permissionDenials: Array.isArray(document.permission_denials) ? document.permission_denials : [],
-    custoEmUsd: typeof document.total_cost_usd === "number" ? document.total_cost_usd : null,
+    costUsd: typeof document.total_cost_usd === "number" ? document.total_cost_usd : null,
   };
 }

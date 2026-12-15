@@ -8,12 +8,12 @@ import { RepositoryError } from "./repositoryError.mjs";
 
 test("finds the repository root from a subfolder and returns the real temporary folder", async () => {
   const root = await openRepository(path.join(import.meta.dirname, "execution"));
-  assert.equal(root.raizDoRepo, await realpath(path.resolve(import.meta.dirname, "..")));
-  assert.equal(root.pastaTemporaria, await realpath(tmpdir()));
+  assert.equal(root.repoRoot, await realpath(path.resolve(import.meta.dirname, "..")));
+  assert.equal(root.tempFolder, await realpath(tmpdir()));
 });
 
 test("refuses with RepositoryError outside a repository", async () => {
-  const outside = await mkdtemp(path.join(tmpdir(), "fora-do-repo-"));
+  const outside = await mkdtemp(path.join(tmpdir(), "outside-repo-"));
   try {
     await assert.rejects(openRepository(outside), (error) => {
       assert.ok(error instanceof RepositoryError);

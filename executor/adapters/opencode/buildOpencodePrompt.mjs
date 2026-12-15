@@ -8,10 +8,10 @@ const FORMAT_INSTRUCTION =
   `Respond ONLY with a valid JSON object (no text before or after) that follows this schema exactly:\n${JSON.stringify(RESPONSE_SCHEMA)}`;
 
 /**
- * @param {{ tarefa: string, pronto: string, partida?: string[], arquivos?: string[], correcao?: { arquivo: string, linha: number | null, defeito: string, correcao: string }[] }} part
- * @param {import("./opencodeProfiles.mjs").PerfilDoOpencode} [perfil]
+ * @param {{ task: string, done: string, startPaths?: string[], files?: string[], fix?: { file: string, line: number | null, defect: string, fix: string }[] }} part
+ * @param {import("./opencodeProfiles.mjs").OpencodeProfile} [profile]
  * @returns {string}
  */
-export function buildOpencodePrompt(part, perfil = PRIVATE_PROFILE) {
-  return `${buildPrompt(part, "leitura", perfil.aviso)}\n\n${FORMAT_INSTRUCTION}`;
+export function buildOpencodePrompt(part, profile = PRIVATE_PROFILE) {
+  return `${buildPrompt(part, "read", profile.warning)}\n\n${FORMAT_INSTRUCTION}`;
 }

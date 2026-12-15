@@ -8,10 +8,10 @@ import { checkOwnWorktree } from "./checkOwnWorktree.mjs";
 import { CallError } from "./callError.mjs";
 
 test("refuses the main checkout and accepts a worktree of it, with real git", async () => {
-  const base = await mkdtemp(path.join(tmpdir(), "soul-agents-chamada-teste-"));
+  const base = await mkdtemp(path.join(tmpdir(), "soul-agents-call-test-"));
   try {
     const mainCheckout = path.join(base, "principal");
-    const worktree = path.join(base, "parte");
+    const worktree = path.join(base, "part");
     await runGit(["init", "-q", mainCheckout], { cwd: base });
     await runGit(["-c", "user.name=a", "-c", "user.email=a@a", "commit", "-q", "--allow-empty", "-m", "x"], { cwd: mainCheckout });
     await runGit(["worktree", "add", "-q", worktree], { cwd: mainCheckout });

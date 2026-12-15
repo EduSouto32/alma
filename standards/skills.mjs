@@ -6,26 +6,26 @@ import { linkFolder } from "./linkFolder.mjs";
 /**
  * Links the soul-agents skills and unlinks the ones that left it. A real folder with the same name is the person's: it stays, and becomes
  * a warning. A failure in one agent folder becomes a warning and does not stop the others.
- * @param {{ daAlma: string, pastas: string[] }} skills the skills folder in soul-agents and the skills folder of each agent; the
+ * @param {{ ofSoulAgents: string, folders: string[] }} skills the skills folder in soul-agents and the skills folder of each agent; the
  *   agent is installed when its folder (the one above) exists, and the skills folder is created if missing
  * @returns {string[]} what changed or needs attention, one sentence per item
  */
-export function syncSkills({ daAlma, pastas }) {
-  const names = existsSync(daAlma)
-    ? readdirSync(daAlma, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
+export function syncSkills({ ofSoulAgents, folders }) {
+  const names = existsSync(ofSoulAgents)
+    ? readdirSync(ofSoulAgents, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
     : [];
   const warnings = [];
-  for (const folder of pastas.filter((p) => existsSync(dirname(p)))) {
+  for (const folder of folders.filter((p) => existsSync(dirname(p)))) {
     try {
       if (names.length > 0) mkdirSync(folder, { recursive: true });
       if (!existsSync(folder)) continue;
       for (const name of names) {
         const link = join(folder, name);
-        const done = linkFolder(link, join(daAlma, name));
+        const done = linkFolder(link, join(ofSoulAgents, name));
         if (done) warnings.push(`Skills: ${done}`);
         else if (!lstatSync(link).isSymbolicLink()) warnings.push(`Skills: ${link} is a folder of yours; the soul-agents skill ${name} was not linked there`);
       }
-      for (const orphan of orphanLinks(folder, daAlma, names)) {
+      for (const orphan of orphanLinks(folder, ofSoulAgents, names)) {
         unlinkSync(orphan);
         warnings.push(`Skills: ${orphan} left soul-agents and was unlinked`);
       }

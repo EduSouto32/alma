@@ -15,41 +15,41 @@ import { WRITE_TIMEOUT_MS, READ_TIMEOUT_MS } from "../shared/timeouts.mjs";
 import { runClaudeWithSchema } from "./runClaudeWithSchema.mjs";
 
 /**
- * @param {{ agente: import("../../agents/validateAgent.mjs").Agente, check?: string, caminhoDoPadrao: string }} config
+ * @param {{ agent: import("../../agents/validateAgent.mjs").Agent, check?: string, standardPath: string }} config
  * @throws {import("./claudeErrors.mjs").ClaudeInvalidCheckError} if the agent has a terminal and the check does not serve as a rule
- *   the agent that runs the parts; check is the exact command it may run (if it has a terminal); caminhoDoPadrao is the soulAgents CLAUDE.md
+ *   the agent that runs the parts; check is the exact command it may run (if it has a terminal); standardPath is the soulAgents CLAUDE.md
  * @returns {(
- *   part: { papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] },
- *   options: { pasta: string, registro: string, prazoEmMs?: number, comando?: string, sinal?: AbortSignal,
- *             executarProcesso?: Function, readStatus?: (pasta: string) => Promise<string> },
- * ) => Promise<{ modo: string, status: string, resumo: string, pendente: string, registro: string, unrequestedFiles: string[] }>}
+ *   part: { role: string, task: string, done: string, startPaths?: string[], files?: string[] },
+ *   options: { folder: string, logFile: string, timeoutMs?: number, command?: string, signal?: AbortSignal,
+ *             processRunner?: Function, readStatus?: (folder: string) => Promise<string> },
+ * ) => Promise<{ mode: string, status: string, summary: string, pending: string, logFile: string, unrequestedFiles: string[] }>}
  */
-export function createClaudeAdapter({ agente, check, caminhoDoPadrao }) {
-  buildPermissionRules({ ferramentas: claudeTools(agente), check }); // an invalid check fails already here, not at the first part
-  const temTerminal = agente.ferramentas.includes("terminal");
-  const notice = buildClaudeNotice({ temTerminal, check });
+export function createClaudeAdapter({ agent, check, standardPath }) {
+  buildPermissionRules({ tools: claudeTools(agent), check }); // an invalid check fails already here, not at the first part
+  const hasTerminal = agent.tools.includes("terminal");
+  const notice = buildClaudeNotice({ hasTerminal, check });
 
   return async function runOnClaude(part, {
-    pasta, registro, prazoEmMs, comando, sinal, executarProcesso, readStatus = readFolderStatus,
+    folder, logFile, timeoutMs, command, signal, processRunner, readStatus = readFolderStatus,
   }) {
-    const modo = roleMode(part.papel);
-    const deadline = prazoEmMs ?? (modo === "leitura" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
-    const statusBefore = modo === "leitura" ? await readStatus(pasta) : null;
-    const changed = async () => (modo === "leitura" ? unrequestedFiles(statusBefore, await readStatus(pasta)) : []);
+    const mode = roleMode(part.role);
+    const deadline = timeoutMs ?? (mode === "read" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
+    const statusBefore = mode === "read" ? await readStatus(folder) : null;
+    const changed = async () => (mode === "read" ? unrequestedFiles(statusBefore, await readStatus(folder)) : []);
 
     let response;
     try {
       const { structuredOutput } = await runClaudeWithSchema(
-        { agente, prompt: buildPrompt(part, modo, notice), esquema: RESPONSE_SCHEMA, check, caminhoDoPadrao },
-        { pasta, registro, prazoEmMs: deadline, comando, sinal, executarProcesso },
+        { agent, prompt: buildPrompt(part, mode, notice), schema: RESPONSE_SCHEMA, check, standardPath },
+        { folder, logFile, timeoutMs: deadline, command, signal, processRunner },
       );
       const reason = invalidResponseReason(structuredOutput);
-      if (reason) throw new AdapterResponseError("claude", reason, registro);
-      response = { status: structuredOutput.status, resumo: structuredOutput.resumo, pendente: structuredOutput.pendente };
+      if (reason) throw new AdapterResponseError("claude", reason, logFile);
+      response = { status: structuredOutput.status, summary: structuredOutput.summary, pending: structuredOutput.pending };
     } catch (error) {
       await attachUnrequestedFiles(error, changed);
       throw error;
     }
-    return { modo, ...response, registro, unrequestedFiles: await changed() };
+    return { mode, ...response, logFile, unrequestedFiles: await changed() };
   };
 }

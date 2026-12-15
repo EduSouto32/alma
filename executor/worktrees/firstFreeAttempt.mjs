@@ -5,11 +5,11 @@ import { runGit } from "./runGit.mjs";
 import { worktreeLocation } from "./worktreeLocation.mjs";
 
 /** @returns {Promise<number>} */
-export async function firstFreeAttempt({ raizDoRepo, execucao, parte, pastaTemporaria, aPartirDe = 1, git = runGit }) {
-  for (let attempt = aPartirDe; ; attempt++) {
-    const { pasta: folder, branch } = worktreeLocation({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa: attempt });
+export async function firstFreeAttempt({ repoRoot, execution, part, tempFolder, from = 1, git = runGit }) {
+  for (let attempt = from; ; attempt++) {
+    const { folder, branch } = worktreeLocation({ repoRoot, execution, part, tempFolder, attempt });
     if (existsSync(folder)) continue;
-    const existing = await git(["branch", "--list", branch], { cwd: raizDoRepo });
+    const existing = await git(["branch", "--list", branch], { cwd: repoRoot });
     if (existing.trim() === "") return attempt;
   }
 }

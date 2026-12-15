@@ -9,22 +9,22 @@ When the same screen switches between small, sibling views — filters, periods,
 The semantics are tabs, not loose buttons:
 
 ```html
-<div role="tablist" aria-label="Período" class="segmentado">
+<div role="tablist" aria-label="Period" class="segmented">
   <span class="pill" aria-hidden="true"></span>
-  <button type="button" role="tab" id="aba-dia" aria-selected="true" aria-controls="painel-dia" tabindex="0">Dia</button>
-  <button type="button" role="tab" id="aba-semana" aria-selected="false" aria-controls="painel-semana" tabindex="-1">Semana</button>
-  <button type="button" role="tab" id="aba-mes" aria-selected="false" aria-controls="painel-mes" tabindex="-1">Mês</button>
+  <button type="button" role="tab" id="tab-day" aria-selected="true" aria-controls="panel-day" tabindex="0">Day</button>
+  <button type="button" role="tab" id="tab-week" aria-selected="false" aria-controls="panel-week" tabindex="-1">Week</button>
+  <button type="button" role="tab" id="tab-month" aria-selected="false" aria-controls="panel-month" tabindex="-1">Month</button>
 </div>
-<section class="painel" role="tabpanel" id="painel-dia" aria-labelledby="aba-dia" tabindex="0">...</section>
-<section class="painel" role="tabpanel" id="painel-semana" aria-labelledby="aba-semana" tabindex="0" hidden>...</section>
-<section class="painel" role="tabpanel" id="painel-mes" aria-labelledby="aba-mes" tabindex="0" hidden>...</section>
+<section class="panel" role="tabpanel" id="panel-day" aria-labelledby="tab-day" tabindex="0">...</section>
+<section class="panel" role="tabpanel" id="panel-week" aria-labelledby="tab-week" tabindex="0" hidden>...</section>
+<section class="panel" role="tabpanel" id="panel-month" aria-labelledby="tab-month" tabindex="0" hidden>...</section>
 ```
 
 - `role="tablist"`, `role="tab"`, `role="tabpanel"`; each tab has `aria-controls` for its panel, and the panel has `aria-labelledby` pointing to its tab.
 - `aria-selected="true"` only on the active one; the rest `false`.
 - Roving tabindex: the active tab is `tabindex="0"`, the others `tabindex="-1"`, so Tab enters the group only once.
 - The pill is state decoration (`aria-hidden="true"`): what carries the state is `aria-selected`, never the pill's position.
-- The active tab's panel starts visible and the others with `hidden`: without JS, the first tab is read normally. `data-entrando` (entering) is set only on a switch, by JS.
+- The active tab's panel starts visible and the others with `hidden`: without JS, the first tab is read normally. `data-entering` (entering) is set only on a switch, by JS.
 - The track is `position: relative` and isolates stacking; the pill sits behind the tab text, positioned by measuring the active tab, not by a fixed width in CSS.
 
 ## How (with the tokens)
@@ -32,54 +32,54 @@ The semantics are tabs, not loose buttons:
 The pill measures the active tab at runtime and slides to it:
 
 ```css
-.segmentado { position: relative; isolation: isolate; display: flex; gap: var(--mov-distancia-curta); }
-.segmentado [role="tab"] { border: 0; background: none; color: inherit; }
-.segmentado [role="tab"][aria-selected="true"] { color: var(--cor-sobre-acento); }
+.segmented { position: relative; isolation: isolate; display: flex; gap: var(--mov-distance-short); }
+.segmented [role="tab"] { border: 0; background: none; color: inherit; }
+.segmented [role="tab"][aria-selected="true"] { color: var(--color-on-accent); }
 .pill {
   position: absolute;
   z-index: -1;
   inset-block: 0;
   left: 0;
-  width: var(--pill-largura, 0);
+  width: var(--pill-width, 0);
   border-radius: 6px;
-  background: var(--cor-acento);
+  background: var(--color-accent);
   transform: translateX(var(--pill-x, 0));
 }
-.segmentado[data-medido] .pill {
-  transition: transform var(--mov-duracao-base) var(--mov-ease-suave),
-              width var(--mov-duracao-base) var(--mov-ease-suave);
+.segmented[data-measured] .pill {
+  transition: transform var(--mov-duration-base) var(--mov-ease-soft),
+              width var(--mov-duration-base) var(--mov-ease-soft);
 }
 ```
 
-- Measure the active tab's `offsetLeft` and `offsetWidth` and store them in `--pill-x` and `--pill-largura`. The first measurement goes in without a transition (`data-medido` is set only after it); measure again when the track changes size:
+- Measure the active tab's `offsetLeft` and `offsetWidth` and store them in `--pill-x` and `--pill-width`. The first measurement goes in without a transition (`data-measured` is set only after it); measure again when the track changes size:
 
 ```js
-function moverPill(trilho) {
-  const ativa = trilho.querySelector('[aria-selected="true"]');
-  trilho.style.setProperty('--pill-x', `${ativa.offsetLeft}px`);
-  trilho.style.setProperty('--pill-largura', `${ativa.offsetWidth}px`);
-  void trilho.offsetWidth; // apply the measurement before enabling the transition
-  trilho.dataset.medido = 'true';
+function movePill(track) {
+  const active = track.querySelector('[aria-selected="true"]');
+  track.style.setProperty('--pill-x', `${active.offsetLeft}px`);
+  track.style.setProperty('--pill-width', `${active.offsetWidth}px`);
+  void track.offsetWidth; // apply the measurement before enabling the transition
+  track.dataset.measured = 'true';
 }
 ```
 
-- Movement on the x axis with `--mov-ease-suave` and `--mov-duracao-base`: it slides, it does not pulse.
+- Movement on the x axis with `--mov-ease-soft` and `--mov-duration-base`: it slides, it does not pulse.
 - The pill's width follows the tab's text when tabs have different widths; animating `width` from the measurement is acceptable here because it is the small, isolated piece. Avoid animating the width of the panel's content.
 - The panel switch enters with a short fade, without dragging the layout:
 
 ```css
-.painel[hidden] { display: none; }
-.painel[data-entrando] {
-  animation: painel-entra var(--mov-duracao-rapida) var(--mov-ease-padrao);
+.panel[hidden] { display: none; }
+.panel[data-entering] {
+  animation: panel-enter var(--mov-duration-fast) var(--mov-ease-standard);
 }
-@keyframes painel-entra {
+@keyframes panel-enter {
   from { opacity: 0; }
   to   { opacity: 1; }
 }
 ```
 
 - For tabs of equal width, prefer a pure `transform: translateX` over animating `width`; the pill keeps its width and only travels.
-- `data-entrando` goes on the panel that appears; since `hidden` removes it from rendering, the fade restarts on its own with each switch.
+- `data-entering` goes on the panel that appears; since `hidden` removes it from rendering, the fade restarts on its own with each switch.
 - Focus never leaves the track on a switch: the pill moves, focus goes to the new tab.
 
 ## Don't
@@ -100,8 +100,8 @@ function moverPill(trilho) {
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .segmentado[data-medido] .pill { transition: none; }
-  .painel[data-entrando] { animation: none; }
+  .segmented[data-measured] .pill { transition: none; }
+  .panel[data-entering] { animation: none; }
 }
 ```
 

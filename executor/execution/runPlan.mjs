@@ -18,55 +18,55 @@ import { createExecutionRecord } from "./executionRecord.mjs";
 
 /**
  * @param {{
- *   plano: import("../plan/validatePlan.mjs").Plano,
- *   raizDoRepo: string, pastaTemporaria: string, executionsFolder: string,
- *   adaptadores: Record<string, Function>,
- *   base?: string, seguirNoLimite?: boolean, sinal?: AbortSignal,
- *   lerCota?: () => Promise<string>, agora?: () => Date, gerarId?: (data: Date) => string, avisar?: (linha: string) => void,
- *   reviewer?: Function, prazoDoRevisorEmMs?: number,
- *   gravar?: typeof writeRecord, maximoSimultaneo?: number, prazoDoAdaptadorEmMs?: number, prazoDoCheckEmMs?: number, runCheck?: Function
- * }} dados raizDoRepo and pastaTemporaria already with the real path (realpath)
- * @returns {Promise<{ id: string, pastaDaExecucao: string, branchDaIntegracao: string | null, situacao: string, codigo: number, motivo: string | null, notas: string[] }>}
+ *   plan: import("../plan/validatePlan.mjs").Plan,
+ *   repoRoot: string, tempFolder: string, executionsFolder: string,
+ *   adapters: Record<string, Function>,
+ *   base?: string, ignoreLimit?: boolean, signal?: AbortSignal,
+ *   readQuota?: () => Promise<string>, now?: () => Date, generateId?: (data: Date) => string, warn?: (line: string) => void,
+ *   reviewer?: Function, reviewerTimeoutMs?: number,
+ *   write?: typeof writeRecord, maxConcurrent?: number, adapterTimeoutMs?: number, checkTimeoutMs?: number, runCheck?: Function
+ * }} data repoRoot and tempFolder already with the real path (realpath)
+ * @returns {Promise<{ id: string, executionFolder: string, integrationBranch: string | null, status: string, code: number, reason: string | null, notes: string[] }>}
  * @throws {ExecutionError} invalid plan, a part without an adapter or a base that does not exist: before creating anything (wrong use, code 2)
  * @throws {Error} the record could neither be saved nor closed (code 1)
  */
 export async function runPlan({
-  plano, raizDoRepo, pastaTemporaria, executionsFolder, adaptadores, base = "HEAD", seguirNoLimite = false, sinal,
-  lerCota = readQuotaDecision, agora = () => new Date(), gerarId = generateExecutionId, avisar = () => {},
-  gravar, maximoSimultaneo, prazoDoAdaptadorEmMs, prazoDoCheckEmMs, runCheck, reviewer, prazoDoRevisorEmMs,
+  plan, repoRoot, tempFolder, executionsFolder, adapters, base = "HEAD", ignoreLimit = false, signal,
+  readQuota = readQuotaDecision, now = () => new Date(), generateId = generateExecutionId, warn = () => {},
+  write, maxConcurrent, adapterTimeoutMs, checkTimeoutMs, runCheck, reviewer, reviewerTimeoutMs,
 }) {
-  const validation = validatePlan(plano);
-  if (!validation.valido) throw new ExecutionError(`invalid plan: ${validation.erros.join("; ")}`);
-  checkPlanAdapters({ plano, adaptadores, reviewer });
-  let shaDaBase;
+  const validation = validatePlan(plan);
+  if (!validation.valid) throw new ExecutionError(`invalid plan: ${validation.errors.join("; ")}`);
+  checkPlanAdapters({ plan, adapters, reviewer });
+  let baseSha;
   try {
-    shaDaBase = await resolveBase({ raizDoRepo, base });
+    baseSha = await resolveBase({ repoRoot, base });
   } catch (error) {
     throw new ExecutionError(`invalid base: ${error.message}`, { cause: error });
   }
 
-  const inicio = agora();
-  const id = gerarId(inicio);
-  const pastaDaExecucao = path.join(executionsFolder, id);
-  await writePlan(pastaDaExecucao, plano);
-  return withLockedExecution(pastaDaExecucao, async () => {
-    const escritor = createRecordWriter({
-      pasta: pastaDaExecucao,
-      registro: createExecutionRecord({ id, plano, base: shaDaBase, seguirNoLimite, inicio }),
-      agora,
-      gravar,
+  const start = now();
+  const id = generateId(start);
+  const executionFolder = path.join(executionsFolder, id);
+  await writePlan(executionFolder, plan);
+  return withLockedExecution(executionFolder, async () => {
+    const writer = createRecordWriter({
+      folder: executionFolder,
+      record: createExecutionRecord({ id, plan, base: baseSha, ignoreLimit, start }),
+      now,
+      write,
     });
-    await escritor.gravarAgora();
+    await writer.writeNow();
     return conductExecution({
-      id, plano, ondas: validation.ondas, shaDaBase, raizDoRepo, pastaTemporaria, pastaDaExecucao, escritor, adaptadores, seguirNoLimite, sinal,
-      lerCota, agora, avisar,
-      prepararIntegracao: async () => {
-        const { branch } = await createIntegrationBranch({ raizDoRepo, execucao: id, base: shaDaBase });
-        await escritor.acrescentar({ integracao: { branch, base: shaDaBase } });
-        avisar(`execution ${id}: integration on ${branch}`);
+      id, plan, waves: validation.waves, baseSha, repoRoot, tempFolder, executionFolder, writer, adapters, ignoreLimit, signal,
+      readQuota, now, warn,
+      prepareIntegration: async () => {
+        const { branch } = await createIntegrationBranch({ repoRoot, execution: id, base: baseSha });
+        await writer.append({ integration: { branch, base: baseSha } });
+        warn(`execution ${id}: integration on ${branch}`);
         return branch;
       },
-      opcoes: { maximoSimultaneo, prazoDoAdaptadorEmMs, prazoDoCheckEmMs, runCheck, reviewer, prazoDoRevisorEmMs },
+      options: { maxConcurrent, adapterTimeoutMs, checkTimeoutMs, runCheck, reviewer, reviewerTimeoutMs },
     });
-  }, avisar);
+  }, warn);
 }

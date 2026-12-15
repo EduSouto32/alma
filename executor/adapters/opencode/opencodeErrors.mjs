@@ -5,7 +5,7 @@ import { AdapterError } from "../shared/adapterErrors.mjs";
 export class OpencodeWriteRoleError extends AdapterError {
   constructor(role) {
     super(`opencode only runs in read mode; the role "${role}" writes and was refused`);
-    this.papel = role;
+    this.role = role;
   }
 }
 
@@ -13,7 +13,7 @@ export class OpencodeWriteRoleError extends AdapterError {
 export class OpencodeFreeLimitError extends AdapterError {
   constructor(log) {
     super(`the free opencode quota ran out; log at ${log}`);
-    this.registro = log;
+    this.logFile = log;
   }
 }
 

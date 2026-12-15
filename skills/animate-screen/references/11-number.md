@@ -11,27 +11,27 @@ If the number changes neither from an action nor from new data, do not animate i
 
 ## Triggers (HTML and state)
 
-- `data-tipo="evento|frequente"` (type) picks the choreography; `data-tendencia="sobe|desce"` (trend: up|down) sets the direction of the motion and an optional color, never color alone.
+- `data-type="event|frequent"` (type) picks the choreography; `data-trend="goesUp|goesDown"` (trend: up|down) sets the direction of the motion and an optional color, never color alone.
 - `font-variant-numeric: tabular-nums` on the value, so every digit takes the same width and the layout does not jump when 9 becomes 10.
-- In the frequent case, each digit has its own slot (`.casa`), where the outgoing and incoming digits overlap: only the digit that changed animates, the rest stays still.
-- The loose digits are `aria-hidden`; the whole value goes in a single text for the screen reader (`.so-leitor`), updated together.
-- `data-mudou` (changed) marks the change in the event case: it is set by JS, never on the first render, and removed when the animation ends.
+- In the frequent case, each digit has its own slot (`.home`), where the outgoing and incoming digits overlap: only the digit that changed animates, the rest stays still.
+- The loose digits are `aria-hidden`; the whole value goes in a single text for the screen reader (`.sr-only`), updated together.
+- `data-changed` (changed) marks the change in the event case: it is set by JS, never on the first render, and removed when the animation ends.
 - `aria-live` only in the event case, and only when the value matters and does not change every second.
 
 ```html
 <!-- event: the whole value enters -->
-<span class="numero" data-tipo="evento" data-tendencia="sobe" role="status" aria-live="polite">
+<span class="number" data-type="event" data-trend="goesUp" role="status" aria-live="polite">
   <span class="valor">1.240</span>
 </span>
 
 <!-- frequent: no live region; 88 has just become 87 -->
-<span class="numero" data-tipo="frequente" data-tendencia="desce">
-  <span class="so-leitor">87</span>
-  <span class="digitos" aria-hidden="true">
-    <span class="casa"><span class="digito" data-fase="parado">8</span></span>
-    <span class="casa">
-      <span class="digito" data-fase="saindo">8</span>
-      <span class="digito" data-fase="entrando">7</span>
+<span class="number" data-type="frequent" data-trend="goesDown">
+  <span class="sr-only">87</span>
+  <span class="digits" aria-hidden="true">
+    <span class="home"><span class="digit" data-phase="stopped">8</span></span>
+    <span class="home">
+      <span class="digit" data-phase="leaving">8</span>
+      <span class="digit" data-phase="entering">7</span>
     </span>
   </span>
 </span>
@@ -39,54 +39,54 @@ If the number changes neither from an action nor from new data, do not animate i
 
 ## How (with the tokens)
 
-Event: the value enters displaced and grows with a slight overshoot. `--mov-ease-mola` gives the contained bounce; the distance is `--mov-distancia-base`, the duration `--mov-duracao-enfase`. The sign comes from `data-tendencia`.
+Event: the value enters displaced and grows with a slight overshoot. `--mov-ease-spring` gives the contained bounce; the distance is `--mov-distance-base`, the duration `--mov-duration-emphasis`. The sign comes from `data-trend`.
 
-Frequent: the digit that changed exits one way and the new one enters from the other, with `--mov-duracao-rapida` and `--mov-distancia-curta`, curve `--mov-ease-suave`, no spring. It is a short cross-fade, not a casino reel.
+Frequent: the digit that changed exits one way and the new one enters from the other, with `--mov-duration-fast` and `--mov-distance-short`, curve `--mov-ease-soft`, no spring. It is a short cross-fade, not a casino reel.
 
 ```css
-.numero { --sinal: 1; font-variant-numeric: tabular-nums; }
-.numero .valor,
-.numero .digito { display: inline-block; }
-.numero[data-tendencia="desce"] { --sinal: -1; }
+.number { --signal: 1; font-variant-numeric: tabular-nums; }
+.number .valor,
+.number .digit { display: inline-block; }
+.number[data-trend="goesDown"] { --signal: -1; }
 
 /* event */
-.numero[data-tipo="evento"] .valor[data-mudou] {
-  animation: numero-evento var(--mov-duracao-enfase) var(--mov-ease-mola);
+.number[data-type="event"] .valor[data-changed] {
+  animation: event-number var(--mov-duration-emphasis) var(--mov-ease-spring);
 }
-@keyframes numero-evento {
-  from { opacity: 0; transform: translateY(calc(var(--mov-distancia-base) * var(--sinal))) scale(0.92); }
+@keyframes event-number {
+  from { opacity: 0; transform: translateY(calc(var(--mov-distance-base) * var(--signal))) scale(0.92); }
   to   { opacity: 1; transform: none; }
 }
 
 /* frequent: only the swapped digit moves */
-.numero .digitos { display: inline-flex; } /* no HTML whitespace between the digits */
-.numero .casa { display: inline-grid; }
-.numero .casa > .digito { grid-area: 1 / 1; }
-.numero[data-tipo="frequente"] .digito[data-fase="saindo"] {
-  animation: digito-sai var(--mov-duracao-rapida) var(--mov-ease-suave) forwards;
+.number .digits { display: inline-flex; } /* no HTML whitespace between the digits */
+.number .home { display: inline-grid; }
+.number .home > .digit { grid-area: 1 / 1; }
+.number[data-type="frequent"] .digit[data-phase="leaving"] {
+  animation: digit-exit var(--mov-duration-fast) var(--mov-ease-soft) forwards;
 }
-.numero[data-tipo="frequente"] .digito[data-fase="entrando"] {
-  animation: digito-entra var(--mov-duracao-rapida) var(--mov-ease-suave);
+.number[data-type="frequent"] .digit[data-phase="entering"] {
+  animation: digit-enter var(--mov-duration-fast) var(--mov-ease-soft);
 }
-@keyframes digito-sai {
+@keyframes digit-exit {
   from { opacity: 1; transform: none; }
-  to   { opacity: 0; transform: translateY(calc(var(--mov-distancia-curta) * var(--sinal) * -1)); }
+  to   { opacity: 0; transform: translateY(calc(var(--mov-distance-short) * var(--signal) * -1)); }
 }
-@keyframes digito-entra {
-  from { opacity: 0; transform: translateY(calc(var(--mov-distancia-curta) * var(--sinal))); }
+@keyframes digit-enter {
+  from { opacity: 0; transform: translateY(calc(var(--mov-distance-short) * var(--signal))); }
   to   { opacity: 1; transform: none; }
 }
 ```
 
-In the frequent case, JS marks the old digit as `saindo` (leaving), puts the new one as `entrando` (entering) in the same slot, and removes the old one on `animationend`. In the event case, changing the text does not restart the animation; the attribute does:
+In the frequent case, JS marks the old digit as `leaving` (leaving), puts the new one as `entering` (entering) in the same slot, and removes the old one on `animationend`. In the event case, changing the text does not restart the animation; the attribute does:
 
 ```js
-function marcarMudanca(valor, texto) {
-  valor.textContent = texto;
-  valor.removeAttribute('data-mudou');
+function markChange(valor, text) {
+  valor.textContent = text;
+  valor.removeAttribute('data-changed');
   void valor.offsetWidth; // without this, the second change does not animate
-  valor.setAttribute('data-mudou', '');
-  valor.addEventListener('animationend', () => valor.removeAttribute('data-mudou'), { once: true });
+  valor.setAttribute('data-changed', '');
+  valor.addEventListener('animationend', () => valor.removeAttribute('data-changed'), { once: true });
 }
 ```
 
@@ -107,14 +107,14 @@ function marcarMudanca(valor, texto) {
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .numero[data-tipo="evento"] .valor[data-mudou],
-  .numero[data-tipo="frequente"] .digito[data-fase="entrando"] {
-    animation: numero-aparece var(--mov-duracao-rapida) linear;
+  .number[data-type="event"] .valor[data-changed],
+  .number[data-type="frequent"] .digit[data-phase="entering"] {
+    animation: number-appear var(--mov-duration-fast) linear;
   }
-  .numero[data-tipo="frequente"] .digito[data-fase="saindo"] {
-    animation: numero-some var(--mov-duracao-rapida) linear forwards;
+  .number[data-type="frequent"] .digit[data-phase="leaving"] {
+    animation: number-vanish var(--mov-duration-fast) linear forwards;
   }
-  @keyframes numero-aparece { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes numero-some { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes number-appear { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes number-vanish { from { opacity: 1; } to { opacity: 0; } }
 }
 ```

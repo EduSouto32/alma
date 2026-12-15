@@ -7,158 +7,158 @@ const ALL = ["gemini", "opencode", "implementer", "tester"];
 const without = (...excluded) => ALL.filter((executor) => !excluded.includes(executor));
 
 /** Alone in the plan, unless the test passes the parts. */
-function choose({ papel = "mecanico", revisar, parte = { id: "a", papel, revisar }, partes = [parte], decisao = "normal", disponiveis = ALL, gravado = null } = {}) {
-  return chooseExecutor({ parte, partes, decisao, disponiveis, gravado });
+function choose({ role = "mechanical", review, part = { id: "a", role, review }, parts = [part], decision = "normal", available = ALL, stored = null } = {}) {
+  return chooseExecutor({ part, parts, decision, available, stored });
 }
 
 const explorations = [
-  { id: "a", papel: "explorar" },
-  { id: "x", papel: "front" },
-  { id: "b", papel: "explorar" },
-  { id: "c", papel: "explorar" },
-  { id: "d", papel: "explorar" },
+  { id: "a", role: "explore" },
+  { id: "x", role: "front" },
+  { id: "b", role: "explore" },
+  { id: "c", role: "explore" },
+  { id: "d", role: "explore" },
 ];
-const explore = (id, entrada = {}) => choose({ parte: explorations.find((p) => p.id === id), partes: explorations, ...entrada });
+const explore = (id, input = {}) => choose({ part: explorations.find((p) => p.id === id), parts: explorations, ...input });
 
 // By decision and role: who runs without review and with review. null = waits.
 const TABLE = {
   normal: {
-    explorar: ["gemini", "gemini"],
+    explore: ["gemini", "gemini"],
     front: ["gemini", "gemini"],
-    mecanico: ["gemini", "gemini"],
-    regra: ["implementer", "implementer"],
-    "testes-de-dados": ["tester", "tester"],
+    mechanical: ["gemini", "gemini"],
+    rule: ["implementer", "implementer"],
+    "data-tests": ["tester", "tester"],
   },
-  "gemini-no-limite": {
-    explorar: ["opencode", "opencode"],
+  "gemini-at-limit": {
+    explore: ["opencode", "opencode"],
     front: ["implementer", "implementer"],
-    mecanico: ["implementer", "implementer"],
-    regra: ["implementer", "implementer"],
-    "testes-de-dados": ["tester", "tester"],
+    mechanical: ["implementer", "implementer"],
+    rule: ["implementer", "implementer"],
+    "data-tests": ["tester", "tester"],
   },
-  "claude-no-limite": {
-    explorar: ["gemini", null],
+  "claude-at-limit": {
+    explore: ["gemini", null],
     front: ["gemini", null],
-    mecanico: ["gemini", null],
-    regra: [null, null],
-    "testes-de-dados": [null, null],
+    mechanical: ["gemini", null],
+    rule: [null, null],
+    "data-tests": [null, null],
   },
-  "os-dois-no-limite": {
-    explorar: [null, null],
+  "both-at-limit": {
+    explore: [null, null],
     front: [null, null],
-    mecanico: [null, null],
-    regra: [null, null],
-    "testes-de-dados": [null, null],
+    mechanical: [null, null],
+    rule: [null, null],
+    "data-tests": [null, null],
   },
 };
 
-for (const [decisao, roles] of Object.entries(TABLE)) {
-  test(`${decisao}: each role, with and without review, runs on whoever the rule says or waits`, () => {
+for (const [decision, roles] of Object.entries(TABLE)) {
+  test(`${decision}: each role, with and without review, runs on whoever the rule says or waits`, () => {
     assert.deepEqual(Object.keys(roles), Object.keys(ROLES));
-    for (const [papel, expected] of Object.entries(roles)) {
-      for (const [index, revisar] of [false, true].entries()) {
-        const choice = choose({ papel, revisar, decisao });
-        assert.equal(choice.executor ?? null, expected[index], `${papel}, revisar: ${revisar}`);
-        if (expected[index] === null) assert.match(choice.espera, /at the quota limit/);
+    for (const [role, expected] of Object.entries(roles)) {
+      for (const [index, review] of [false, true].entries()) {
+        const choice = choose({ role, review, decision });
+        assert.equal(choice.executor ?? null, expected[index], `${role}, review: ${review}`);
+        if (expected[index] === null) assert.match(choice.wait, /at the quota limit/);
       }
     }
   });
 }
 
-test("only explorar splits the parts with the reserve, which is opencode", () => {
-  assert.equal(ROLES.explorar.reserva, "opencode");
-  assert.deepEqual(Object.keys(ROLES).filter((papel) => ROLES[papel].divideComReserva), ["explorar"]);
+test("only explore splits the parts with the reserve, which is opencode", () => {
+  assert.equal(ROLES.explore.backup, "opencode");
+  assert.deepEqual(Object.keys(ROLES).filter((role) => ROLES[role].splitWithBackup), ["explore"]);
 });
 
-test("explorar alternates by position among the explorar parts, and that is not a switch", () => {
+test("explore alternates by position among the explore parts, and that is not a switch", () => {
   assert.deepEqual(
     ["a", "b", "c", "d"].map((id) => explore(id)),
-    ["gemini", "opencode", "gemini", "opencode"].map((executor) => ({ executor, motivoDaTroca: null })),
+    ["gemini", "opencode", "gemini", "opencode"].map((executor) => ({ executor, switchReason: null })),
   );
 });
 
 test("exploring a part that is not in the plan is an error", () => {
-  assert.throws(() => choose({ papel: "explorar", partes: [] }), /is not in the plan/);
+  assert.throws(() => choose({ role: "explore", parts: [] }), /is not in the plan/);
 });
 
 test("gemini at the limit: the switch carries the reason, and whoever was already with opencode did not switch", () => {
-  const switched = { executor: "opencode", motivoDaTroca: "Gemini at the quota limit" };
-  assert.deepEqual(explore("a", { decisao: "gemini-no-limite" }), switched);
-  assert.deepEqual(explore("b", { decisao: "gemini-no-limite" }), { executor: "opencode", motivoDaTroca: null });
-  assert.deepEqual(choose({ papel: "front", decisao: "gemini-no-limite" }), {
+  const switched = { executor: "opencode", switchReason: "Gemini at the quota limit" };
+  assert.deepEqual(explore("a", { decision: "gemini-at-limit" }), switched);
+  assert.deepEqual(explore("b", { decision: "gemini-at-limit" }), { executor: "opencode", switchReason: null });
+  assert.deepEqual(choose({ role: "front", decision: "gemini-at-limit" }), {
     executor: "implementer",
-    motivoDaTroca: "Gemini at the quota limit",
+    switchReason: "Gemini at the quota limit",
   });
 });
 
 test("claude at the limit: the division with opencode continues", () => {
-  assert.equal(explore("b", { decisao: "claude-no-limite" }).executor, "opencode");
+  assert.equal(explore("b", { decision: "claude-at-limit" }).executor, "opencode");
 });
 
 test("both at the limit: even the part that would be opencode's waits", () => {
-  assert.match(explore("b", { decisao: "os-dois-no-limite" }).espera, /Claude and Gemini/);
+  assert.match(explore("b", { decision: "both-at-limit" }).wait, /Claude and Gemini/);
 });
 
 test("null decision neither switches nor waits for quota", () => {
-  for (const papel of Object.keys(ROLES)) {
-    assert.deepEqual(choose({ papel, revisar: true, decisao: null }), {
-      executor: ROLES[papel].executor,
-      motivoDaTroca: null,
+  for (const role of Object.keys(ROLES)) {
+    assert.deepEqual(choose({ role, review: true, decision: null }), {
+      executor: ROLES[role].executor,
+      switchReason: null,
     });
   }
 });
 
 test("reserve unavailable: the part waits and the reason says so", () => {
-  const decisao = "gemini-no-limite";
-  assert.match(choose({ decisao, disponiveis: without("implementer") }).espera, /reserve implementer is unavailable/);
-  assert.match(explore("a", { decisao, disponiveis: without("opencode") }).espera, /reserve opencode is unavailable/);
-  assert.match(explore("b", { decisao, disponiveis: without("opencode") }).espera, /reserve opencode is unavailable/);
+  const decision = "gemini-at-limit";
+  assert.match(choose({ decision, available: without("implementer") }).wait, /reserve implementer is unavailable/);
+  assert.match(explore("a", { decision, available: without("opencode") }).wait, /reserve opencode is unavailable/);
+  assert.match(explore("b", { decision, available: without("opencode") }).wait, /reserve opencode is unavailable/);
 });
 
 test("opencode unavailable in the division: stays with gemini, and the reason says so", () => {
-  assert.deepEqual(explore("b", { disponiveis: without("opencode") }), {
+  assert.deepEqual(explore("b", { available: without("opencode") }), {
     executor: "gemini",
-    motivoDaTroca: "opencode unavailable: the part stays with gemini",
+    switchReason: "opencode unavailable: the part stays with gemini",
   });
 });
 
 test("role's executor unavailable, without quota limit: waits instead of switching", () => {
-  assert.deepEqual(choose({ disponiveis: without("gemini") }), { espera: "gemini unavailable" });
-  assert.deepEqual(choose({ papel: "regra", disponiveis: [] }), { espera: "implementer unavailable" });
-  assert.deepEqual(explore("b", { disponiveis: without("gemini", "opencode") }), { espera: "gemini unavailable" });
+  assert.deepEqual(choose({ available: without("gemini") }), { wait: "gemini unavailable" });
+  assert.deepEqual(choose({ role: "rule", available: [] }), { wait: "implementer unavailable" });
+  assert.deepEqual(explore("b", { available: without("gemini", "opencode") }), { wait: "gemini unavailable" });
 });
 
-const onReserve = { executor: "implementer", motivoDaTroca: "Gemini at the quota limit" };
+const onReserve = { executor: "implementer", switchReason: "Gemini at the quota limit" };
 
 test("recorded executor with room is kept, with its switch reason", () => {
-  for (const decisao of ["normal", "gemini-no-limite", null]) {
-    assert.deepEqual(choose({ decisao, gravado: onReserve }), onReserve);
+  for (const decision of ["normal", "gemini-at-limit", null]) {
+    assert.deepEqual(choose({ decision, stored: onReserve }), onReserve);
   }
-  const onOpencode = { executor: "opencode", motivoDaTroca: "Gemini at the quota limit" };
-  assert.deepEqual(explore("a", { decisao: "claude-no-limite", gravado: onOpencode }), onOpencode);
+  const onOpencode = { executor: "opencode", switchReason: "Gemini at the quota limit" };
+  assert.deepEqual(explore("a", { decision: "claude-at-limit", stored: onOpencode }), onOpencode);
 });
 
 test("recorded executor without room: the normal choice applies", () => {
-  assert.deepEqual(choose({ decisao: "claude-no-limite", gravado: onReserve }), { executor: "gemini", motivoDaTroca: null });
-  const onGemini = { executor: "gemini", motivoDaTroca: null };
-  assert.deepEqual(choose({ decisao: "gemini-no-limite", gravado: onGemini }), onReserve);
+  assert.deepEqual(choose({ decision: "claude-at-limit", stored: onReserve }), { executor: "gemini", switchReason: null });
+  const onGemini = { executor: "gemini", switchReason: null };
+  assert.deepEqual(choose({ decision: "gemini-at-limit", stored: onGemini }), onReserve);
 });
 
 test("recorded executor unavailable: the normal choice applies", () => {
-  assert.deepEqual(choose({ disponiveis: without("implementer"), gravado: onReserve }), {
+  assert.deepEqual(choose({ available: without("implementer"), stored: onReserve }), {
     executor: "gemini",
-    motivoDaTroca: null,
+    switchReason: null,
   });
 });
 
 test("recorded executor does not override the quota wait", () => {
-  const gravado = { executor: "gemini", motivoDaTroca: null };
-  assert.ok(choose({ revisar: true, decisao: "claude-no-limite", gravado }).espera);
-  assert.ok(explore("b", { decisao: "os-dois-no-limite", gravado: { executor: "opencode", motivoDaTroca: null } }).espera);
+  const stored = { executor: "gemini", switchReason: null };
+  assert.ok(choose({ review: true, decision: "claude-at-limit", stored }).wait);
+  assert.ok(explore("b", { decision: "both-at-limit", stored: { executor: "opencode", switchReason: null } }).wait);
 });
 
-test("recorded executor the role does not admit is ignored: regra never switches", () => {
-  const gravado = { executor: "gemini", motivoDaTroca: null };
-  assert.deepEqual(choose({ papel: "regra", gravado }), { executor: "implementer", motivoDaTroca: null });
-  assert.ok(choose({ papel: "regra", decisao: "claude-no-limite", gravado }).espera);
+test("recorded executor the role does not admit is ignored: rule never switches", () => {
+  const stored = { executor: "gemini", switchReason: null };
+  assert.deepEqual(choose({ role: "rule", stored }), { executor: "implementer", switchReason: null });
+  assert.ok(choose({ role: "rule", decision: "claude-at-limit", stored }).wait);
 });

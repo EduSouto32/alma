@@ -19,55 +19,55 @@ The values are **examples**. If the project already has motion tokens, those app
 
 | name | value | use |
 |---|---|---|
-| `--mov-duracao-micro` | 80ms | intent delay (tooltip), uncheck, fade under reduced motion |
-| `--mov-duracao-rapida` | 150ms | closing menu/modal/notification, hover, text/icon swap, tooltip appearing |
-| `--mov-duracao-base` | 250ms | opening menu/modal, closing drawer, tabs, accordion, page transition, text reveal |
-| `--mov-duracao-lenta` | 400ms | opening drawer, notification entering, revealing skeleton content |
-| `--mov-duracao-enfase` | 500ms | emphasis moment (success, badge, event number) |
+| `--mov-duration-micro` | 80ms | intent delay (tooltip), uncheck, fade under reduced motion |
+| `--mov-duration-fast` | 150ms | closing menu/modal/notification, hover, text/icon swap, tooltip appearing |
+| `--mov-duration-base` | 250ms | opening menu/modal, closing drawer, tabs, accordion, page transition, text reveal |
+| `--mov-duration-slow` | 400ms | opening drawer, notification entering, revealing skeleton content |
+| `--mov-duration-emphasis` | 500ms | emphasis moment (success, badge, event number) |
 | `--mov-stagger` | 40ms | per-item delay in a cascade |
-| `--mov-ease-suave` | cubic-bezier(0.22, 1, 0.36, 1) | opening surfaces, drawer in both directions, slide, hover |
-| `--mov-ease-padrao` | ease-in-out | closing menu/modal, icon/text swap, reveal |
-| `--mov-ease-saida` | ease-out | tooltip |
-| `--mov-ease-mola` | cubic-bezier(0.34, 1.36, 0.64, 1) | landing with overshoot: badge, event number, toggle thumb |
-| `--mov-distancia-curta` | 4px | text, digit, tooltip, badge, shake |
-| `--mov-distancia-base` | 8px | event number, notification exit |
-| `--mov-distancia-media` | 12px | page transition, notification entry, text reveal |
-| `--mov-escala-abertura` | 0.96 | initial scale of menu, modal and result block |
+| `--mov-ease-soft` | cubic-bezier(0.22, 1, 0.36, 1) | opening surfaces, drawer in both directions, slide, hover |
+| `--mov-ease-standard` | ease-in-out | closing menu/modal, icon/text swap, reveal |
+| `--mov-ease-exit` | ease-out | tooltip |
+| `--mov-ease-spring` | cubic-bezier(0.34, 1.36, 0.64, 1) | landing with overshoot: badge, event number, toggle thumb |
+| `--mov-distance-short` | 4px | text, digit, tooltip, badge, shake |
+| `--mov-distance-base` | 8px | event number, notification exit |
+| `--mov-distance-medium` | 12px | page transition, notification entry, text reveal |
+| `--mov-scale-open` | 0.96 | initial scale of menu, modal and result block |
 | `--mov-blur` | 2px | swap blur (text, icon, skeleton, notification) |
 
 The references also use the colors below, only so the snippet works on its own: replace them with the project's. The full block, with the helper class the skeleton and number use:
 
 ```css
 :root {
-  --mov-duracao-micro: 80ms;
-  --mov-duracao-rapida: 150ms;
-  --mov-duracao-base: 250ms;
-  --mov-duracao-lenta: 400ms;
-  --mov-duracao-enfase: 500ms;
+  --mov-duration-micro: 80ms;
+  --mov-duration-fast: 150ms;
+  --mov-duration-base: 250ms;
+  --mov-duration-slow: 400ms;
+  --mov-duration-emphasis: 500ms;
   --mov-stagger: 40ms;
-  --mov-ease-suave: cubic-bezier(0.22, 1, 0.36, 1);
-  --mov-ease-padrao: ease-in-out;
-  --mov-ease-saida: ease-out;
-  --mov-ease-mola: cubic-bezier(0.34, 1.36, 0.64, 1);
-  --mov-distancia-curta: 4px;
-  --mov-distancia-base: 8px;
-  --mov-distancia-media: 12px;
-  --mov-escala-abertura: 0.96;
+  --mov-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --mov-ease-standard: ease-in-out;
+  --mov-ease-exit: ease-out;
+  --mov-ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --mov-distance-short: 4px;
+  --mov-distance-base: 8px;
+  --mov-distance-medium: 12px;
+  --mov-scale-open: 0.96;
   --mov-blur: 2px;
 
-  --cor-superficie: #1c1c1f;
-  --cor-fundo-escurecido: rgb(0 0 0 / 0.6);
-  --cor-esqueleto: #3a3a40;
-  --cor-borda: #85858f;
-  --cor-acento: #8ab4ff;
-  --cor-sobre-acento: #0b1220;
-  --cor-erro: #ff7b7f;
-  --cor-trilho-desligado: #6b6b76;
-  --cor-trilho-ligado: #2f6fe0;
-  --cor-polegar: #ffffff;
+  --color-surface: #1c1c1f;
+  --color-backdrop: rgb(0 0 0 / 0.6);
+  --color-skeleton: #3a3a40;
+  --color-border: #85858f;
+  --color-accent: #8ab4ff;
+  --color-on-accent: #0b1220;
+  --color-error: #ff7b7f;
+  --color-track-off: #6b6b76;
+  --color-track-on: #2f6fe0;
+  --color-thumb: #ffffff;
 }
 
-.so-leitor {
+.sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -81,18 +81,18 @@ The references also use the colors below, only so the snippet works on its own: 
 
 The right value is not the one nearest a number; it is the one that fits **what the motion does**.
 
-- **Open slowly, close fast.** Opening explains; closing clears the way. Menu and modal: `--mov-duracao-base` and `--mov-duracao-rapida`. Drawer: `--mov-duracao-lenta` and `--mov-duracao-base`. Notification: `--mov-duracao-lenta` and `--mov-duracao-rapida`.
-- **Symmetric motions stay symmetric.** A reversible motion uses the same duration and curve in both directions: page transition, tabs and accordion in `--mov-duracao-base`; icon swap, text swap and toggle in `--mov-duracao-rapida`.
-- **Overshoot only on landing.** `--mov-ease-mola` is for what arrives and settles: badge, event number, toggle thumb. Never when closing or disappearing: it wobbles and looks like a toy.
-- **Hover: direct in, soft out.** Enter in `--mov-duracao-rapida`; leave in `--mov-duracao-base`, so it settles instead of cutting. Both directions use `--mov-ease-suave`, never a spring. The duration that applies is the one of the arriving state:
+- **Open slowly, close fast.** Opening explains; closing clears the way. Menu and modal: `--mov-duration-base` and `--mov-duration-fast`. Drawer: `--mov-duration-slow` and `--mov-duration-base`. Notification: `--mov-duration-slow` and `--mov-duration-fast`.
+- **Symmetric motions stay symmetric.** A reversible motion uses the same duration and curve in both directions: page transition, tabs and accordion in `--mov-duration-base`; icon swap, text swap and toggle in `--mov-duration-fast`.
+- **Overshoot only on landing.** `--mov-ease-spring` is for what arrives and settles: badge, event number, toggle thumb. Never when closing or disappearing: it wobbles and looks like a toy.
+- **Hover: direct in, soft out.** Enter in `--mov-duration-fast`; leave in `--mov-duration-base`, so it settles instead of cutting. Both directions use `--mov-ease-soft`, never a spring. The duration that applies is the one of the arriving state:
 
 ```css
-.cartao { transition: background-color var(--mov-duracao-base) var(--mov-ease-suave); }
-.cartao:hover { background-color: var(--cor-superficie); transition-duration: var(--mov-duracao-rapida); }
+.card { transition: background-color var(--mov-duration-base) var(--mov-ease-soft); }
+.card:hover { background-color: var(--color-surface); transition-duration: var(--mov-duration-fast); }
 ```
 
 - **Contained stagger.** `--mov-stagger` per item, with the total (delay × items) under ~300ms, or the last one looks late. In long lists, limit how many items stagger.
-- **Delay only with a reason.** Filter an accidental trigger (`--mov-duracao-micro` on tooltip) or chain two moments. If it feels slow, shorten the duration. Never delay closing or the hover exit.
+- **Delay only with a reason.** Filter an accidental trigger (`--mov-duration-micro` on tooltip) or chain two moments. If it feels slow, shorten the duration. Never delay closing or the hover exit.
 - **Distance follows frequency.** The more often a motion happens, the shorter its distance. Above ~40px, only drawers and panels.
 
 ## 4. Springs, gestures and interruption
@@ -101,18 +101,18 @@ What the person grabs, drags or flicks (drawer, sheet, pull to refresh, swipe) b
 
 - **While dragging, 1:1.** `transform` equal to the pointer delta, with `transition: none`: easing during the drag makes the screen feel like it resists.
 - **On release, decide by speed and distance.** A flick decides, in the direction it went; without a flick, the distance already travelled decides.
-- **The spring starts from the current value and velocity.** Use the spring from the project's animation library, with *response* (time to settle) of about 0.32s and *damping* 1, no bounce; below 1 only when there was a flick. `--mov-ease-mola` and `linear()` only approximate a spring: interrupted, they restart at zero velocity.
+- **The spring starts from the current value and velocity.** Use the spring from the project's animation library, with *response* (time to settle) of about 0.32s and *damping* 1, no bounce; below 1 only when there was a flick. `--mov-ease-spring` and `linear()` only approximate a spring: interrupted, they restart at zero velocity.
 - **Interruptible.** Touched mid-flight, the surface follows the finger again from where it is. A CSS transition already starts from the computed value; in JS, read `getComputedStyle` before cancelling the animation.
 - **With a non-drag alternative.** Every gesture has a button or key that does the same (WCAG 2.5.7).
 
 ```js
-const VELOCIDADE_DE_ARREMESSO = 0.5; // px/ms
-const PROGRESSO_QUE_CONCLUI = 0.35;  // fraction of the total distance
+const FLING_VELOCITY = 0.5; // px/ms
+const COMPLETING_PROGRESS = 0.35;  // fraction of the total distance
 
 /** velocity > 0 goes toward completing; < 0, toward reverting. */
-function concluiGesto({ velocidade, progresso }) {
-  if (Math.abs(velocidade) >= VELOCIDADE_DE_ARREMESSO) return velocidade > 0;
-  return progresso >= PROGRESSO_QUE_CONCLUI;
+function completesGesture({ velocity, progress }) {
+  if (Math.abs(velocity) >= FLING_VELOCITY) return velocity > 0;
+  return progress >= COMPLETING_PROGRESS;
 }
 ```
 
@@ -126,12 +126,12 @@ The direction of motion tells where something came from and where it went. Three
 
 **FLIP** moves an element between two places in the layout (reordering a list, grid → list) without animating `width`, `height`, `top` or `left`, which reflow the page: measure the old position, apply the new layout, measure again, put the element back at the old place with `transform`, and transition `transform` to zero.
 
-**Intensity per surface.** Frequent use is productive: `--mov-duracao-rapida` or `--mov-duracao-base`, with no overshoot or cascade. A rare moment (success, first time) can be expressive: `--mov-duracao-enfase`, cascade. If everything is emphasis, nothing is.
+**Intensity per surface.** Frequent use is productive: `--mov-duration-fast` or `--mov-duration-base`, with no overshoot or cascade. A rare moment (success, first time) can be expressive: `--mov-duration-emphasis`, cascade. If everything is emphasis, nothing is.
 
 ## 6. Motion accessibility
 
-- **`prefers-reduced-motion: reduce` replaces the motion, it does not just speed it up.** Slide, scale, blur and spring become a short fade (up to `--mov-duracao-rapida`) or an instant swap. A displacement that is the state itself, like the toggle thumb, stays, short and without a spring. Apply this in JS too (`matchMedia`).
-- **The reduced-motion rule must win.** `@media` adds no specificity: its selector repeats the state attribute it overrides (`.x[data-estado]`, not `.x`). Check with the preference on, in each state.
+- **`prefers-reduced-motion: reduce` replaces the motion, it does not just speed it up.** Slide, scale, blur and spring become a short fade (up to `--mov-duration-fast`) or an instant swap. A displacement that is the state itself, like the toggle thumb, stays, short and without a spring. Apply this in JS too (`matchMedia`).
+- **The reduced-motion rule must win.** `@media` adds no specificity: its selector repeats the state attribute it overrides (`.x[data-state]`, not `.x`). Check with the preference on, in each state.
 - **Anything that moves on its own for more than 5s** (carousel, marquee, feed) has a visible pause control, even for people who did not ask for less motion (WCAG 2.2.2).
 - **Motion never carries information alone.** Pair it with focus, text or `aria-live`.
 - **Never block input.** The new surface accepts focus and clicks as soon as it appears, not on the last frame. Only exception: a click on the region captured by a View Transition, which the browser holds until the end (reference 17).

@@ -9,19 +9,19 @@ When content is still loading and you already know its shape: reserve the exact 
 The state lives on the container that represents the loadable region, not on the skeleton:
 
 ```html
-<p class="so-leitor" role="status">Carregando pedidos</p>
-<section class="regiao" data-estado="carregando" aria-busy="true">
-  <ul class="esqueleto" aria-hidden="true">
-    <li class="item-esqueleto"><span class="linha" style="width: 60%"></span></li>
-    <li class="item-esqueleto"><span class="linha" style="width: 45%"></span></li>
+<p class="sr-only" role="status">Loading orders</p>
+<section class="region" data-state="loading" aria-busy="true">
+  <ul class="skeleton" aria-hidden="true">
+    <li class="skeleton-item"><span class="line" style="width: 60%"></span></li>
+    <li class="skeleton-item"><span class="line" style="width: 45%"></span></li>
   </ul>
-  <div class="conteudo"></div>
+  <div class="content"></div>
 </section>
 ```
 
-- `data-estado` is `carregando` (loading), `pronto` (ready), `vazio` (empty) or `erro` (error); it is the single source of what to render.
-- `.conteudo` receives what the state asks for: the data, the empty state with the next step, or the error with "try again". All three take the skeleton off the stage the same way.
-- `aria-busy="true"` only while `data-estado="carregando"`; in any other state, remove it.
+- `data-state` is `loading` (loading), `done` (ready), `empty` (empty) or `error` (error); it is the single source of what to render.
+- `.content` receives what the state asks for: the data, the empty state with the next step, or the error with "try again". All three take the skeleton off the stage the same way.
+- `aria-busy="true"` only while `data-state="loading"`; in any other state, remove it.
 - The announcement lives in a `role="status"` outside the region: inside it, `aria-busy` may hold it back and the reader would read the whole content.
 - The skeleton is `aria-hidden="true"`: it is decoration; the screen reader hears the announcement, not each block.
 - The skeleton mirrors the real content's grid: same row heights, same column widths, same `gap`. If the content has three 180px cards, the skeleton has three 180px blocks on the same grid.
@@ -32,49 +32,49 @@ The state lives on the container that represents the loadable region, not on the
 The pulse is soft and continuous, never flickering, and it stops as soon as the wait ends, whether successfully or not:
 
 ```css
-.esqueleto { list-style: none; margin: 0; padding: 0; }
-.esqueleto .linha {
+.skeleton { list-style: none; margin: 0; padding: 0; }
+.skeleton .line {
   display: block;
   height: 1lh;
   border-radius: 4px;
-  background: var(--cor-esqueleto);
+  background: var(--color-skeleton);
 }
-.item-esqueleto {
-  animation: esqueleto-pulso var(--mov-duracao-lenta) linear infinite alternate;
+.skeleton-item {
+  animation: skeleton-pulse var(--mov-duration-slow) linear infinite alternate;
 }
-.regiao:not([data-estado="carregando"]) .item-esqueleto { animation-play-state: paused; }
-@keyframes esqueleto-pulso {
+.region:not([data-state="loading"]) .skeleton-item { animation-play-state: paused; }
+@keyframes skeleton-pulse {
   from { opacity: 0.55; }
   to   { opacity: 1; }
 }
 ```
 
-- Pulse by opacity, at the `--mov-duracao-lenta` rhythm; no shimmer bar sliding across unless the product asks for it.
+- Pulse by opacity, at the `--mov-duration-slow` rhythm; no shimmer bar sliding across unless the product asks for it.
 - The reveal is a cross-fade with a light blur on exit; skeleton and content share the same grid cell, so the box does not change height:
 
 ```css
-.regiao { display: grid; }
-.regiao > * { grid-area: 1 / 1; min-width: 0; }
-.regiao .esqueleto,
-.regiao .conteudo {
-  transition: opacity var(--mov-duracao-lenta) var(--mov-ease-padrao),
-              filter var(--mov-duracao-lenta) var(--mov-ease-padrao);
+.region { display: grid; }
+.region > * { grid-area: 1 / 1; min-width: 0; }
+.region .skeleton,
+.region .content {
+  transition: opacity var(--mov-duration-slow) var(--mov-ease-standard),
+              filter var(--mov-duration-slow) var(--mov-ease-standard);
 }
-.regiao[data-estado="carregando"] .conteudo { opacity: 0; visibility: hidden; }
-.regiao:not([data-estado="carregando"]) .esqueleto {
+.region[data-state="loading"] .content { opacity: 0; visibility: hidden; }
+.region:not([data-state="loading"]) .skeleton {
   opacity: 0;
   visibility: hidden;
   filter: blur(var(--mov-blur));
-  transition: opacity var(--mov-duracao-lenta) var(--mov-ease-padrao),
-              filter var(--mov-duracao-lenta) var(--mov-ease-padrao),
-              visibility 0s var(--mov-duracao-lenta);
+  transition: opacity var(--mov-duration-slow) var(--mov-ease-standard),
+              filter var(--mov-duration-slow) var(--mov-ease-standard),
+              visibility 0s var(--mov-duration-slow);
 }
 ```
 
 - The swap is opacity and blur, never height.
-- The optical offset of the entry, if any, is at most `--mov-distancia-curta`, and only within the reserved box.
+- The optical offset of the entry, if any, is at most `--mov-distance-short`, and only within the reserved box.
 - When the data arrives and the real height is larger than the reserved one, accept the growth once, contained; the skeleton should have been sized to err upward, not downward.
-- In `erro` and `vazio`, the same rule as `pronto` applies: the skeleton never survives them.
+- In `error` and `empty`, the same rule as `done` applies: the skeleton never survives them.
 
 ## Don't
 
@@ -87,18 +87,18 @@ The pulse is soft and continuous, never flickering, and it stops as soon as the 
 
 ## Accessibility
 
-- The screen reader says "Carregando pedidos" and then the result ("12 orders", "Could not load"), never the skeleton.
+- The screen reader says "Loading orders" and then the result ("12 orders", "Could not load"), never the skeleton.
 - In `prefers-reduced-motion: reduce`, no pulse (static skeleton) and reveal by opacity only, no blur and no displacement:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .item-esqueleto { animation: none; opacity: 0.7; }
-  .regiao[data-estado] .conteudo { transition: opacity var(--mov-duracao-rapida) linear; }
-  .regiao[data-estado] .esqueleto {
+  .skeleton-item { animation: none; opacity: 0.7; }
+  .region[data-state] .content { transition: opacity var(--mov-duration-fast) linear; }
+  .region[data-state] .skeleton {
     filter: none;
-    transition: opacity var(--mov-duracao-rapida) linear, visibility 0s var(--mov-duracao-rapida);
+    transition: opacity var(--mov-duration-fast) linear, visibility 0s var(--mov-duration-fast);
   }
-  .regiao[data-estado="carregando"] .esqueleto { transition: none; }
+  .region[data-state="loading"] .skeleton { transition: none; }
 }
 ```
 

@@ -1,14 +1,14 @@
 // Promotion failure after it started (red check, hook, commit, interruption, infrastructure): exit code 1.
 // `stash` is the SHA of the state saved before undoing, when there was something to save.
-// `arvoreSuja` says the owner's tree may have promotion changes that were not undone.
+// `dirtyTree` says the owner's tree may have promotion changes that were not undone.
 
 export class PromotionFailure extends Error {
-  /** @param {string} message  @param {{ stash?: string | null, arvoreSuja?: boolean, interrompida?: boolean, cause?: unknown }} [options] */
-  constructor(message, { stash = null, arvoreSuja = false, interrompida = false, cause } = {}) {
+  /** @param {string} message  @param {{ stash?: string | null, dirtyTree?: boolean, interrupted?: boolean, cause?: unknown }} [options] */
+  constructor(message, { stash = null, dirtyTree = false, interrupted = false, cause } = {}) {
     super(message, { cause });
     this.name = "PromotionFailure";
     this.stash = stash;
-    this.arvoreSuja = arvoreSuja;
-    this.interrompida = interrompida;
+    this.dirtyTree = dirtyTree;
+    this.interrupted = interrupted;
   }
 }

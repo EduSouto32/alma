@@ -7,17 +7,17 @@ function fitText(text, limit) {
   return inOneLine.length <= limit ? inOneLine : `${inOneLine.slice(0, limit - 1)}…`;
 }
 
-/** @param {{ veredito: string, achados: object[], naoConferido: string }} review */
-export function normalizeReview({ veredito, achados, naoConferido }) {
+/** @param {{ verdict: string, findings: object[], notChecked: string }} review */
+export function normalizeReview({ verdict, findings, notChecked }) {
   return {
-    veredito,
-    achados: achados.map((a) => ({
-      arquivo: fitText(a.arquivo, TEXT_LIMITS.arquivo),
-      linha: a.linha,
-      defeito: fitText(a.defeito, TEXT_LIMITS.defeito),
-      correcao: fitText(a.correcao, TEXT_LIMITS.correcao),
-      bloqueia: a.bloqueia,
+    verdict,
+    findings: findings.map((a) => ({
+      file: fitText(a.file, TEXT_LIMITS.file),
+      line: a.line,
+      defect: fitText(a.defect, TEXT_LIMITS.defect),
+      fix: fitText(a.fix, TEXT_LIMITS.fix),
+      blocks: a.blocks,
     })),
-    naoConferido: fitText(naoConferido, TEXT_LIMITS.naoConferido),
+    notChecked: fitText(notChecked, TEXT_LIMITS.notChecked),
   };
 }

@@ -14,8 +14,8 @@ export class AdapterTimeoutError extends AdapterError {
   constructor(cli, deadlineInMs, log) {
     super(`the ${cli} exceeded the time limit of ${deadlineInMs} ms and was stopped; log at ${log}`);
     this.cli = cli;
-    this.prazoEmMs = deadlineInMs;
-    this.registro = log;
+    this.timeoutMs = deadlineInMs;
+    this.logFile = log;
   }
 }
 
@@ -24,8 +24,8 @@ export class AdapterOutputError extends AdapterError {
   constructor(cli, code, log) {
     super(`the ${cli} exited with code ${code}; log at ${log}`);
     this.cli = cli;
-    this.codigo = code;
-    this.registro = log;
+    this.code = code;
+    this.logFile = log;
   }
 }
 
@@ -34,8 +34,8 @@ export class AdapterResponseError extends AdapterError {
   constructor(cli, reason, log) {
     super(`invalid response from the ${cli}: ${reason}; log at ${log}`);
     this.cli = cli;
-    this.motivo = reason;
-    this.registro = log;
+    this.reason = reason;
+    this.logFile = log;
   }
 }
 
@@ -44,8 +44,8 @@ export class AdapterPromptTooLargeError extends AdapterError {
   constructor(cli, size, cap) {
     super(`the ${cli} command line would have ${size} characters and the limit is ${cap}; shorten the task or split the part`);
     this.cli = cli;
-    this.tamanho = size;
-    this.teto = cap;
+    this.size = size;
+    this.cap = cap;
   }
 }
 
@@ -54,7 +54,7 @@ export class AdapterRecordInsideFolderError extends AdapterError {
   constructor(cli, log, folder) {
     super(`the record ${log} must be outside the part folder ${folder}`);
     this.cli = cli;
-    this.registro = log;
-    this.pasta = folder;
+    this.logFile = log;
+    this.folder = folder;
   }
 }

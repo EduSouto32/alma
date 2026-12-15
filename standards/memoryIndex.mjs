@@ -24,14 +24,14 @@ export function mergeIndex(current, arrived) {
 
 /**
  * Appends to the index the line of a file that arrived as a conflict: the line of the original with the link replaced and
- * " (conflito)" at the end (the description is reused); without a line for the original, a simple line. Pure function.
+ * " (conflict)" at the end (the description is reused); without a line for the original, a simple line. Pure function.
  * @param {string} index  @param {string} original the path of the original in the index  @param {string} conflict
  */
 export function withConflictLine(index, original, conflict) {
   const target = `(${original})`;
   const originalLine = index.split(/\r?\n/).find((line) => line.includes(target));
   const newLine = originalLine
-    ? `${originalLine.trimEnd().replace(target, `(${conflict})`)} (conflito)`
-    : `- [${conflict}](${conflict}) (conflito)`;
+    ? `${originalLine.trimEnd().replace(target, `(${conflict})`)} (conflict)`
+    : `- [${conflict}](${conflict}) (conflict)`;
   return mergeIndex(index, newLine);
 }

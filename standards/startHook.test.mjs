@@ -8,8 +8,8 @@ const FROM_ORCA = { hooks: [{ type: "command", command: "C:\\WINDOWS\\System32\\
 
 test("replaces the hook that points to another folder and keeps the Orca ones", () => {
   const before = withStartHook({ hooks: { SessionStart: [FROM_ORCA] } }, SCRIPT).settings;
-  const { settings, mudou } = withStartHook(before, IN_SOUL_AGENTS);
-  assert.equal(mudou, true);
+  const { settings, changed } = withStartHook(before, IN_SOUL_AGENTS);
+  assert.equal(changed, true);
   assert.deepEqual(settings.hooks.SessionStart[0], FROM_ORCA);
   assert.equal(settings.hooks.SessionStart.length, 2);
   assert.deepEqual(settings.hooks.SessionStart[1].hooks[0].args, ["C:/Users/User/soul-agents/standards/sync.mjs"]);
@@ -24,18 +24,18 @@ test("one of our hooks inside another's group leaves without taking the other's"
 
 test("a hook from an old version (padroes/sincronizar.mjs) is replaced, not duplicated", () => {
   const old = { hooks: { SessionStart: [FROM_ORCA, { hooks: [{ type: "command", command: "node", args: ["C:/Users/User/alma/padroes/sincronizar.mjs"] }] }] } };
-  const { settings, mudou } = withStartHook(old, IN_SOUL_AGENTS);
-  assert.equal(mudou, true);
+  const { settings, changed } = withStartHook(old, IN_SOUL_AGENTS);
+  assert.equal(changed, true);
   assert.equal(settings.hooks.SessionStart.length, 2);
   assert.deepEqual(settings.hooks.SessionStart[1].hooks[0].args, ["C:/Users/User/soul-agents/standards/sync.mjs"]);
 });
 
 test("adds the hook without removing the Orca ones or the other keys", () => {
-  const { settings, mudou } = withStartHook(
+  const { settings, changed } = withStartHook(
     { model: "opus", hooks: { SessionStart: [FROM_ORCA], Stop: [FROM_ORCA] } },
     SCRIPT,
   );
-  assert.equal(mudou, true);
+  assert.equal(changed, true);
   assert.equal(settings.model, "opus");
   assert.deepEqual(settings.hooks.Stop, [FROM_ORCA]);
   assert.equal(settings.hooks.SessionStart.length, 2);
@@ -45,8 +45,8 @@ test("adds the hook without removing the Orca ones or the other keys", () => {
 
 test("does not duplicate when the hook is already there", () => {
   const once = withStartHook({}, SCRIPT).settings;
-  const { settings, mudou } = withStartHook(once, SCRIPT);
-  assert.equal(mudou, false);
+  const { settings, changed } = withStartHook(once, SCRIPT);
+  assert.equal(changed, false);
   assert.equal(settings.hooks.SessionStart.length, 1);
 });
 

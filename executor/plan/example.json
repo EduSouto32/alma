@@ -1,32 +1,32 @@
 {
-  "formato": 1,
-  "objetivo": "Customer order cancellation, with refund, in the back end and on the order screen.",
+  "format": 1,
+  "objective": "Customer order cancellation, with refund, in the back end and on the order screen.",
   "check": "npm test",
-  "partes": [
+  "parts": [
     {
-      "id": "onde-fica-o-pedido",
-      "papel": "explorar",
-      "tarefa": "Where does the order change state today, and who calls the payment refund? Return the files and the functions.",
-      "pronto": "The list of files and functions, with one line on the role of each."
+      "id": "where-is-the-order",
+      "role": "explore",
+      "task": "Where does the order change state today, and who calls the payment refund? Return the files and the functions.",
+      "done": "The list of files and functions, with one line on the role of each."
     },
     {
-      "id": "cancelar-pedido",
-      "papel": "regra",
-      "tarefa": "Use case CancelarPedido: only the order owner cancels, only before shipping, and the refund goes out only once.",
-      "pronto": "Command, handler and validator with boundary tests (shipped, already cancelled, another customer); check green.",
-      "arquivos": ["src/Pedidos/Commands/CancelarPedido/", "tests/Pedidos/CancelarPedido/"],
-      "partida": ["src/Pedidos/Commands/ConfirmarPedido/"],
-      "dependeDe": ["onde-fica-o-pedido"],
-      "revisar": true
+      "id": "cancel-order",
+      "role": "rule",
+      "task": "Use case CancelOrder: only the order owner cancels, only before shipping, and the refund goes out only once.",
+      "done": "Command, handler and validator with boundary tests (shipped, already cancelled, another customer); check green.",
+      "files": ["src/Requests/Commands/CancelOrder/", "tests/Requests/CancelOrder/"],
+      "startPaths": ["src/Requests/Commands/ConfirmOrder/"],
+      "dependsOn": ["where-is-the-order"],
+      "review": true
     },
     {
-      "id": "botao-cancelar",
-      "papel": "front",
-      "tarefa": "Cancel button on the order screen, calling POST /pedidos/{id}/cancelar, with loading, error and success states.",
-      "pronto": "Component and hook with tests; check green.",
-      "arquivos": ["web/src/features/pedidos/components/BotaoCancelar.tsx", "web/src/features/pedidos/hooks/useCancelarPedido.ts", "web/src/features/pedidos/__tests__/"],
-      "dependeDe": ["onde-fica-o-pedido"],
-      "revisar": true
+      "id": "cancel-button",
+      "role": "front",
+      "task": "Cancel button on the order screen, calling POST /requests/{id}/cancel, with loading, error and success states.",
+      "done": "Component and hook with tests; check green.",
+      "files": ["web/src/features/requests/components/CancelButton.tsx", "web/src/features/requests/hooks/useCancelOrder.ts", "web/src/features/requests/__tests__/"],
+      "dependsOn": ["where-is-the-order"],
+      "review": true
     }
   ]
 }

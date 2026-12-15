@@ -6,19 +6,19 @@ import { runGit } from "./runGit.mjs";
 const CONFLICT_EXIT_CODE = 1;
 
 /**
- * `branchDaParte` and `branchDaIntegracao` only name the sides in the conflict message.
+ * `partBranch` and `integrationBranch` only name the sides in the conflict message.
  * @param {typeof runGit} git
- * @param {{ raizDoRepo: string, integracao: string, parte: string, branchDaParte: string, branchDaIntegracao: string }} dados `integracao` and `parte` are commits
+ * @param {{ repoRoot: string, integration: string, part: string, partBranch: string, integrationBranch: string }} data `integration` and `part` are commits
  * @returns {Promise<string>} the merge's tree
  * @throws {MergeConflictError}
  */
-export async function mesclar(git, { raizDoRepo, integracao, parte, branchDaParte, branchDaIntegracao }) {
+export async function merge(git, { repoRoot, integration, part, partBranch, integrationBranch }) {
   try {
-    const output = await git(["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", integracao, parte], { cwd: raizDoRepo });
+    const output = await git(["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", integration, part], { cwd: repoRoot });
     return output.split("\0")[0];
   } catch (error) {
     if (!(error instanceof GitError) || error.cause?.code !== CONFLICT_EXIT_CODE) throw error;
     const [, ...files] = String(error.cause.stdout ?? "").split("\0").filter((field) => field !== "");
-    throw new MergeConflictError({ branchDaParte, branchDaIntegracao, arquivos: files });
+    throw new MergeConflictError({ partBranch, integrationBranch, files });
   }
 }

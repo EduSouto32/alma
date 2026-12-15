@@ -4,7 +4,7 @@ import { AGY_MODEL } from "./agyModels.mjs";
 import { AGY_MODE } from "./agyModes.mjs";
 
 test("reading runs on Hydrogen and implementation on Neon", () => {
-  assert.deepEqual(AGY_MODEL, { leitura: "gemini-4-hydrogen-high", implementacao: "gemini-4-neon-high" });
+  assert.deepEqual(AGY_MODEL, { read: "gemini-4-hydrogen-high", implement: "gemini-4-neon-high" });
 });
 
 test("every agy mode has a model", () => {

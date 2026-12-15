@@ -1,10 +1,10 @@
 // The fixed notice that opens every Claude prompt. Pure function. Unlike agy's: here the terminal exists and git works,
 // but only the check, as it is, and four ways of reading git are allowed.
 
-/** @param {{ temTerminal: boolean, check?: string }} input */
-export function buildClaudeNotice({ temTerminal, check }) {
+/** @param {{ hasTerminal: boolean, check?: string }} input */
+export function buildClaudeNotice({ hasTerminal, check }) {
   const rules = ["Rules for this run:"];
-  if (temTerminal) {
+  if (hasTerminal) {
     rules.push(
       check === undefined
         ? "only git status, git status --short, git diff and git diff HEAD; no other command."

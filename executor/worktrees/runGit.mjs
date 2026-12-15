@@ -16,25 +16,25 @@ const IDENTITY_VARIABLES = [
   "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_COMMITTER_DATE",
 ];
 
-/** `comIdentidadeDoDono` keeps GIT_AUTHOR_* and GIT_COMMITTER_*: the commit in the owner's tree uses the owner's identity. */
-export function gitEnvironment({ comIdentidadeDoDono = false } = {}) {
+/** `withOwnerIdentity` keeps GIT_AUTHOR_* and GIT_COMMITTER_*: the commit in the owner's tree uses the owner's identity. */
+export function gitEnvironment({ withOwnerIdentity = false } = {}) {
   const environment = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
   for (const name of GIT_REDIRECTING_VARIABLES) delete environment[name];
-  if (!comIdentidadeDoDono) for (const name of IDENTITY_VARIABLES) delete environment[name];
+  if (!withOwnerIdentity) for (const name of IDENTITY_VARIABLES) delete environment[name];
   return environment;
 }
 
 /**
  * @param {string[]} args
- * @param {{ cwd: string, prazoEmMs?: number }} opcoes
+ * @param {{ cwd: string, timeoutMs?: number }} options
  * @returns {Promise<string>} the standard output
  */
-export async function runGit(args, { cwd, prazoEmMs = SHORT_TIMEOUT_MS }) {
+export async function runGit(args, { cwd, timeoutMs = SHORT_TIMEOUT_MS }) {
   try {
     const { stdout } = await execute("git", args, {
       cwd,
       env: gitEnvironment(),
-      timeout: prazoEmMs,
+      timeout: timeoutMs,
       windowsHide: true,
       maxBuffer: 16 * 1024 * 1024,
     });

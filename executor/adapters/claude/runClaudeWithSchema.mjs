@@ -8,17 +8,17 @@ import { parseClaudeOutput } from "./parseClaudeOutput.mjs";
 import { buildClaudeArguments } from "./buildClaudeArguments.mjs";
 
 /**
- * @param {{ agente: import("../../agents/validateAgent.mjs").Agente, prompt: string, esquema: object, check?: string, caminhoDoPadrao: string }} request
- * @param {{ pasta: string, registro: string, prazoEmMs?: number, comando?: string, sinal?: AbortSignal, executarProcesso?: typeof runProcess }} options
- * @returns {Promise<{ structuredOutput: object, permissionDenials: object[], custoEmUsd: number | null }>}
+ * @param {{ agent: import("../../agents/validateAgent.mjs").Agent, prompt: string, schema: object, check?: string, standardPath: string }} request
+ * @param {{ folder: string, logFile: string, timeoutMs?: number, command?: string, signal?: AbortSignal, processRunner?: typeof runProcess }} options
+ * @returns {Promise<{ structuredOutput: object, permissionDenials: object[], costUsd: number | null }>}
  * @throws {import("../shared/adapterErrors.mjs").AdapterError} deadline, output, response, failure (is_error), large prompt, log inside the folder or invalid check
  */
 export async function runClaudeWithSchema(
-  { agente, prompt, esquema, check, caminhoDoPadrao },
-  { pasta, registro, prazoEmMs = READ_TIMEOUT_MS, comando = "claude", sinal, executarProcesso = runProcess },
+  { agent, prompt, schema, check, standardPath },
+  { folder, logFile, timeoutMs = READ_TIMEOUT_MS, command = "claude", signal, processRunner = runProcess },
 ) {
-  validateRecordOutsideFolder(registro, pasta, "claude");
-  const args = buildClaudeArguments({ agente, esquema, caminhoDoPadrao, check });
-  const output = await executarProcesso({ comando, argumentos: args, cwd: pasta, prazoEmMs, registro, entrada: prompt, sinal });
-  return parseClaudeOutput(output, { registro, prazoEmMs });
+  validateRecordOutsideFolder(logFile, folder, "claude");
+  const args = buildClaudeArguments({ agent, schema, standardPath, check });
+  const output = await processRunner({ command, args, cwd: folder, timeoutMs, logFile, input: prompt, signal });
+  return parseClaudeOutput(output, { logFile, timeoutMs });
 }

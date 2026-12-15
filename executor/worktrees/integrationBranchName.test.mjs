@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { WorktreeError } from "./worktreeError.mjs";
 import { integrationBranchName } from "./integrationBranchName.mjs";
 
-test("lives inside soul-agents/<execucao>/ so it does not conflict with the parts' branches", () => {
-  assert.equal(integrationBranchName("exec-1"), "soul-agents/exec-1/_integracao");
+test("lives inside soul-agents/<execution>/ so it does not conflict with the parts' branches", () => {
+  assert.equal(integrationBranchName("exec-1"), "soul-agents/exec-1/_integration");
 });
 
 test("never matches a part id", () => {

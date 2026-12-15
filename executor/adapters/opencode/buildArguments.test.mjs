@@ -20,7 +20,7 @@ test("builds the exact arguments with --pure, --format json, fixed private model
 });
 
 test("ignores any attempt to pass another model or mode and never uses --auto", () => {
-  const args = buildArguments({ prompt: promptBase, modelo: "opencode/nemotron-3.5-super-vl-free", modo: "publico" });
+  const args = buildArguments({ prompt: promptBase, model: "opencode/nemotron-3.5-super-vl-free", mode: "public" });
   assert.equal(args[args.indexOf("-m") + 1], PRIVATE_MODEL);
   assert.ok(!args.includes("--auto"));
   assert.ok(!args.includes("opencode/nemotron-3.5-super-vl-free"));
@@ -36,7 +36,7 @@ test("the line assembled at the exact cap passes; one character more is an Adapt
   assert.doesNotThrow(() => buildArguments({ prompt: promptAtCap }));
   assert.throws(
     () => buildArguments({ prompt: promptAtCap + "a" }),
-    (error) => error instanceof AdapterPromptTooLargeError && error.cli === "opencode" && error.tamanho === COMMAND_LINE_CAP + 1 && error.teto === COMMAND_LINE_CAP,
+    (error) => error instanceof AdapterPromptTooLargeError && error.cli === "opencode" && error.size === COMMAND_LINE_CAP + 1 && error.cap === COMMAND_LINE_CAP,
   );
 });
 

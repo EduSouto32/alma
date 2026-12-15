@@ -12,18 +12,18 @@ A surface that slides from an edge and shows content without hiding the context:
 ## Triggers (HTML and state)
 
 - `data-open="false|true"` on the container: the state drives the visuals; CSS does not animate from a loose class.
-- `data-lado="esquerda|direita|baixo"` (left|right|bottom) sets where it comes from; one attribute, all three sides in the same CSS.
+- `data-side="left|right|bottom"` sets where it comes from; one attribute, all three sides in the same CSS.
 - The trigger carries `aria-controls` and `aria-expanded`; on open, `aria-expanded="true"`.
 - While closed, the container is `inert`, so it receives no focus or reading; JS removes the attribute on open, before moving focus.
 - On open, focus goes to the title or the first field; on close, it returns to the trigger.
 - Esc closes, and so does a click on the darkened background when it exists; the close button is another explicit trigger.
 
 ```html
-<button type="button" aria-controls="gaveta-filtros" aria-expanded="false" aria-haspopup="dialog">Filtros</button>
+<button type="button" aria-controls="filters-drawer" aria-expanded="false" aria-haspopup="dialog">Filters</button>
 
-<aside id="gaveta-filtros" class="gaveta" role="dialog" aria-labelledby="titulo-filtros"
-       data-lado="direita" data-open="false" inert>
-  <h2 id="titulo-filtros" class="gaveta__titulo" tabindex="-1">Filtros</h2>
+<aside id="filters-drawer" class="drawer" role="dialog" aria-labelledby="filters-title"
+       data-side="right" data-open="false" inert>
+  <h2 id="filters-title" class="drawer__title" tabindex="-1">Filters</h2>
   ...
 </aside>
 ```
@@ -33,40 +33,40 @@ A surface that slides from an edge and shows content without hiding the context:
 Slide in from the edge with `transform`, close the same way, without animating layout.
 
 ```css
-.gaveta {
+.drawer {
   position: fixed;
   inset-block: 0;
   z-index: 50;
   width: min(420px, 92vw);
-  background: var(--cor-superficie);
+  background: var(--color-surface);
   opacity: 0;
   visibility: hidden;
   transition:
-    transform var(--mov-duracao-base) var(--mov-ease-suave),
-    opacity var(--mov-duracao-base) var(--mov-ease-suave),
-    visibility 0s linear var(--mov-duracao-base);
+    transform var(--mov-duration-base) var(--mov-ease-soft),
+    opacity var(--mov-duration-base) var(--mov-ease-soft),
+    visibility 0s linear var(--mov-duration-base);
 }
 
-.gaveta[data-lado="direita"] { inset-inline-end: 0; transform: translateX(100%); }
-.gaveta[data-lado="esquerda"] { inset-inline-start: 0; transform: translateX(-100%); }
-.gaveta[data-lado="baixo"] { inset-block: auto 0; inset-inline: 0; width: auto; transform: translateY(100%); }
+.drawer[data-side="right"] { inset-inline-end: 0; transform: translateX(100%); }
+.drawer[data-side="left"] { inset-inline-start: 0; transform: translateX(-100%); }
+.drawer[data-side="bottom"] { inset-block: auto 0; inset-inline: 0; width: auto; transform: translateY(100%); }
 
-.gaveta[data-open="true"] {
+.drawer[data-open="true"] {
   opacity: 1;
   visibility: visible;
   transform: translate(0, 0);
   transition:
-    transform var(--mov-duracao-lenta) var(--mov-ease-suave),
-    opacity var(--mov-duracao-lenta) var(--mov-ease-suave),
+    transform var(--mov-duration-slow) var(--mov-ease-soft),
+    opacity var(--mov-duration-slow) var(--mov-ease-soft),
     visibility 0s;
 }
 ```
 
 - The 100% movement is relative to the drawer itself: it does not need to know the screen width.
-- Open in `--mov-duracao-lenta` (400ms), close in `--mov-duracao-base` (250ms); a shorter exit feels more agile.
+- Open in `--mov-duration-slow` (400ms), close in `--mov-duration-base` (250ms); a shorter exit feels more agile.
 - `visibility` delayed by the same duration truly closes the state, including for keyboard and screen readers.
 - The background, when it blocks the screen, darkens with a short opacity, without sliding along; only the surface slides.
-- `--mov-distancia-media` serves inner content that enters later, never the whole drawer.
+- `--mov-distance-medium` serves inner content that enters later, never the whole drawer.
 
 ## Don't
 
@@ -86,12 +86,12 @@ Slide in from the edge with `transform`, close the same way, without animating l
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .gaveta[data-lado] {
+  .drawer[data-side] {
     transform: none;
-    transition: opacity var(--mov-duracao-rapida) linear, visibility 0s var(--mov-duracao-rapida);
+    transition: opacity var(--mov-duration-fast) linear, visibility 0s var(--mov-duration-fast);
   }
-  .gaveta[data-lado][data-open="true"] {
-    transition: opacity var(--mov-duracao-rapida) linear, visibility 0s;
+  .drawer[data-side][data-open="true"] {
+    transition: opacity var(--mov-duration-fast) linear, visibility 0s;
   }
 }
 ```

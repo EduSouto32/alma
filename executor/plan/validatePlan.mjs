@@ -2,7 +2,7 @@
 // Pure function: receives the plan already read from the JSON.
 
 import { invalidPathReason, pathsOverlap } from "./partPath.mjs";
-import { findCycle, antecessores, canRunTogether, planWaves } from "./planDependencies.mjs";
+import { findCycle, predecessors, canRunTogether, planWaves } from "./planDependencies.mjs";
 import { ROLES, roleExists } from "./roles.mjs";
 
 export const CURRENT_FORMAT = 1;
@@ -11,21 +11,21 @@ export const MAX_TASK_LINES = 15;
 /** "At most 3 starting paths." */
 export const MAX_START_PATHS = 3;
 
-const PLAN_FIELDS = ["formato", "objetivo", "check", "partes"];
-const PART_FIELDS = ["id", "papel", "tarefa", "pronto", "arquivos", "partida", "dependeDe", "revisar"];
+const PLAN_FIELDS = ["format", "objective", "check", "parts"];
+const PART_FIELDS = ["id", "role", "task", "done", "files", "startPaths", "dependsOn", "review"];
 const ID_FORMAT = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /**
  * @typedef {{
- *   id: string, papel: string, tarefa: string, pronto: string,
- *   arquivos?: string[], partida?: string[], dependeDe?: string[], revisar?: boolean
- * }} Parte
- * @typedef {{ formato: number, objetivo: string, check: string, partes: Parte[] }} Plano
+ *   id: string, role: string, task: string, done: string,
+ *   files?: string[], startPaths?: string[], dependsOn?: string[], review?: boolean
+ * }} Part
+ * @typedef {{ format: number, objective: string, check: string, parts: Part[] }} Plan
  */
 
 /**
  * @param {unknown} plan
- * @returns {{ valido: true, erros: [], ondas: string[][] } | { valido: false, erros: string[], ondas: null }}
+ * @returns {{ valid: true, errors: [], waves: string[][] } | { valid: false, errors: string[], waves: null }}
  */
 export function validatePlan(plan) {
   const errors = [];
@@ -33,37 +33,37 @@ export function validatePlan(plan) {
   if (!isObject(plan)) return invalid(["the plan must be a JSON object"]);
 
   errors.push(...unknownFields(plan, PLAN_FIELDS, "plan"));
-  if (plan.formato !== CURRENT_FORMAT) {
-    errors.push(`plan.formato: expected ${CURRENT_FORMAT}, got ${JSON.stringify(plan.formato)}`);
+  if (plan.format !== CURRENT_FORMAT) {
+    errors.push(`plan.format: expected ${CURRENT_FORMAT}, got ${JSON.stringify(plan.format)}`);
   }
-  if (!hasText(plan.objetivo)) errors.push("plan.objetivo: write the goal of the delivery");
+  if (!hasText(plan.objective)) errors.push("plan.objective: write the goal of the delivery");
   if (!hasText(plan.check)) errors.push("plan.check: state the project's check command (what CI would run)");
 
-  if (!Array.isArray(plan.partes) || plan.partes.length === 0) {
-    errors.push("plan.partes: the plan needs at least one part");
+  if (!Array.isArray(plan.parts) || plan.parts.length === 0) {
+    errors.push("plan.parts: the plan needs at least one part");
     return invalid(errors);
   }
 
-  plan.partes.forEach((part, index) => errors.push(...partErrors(part, index)));
-  errors.push(...repeatedIds(plan.partes));
+  plan.parts.forEach((part, index) => errors.push(...partErrors(part, index)));
+  errors.push(...repeatedIds(plan.parts));
   if (errors.length > 0) return invalid(errors);
 
   // From here on, every part has a valid shape and a unique id.
-  const parts = plan.partes.map((part) => ({ ...part, dependeDe: part.dependeDe ?? [], arquivos: part.arquivos ?? [] }));
+  const parts = plan.parts.map((part) => ({ ...part, dependsOn: part.dependsOn ?? [], files: part.files ?? [] }));
   errors.push(...missingDependencies(parts));
   if (errors.length > 0) return invalid(errors);
 
   const cycle = findCycle(parts);
-  if (cycle) return invalid([`dependeDe forms a cycle: ${cycle.join(" → ")}`]);
+  if (cycle) return invalid([`dependsOn forms a cycle: ${cycle.join(" → ")}`]);
 
   errors.push(...filesSplitAcrossParallelParts(parts));
   if (errors.length > 0) return invalid(errors);
 
-  return { valido: true, erros: [], ondas: planWaves(parts) };
+  return { valid: true, errors: [], waves: planWaves(parts) };
 }
 
 function partErrors(part, index) {
-  const where = `partes[${index}]`;
+  const where = `parts[${index}]`;
   if (!isObject(part)) return [`${where}: each part must be an object`];
 
   const name = typeof part.id === "string" ? `part "${part.id}"` : where;
@@ -73,59 +73,59 @@ function partErrors(part, index) {
     errors.push(`${where}.id: use lowercase letters, numbers and hyphens (e.g. "order-domain")`);
   }
 
-  if (!roleExists(part.papel)) {
-    errors.push(`${name}.papel: ${JSON.stringify(part.papel)} does not exist; use ${Object.keys(ROLES).join(", ")}`);
+  if (!roleExists(part.role)) {
+    errors.push(`${name}.role: ${JSON.stringify(part.role)} does not exist; use ${Object.keys(ROLES).join(", ")}`);
   }
 
-  if (!hasText(part.tarefa)) {
-    errors.push(`${name}.tarefa: write the task`);
+  if (!hasText(part.task)) {
+    errors.push(`${name}.task: write the task`);
   } else {
-    const lines = part.tarefa.trim().split(/\r?\n/).length;
+    const lines = part.task.trim().split(/\r?\n/).length;
     if (lines > MAX_TASK_LINES) {
-      errors.push(`${name}.tarefa: ${lines} lines; the task goes up to ${MAX_TASK_LINES}, and the agent finds the rest in the code`);
+      errors.push(`${name}.task: ${lines} lines; the task goes up to ${MAX_TASK_LINES}, and the agent finds the rest in the code`);
     }
   }
 
-  if (!hasText(part.pronto)) errors.push(`${name}.pronto: state the done criterion`);
+  if (!hasText(part.done)) errors.push(`${name}.done: state the done criterion`);
 
-  errors.push(...pathListErrors(part.arquivos, `${name}.arquivos`));
-  errors.push(...pathListErrors(part.partida, `${name}.partida`));
-  if (Array.isArray(part.partida) && part.partida.length > MAX_START_PATHS) {
-    errors.push(`${name}.partida: ${part.partida.length} paths; at most ${MAX_START_PATHS}`);
+  errors.push(...pathListErrors(part.files, `${name}.files`));
+  errors.push(...pathListErrors(part.startPaths, `${name}.startPaths`));
+  if (Array.isArray(part.startPaths) && part.startPaths.length > MAX_START_PATHS) {
+    errors.push(`${name}.startPaths: ${part.startPaths.length} paths; at most ${MAX_START_PATHS}`);
   }
 
-  if (part.dependeDe !== undefined && (!Array.isArray(part.dependeDe) || part.dependeDe.some((id) => typeof id !== "string"))) {
-    errors.push(`${name}.dependeDe: a list of part ids`);
-  } else if (part.dependeDe?.includes(part.id)) {
-    errors.push(`${name}.dependeDe: a part cannot depend on itself`);
+  if (part.dependsOn !== undefined && (!Array.isArray(part.dependsOn) || part.dependsOn.some((id) => typeof id !== "string"))) {
+    errors.push(`${name}.dependsOn: a list of part ids`);
+  } else if (part.dependsOn?.includes(part.id)) {
+    errors.push(`${name}.dependsOn: a part cannot depend on itself`);
   }
 
-  if (part.revisar !== undefined && typeof part.revisar !== "boolean") {
-    errors.push(`${name}.revisar: true or false`);
+  if (part.review !== undefined && typeof part.review !== "boolean") {
+    errors.push(`${name}.review: true or false`);
   }
 
-  if (roleExists(part.papel)) errors.push(...roleErrors(part, name));
+  if (roleExists(part.role)) errors.push(...roleErrors(part, name));
   return errors;
 }
 
 /** Whoever writes declares the files that are theirs; whoever only reads declares no file and does not go through review. */
 function roleErrors(part, name) {
-  const role = ROLES[part.papel];
-  if (part.arquivos !== undefined && !Array.isArray(part.arquivos)) return []; // the shape was already reported
-  const fileCount = part.arquivos?.length ?? 0;
-  if (role.escreve) {
+  const role = ROLES[part.role];
+  if (part.files !== undefined && !Array.isArray(part.files)) return []; // the shape was already reported
+  const fileCount = part.files?.length ?? 0;
+  if (role.writes) {
     const errors = [];
     if (fileCount === 0) {
-      errors.push(`${name}.arquivos: the role "${part.papel}" writes; list the files or folders that belong to this part`);
+      errors.push(`${name}.files: the role "${part.role}" writes; list the files or folders that belong to this part`);
     }
-    if (role.revisaoObrigatoria && part.revisar !== true) {
-      errors.push(`${name}.revisar: in the role "${part.papel}" an error loses data; the diff goes through the reviewer (revisar: true)`);
+    if (role.reviewRequired && part.review !== true) {
+      errors.push(`${name}.review: in the role "${part.role}" an error loses data; the diff goes through the reviewer (review: true)`);
     }
     return errors;
   }
   const errors = [];
-  if (fileCount > 0) errors.push(`${name}.arquivos: the role "${part.papel}" only reads; remove the files`);
-  if (part.revisar === true) errors.push(`${name}.revisar: the role "${part.papel}" only reads; there is no diff to review`);
+  if (fileCount > 0) errors.push(`${name}.files: the role "${part.role}" only reads; remove the files`);
+  if (part.review === true) errors.push(`${name}.review: the role "${part.role}" only reads; there is no diff to review`);
   return errors;
 }
 
@@ -152,23 +152,23 @@ function repeatedIds(parts) {
 function missingDependencies(parts) {
   const ids = new Set(parts.map((part) => part.id));
   return parts.flatMap((part) =>
-    part.dependeDe.filter((id) => !ids.has(id)).map((id) => `part "${part.id}".dependeDe: part "${id}" does not exist`),
+    part.dependsOn.filter((id) => !ids.has(id)).map((id) => `part "${part.id}".dependsOn: part "${id}" does not exist`),
   );
 }
 
 /** "Parallel parts never touch the same files": this holds for any two that can run together, not only within the same wave. */
 function filesSplitAcrossParallelParts(parts) {
-  const ancestors = antecessores(parts);
+  const ancestors = predecessors(parts);
   const errors = [];
   for (let i = 0; i < parts.length; i++) {
     for (let j = i + 1; j < parts.length; j++) {
       const [a, b] = [parts[i], parts[j]];
       if (!canRunTogether(a.id, b.id, ancestors)) continue;
-      const shared = a.arquivos.find((x) => b.arquivos.some((y) => pathsOverlap(x, y)));
+      const shared = a.files.find((x) => b.files.some((y) => pathsOverlap(x, y)));
       if (shared) {
         errors.push(
           `parts "${a.id}" and "${b.id}" can run together and both touch ${JSON.stringify(shared)}; ` +
-            `split the files or put one in the other's dependeDe`,
+            `split the files or put one in the other's dependsOn`,
         );
       }
     }
@@ -191,5 +191,5 @@ function hasText(value) {
 }
 
 function invalid(errors) {
-  return { valido: false, erros: errors, ondas: null };
+  return { valid: false, errors, waves: null };
 }

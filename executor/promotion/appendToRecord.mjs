@@ -1,8 +1,8 @@
-// Adds fields to the execution's record (promocao, ultimaFalhaDePromocao). The caller already holds the execution's lock.
+// Adds fields to the execution's record (promotion, lastPromotionFailure). The caller already holds the execution's lock.
 import { writeRecord } from "../execution/writeRecord.mjs";
 import { readRecord } from "../execution/readRecord.mjs";
 
-export async function appendToRecord(pastaDaExecucao, fields) {
-  const record = await readRecord(pastaDaExecucao);
-  await writeRecord(pastaDaExecucao, { ...record, ...fields });
+export async function appendToRecord(executionFolder, fields) {
+  const record = await readRecord(executionFolder);
+  await writeRecord(executionFolder, { ...record, ...fields });
 }
