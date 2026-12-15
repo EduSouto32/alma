@@ -9,7 +9,7 @@ function limitar(valor, min, max) {
   return Math.min(max, Math.max(min, valor));
 }
 
-export function criarCamera({ quadro, palco, aoRedimensionar = null }) {
+export function createCamera({ quadro, palco, aoRedimensionar = null }) {
   let x = 0;
   let y = 0;
   let escala = 1;

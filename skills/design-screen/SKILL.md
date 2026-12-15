@@ -34,7 +34,7 @@ Saídas de sempre, que denunciam tela feita sem direção:
 - Movimento sem função: animação que não comunica estado, origem ou carregamento.
 - Vários elementos animando ao mesmo tempo, sem relação, competindo pela atenção.
 
-Quando uma tela do dono sair repetindo um padrão que não está aqui, acrescente-o a esta lista na alma (`skills/design-screen/SKILL.md`), com commit e push.
+Quando uma tela do dono sair repetindo um padrão que não está aqui, acrescente-o a esta lista na soul-agents (`skills/design-screen/SKILL.md`), com commit e push.
 
 ## 3. Construir
 

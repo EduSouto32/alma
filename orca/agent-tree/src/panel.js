@@ -3,10 +3,10 @@
  * relógio e comunicação com o worker do plugin Orca.
  */
 
-import { criarElementoDeSessao } from "./desenharSessao.js";
-import { criarEstadoDoPainel } from "./estadoDoPainel.js";
-import { criarRelogio } from "./relogio.js";
-import { criarControladorDeTelas } from "./telas.js";
+import { createSessionElement } from "./drawSession.js";
+import { createPanelState } from "./panelState.js";
+import { createClock } from "./clock.js";
+import { createScreenController } from "./screens.js";
 
 /**
  * Obtém o canal do plugin no ambiente do Orca.
@@ -27,9 +27,9 @@ function obterPluginOrca() {
 }
 
 function inicializar() {
-  const telas = criarControladorDeTelas();
-  const estado = criarEstadoDoPainel();
-  const relogio = criarRelogio(telas.conteinerDaLista);
+  const telas = createScreenController();
+  const estado = createPanelState();
+  const relogio = createClock(telas.conteinerDaLista);
   let cancelarAssinatura = null;
 
   function aoAlternarExpansao(sessaoId, estavaRecolhida) {
@@ -63,7 +63,7 @@ function inicializar() {
 
     for (const sessao of sessoes) {
       fragmento.append(
-        criarElementoDeSessao({
+        createSessionElement({
           sessao,
           agoraMs,
           geradoEm,

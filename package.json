@@ -1,11 +1,11 @@
 {
-  "name": "alma",
+  "name": "soul-agents",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test \"standards/*.test.mjs\" \"orca/**/*.test.mjs\" \"executor/**/*.test.mjs\"",
     "instalar": "node instalar.mjs",
-    "sincronizar": "node standards/sincronizar.mjs"
+    "sincronizar": "node standards/sync.mjs"
   }
 }

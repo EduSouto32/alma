@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-O padrão de engenharia e design que todo agente de IA do dono desta alma segue, em qualquer conta e em qualquer máquina. Quem ele é, como trabalha e o que é só dele ficam no `EU.md`, importado no fim deste arquivo. Em conflito, vale o `EU.md`.
+O padrão de engenharia e design que todo agente de IA do dono desta soul-agents segue, em qualquer conta e em qualquer máquina. Quem ele é, como trabalha e o que é só dele ficam no `EU.md`, importado no fim deste arquivo. Em conflito, vale o `EU.md`.
 
 ## O padrão
 
@@ -95,11 +95,11 @@ src/
 
 ### Antes de entregar
 
-Revise a árvore de arquivos que você criou como se fosse o revisor mais exigente do time: responsabilidade única, camada certa, convenção mais recente, nomes claros, testes presentes. Se algo falha aqui, ainda não está pronto.
+Revise a árvore de arquivos que você criou como se fosse o reviewer mais exigente do time: responsabilidade única, camada certa, convenção mais recente, nomes claros, testes presentes. Se algo falha aqui, ainda não está pronto.
 
 ## Agentes
 
-Por enquanto, não use subagentes próprios (explorador, implementador, testador, revisor), o Gemini nem o OpenCode, e não rode o executor: faça o trabalho direto. Estão desligados até o dono rever o custo deles.
+Por enquanto, não use subagentes próprios (explorer, implementer, tester, reviewer), o Gemini nem o OpenCode, e não rode o executor: faça o trabalho direto. Estão desligados até o dono rever o custo deles.
 
 ## Sessões
 
@@ -107,20 +107,20 @@ Uma sessão por assunto, e numa entrega de várias fases (uma ADR em entregas, p
 
 ## Memória
 
-A memória de trabalho é uma só para todos os agentes e contas: `~/memoria/<repo>/`, em que `<repo>` é o nome da pasta do repositório principal (o pai de `git rev-parse --git-common-dir`; num worktree, é o do repositório de origem). Fica fora da alma, porque a alma é pública.
+A memória de trabalho é uma só para todos os agentes e contas: `~/memoria/<repo>/`, em que `<repo>` é o nome da pasta do repositório principal (o pai de `git rev-parse --git-common-dir`; num worktree, é o do repositório de origem). Fica fora da soul-agents, porque a soul-agents é pública.
 
-- O Claude já grava ali pela memória dele: o `sincronizar.mjs` liga a pasta de memória de cada conta a `~/memoria/<repo>/`.
+- O Claude já grava ali pela memória dele: o `sync.mjs` liga a pasta de memória de cada conta a `~/memoria/<repo>/`.
 - Agente sem essa memória nativa (Gemini, Codex, Copilot e os outros) lê `~/memoria/<repo>/MEMORY.md` ao começar e abre só os fatos que o assunto pede.
 - Para gravar, use o mesmo formato: um fato por arquivo `.md`, com frontmatter `name`, `description` e `metadata.type` (`user`, `feedback`, `project` ou `reference`), e uma linha no `MEMORY.md` (`- [Título](arquivo.md) — gancho`). Antes de criar, procure se já existe um fato sobre o mesmo assunto e atualize-o.
 - Grava-se só o que vale em outra sessão e não está no código nem no Git: decisões, preferências e onde uma entrega parou. Segredo nunca entra na memória.
 
 ## Este padrão vale em todo agente e toda conta
 
-Este arquivo é a fonte única das instruções do dono. Ele mora no repositório **alma** (o original é github.com/EduSouto32/alma; quem adota a alma usa um fork), clonado em `~/alma`, que leva este padrão, os agentes e a sincronização para qualquer máquina. Todo agente de IA que o dono usar (Claude em qualquer conta, Codex, Gemini, Antigravity, Copilot ou o que ele instalar depois) tem que seguir exatamente estes conceitos e padrões, para a qualidade ser a mesma em qualquer lugar.
+Este arquivo é a fonte única das instruções do dono. Ele mora no repositório **soul-agents** (o original é github.com/EduSouto32/soul-agents; quem adota a soul-agents usa um fork), clonado em `~/soul-agents`, que leva este padrão, os agentes e a sincronização para qualquer máquina. Todo agente de IA que o dono usar (Claude em qualquer conta, Codex, Gemini, Antigravity, Copilot ou o que ele instalar depois) tem que seguir exatamente estes conceitos e padrões, para a qualidade ser a mesma em qualquer lugar.
 
-- `node ~/alma/standards/sincronizar.mjs` copia este arquivo para as instruções globais de cada agente instalado, liga cada conta do Claude a ele e aos agentes da alma, e roda sozinho ao começar qualquer sessão do Claude. Ele é silencioso quando está tudo certo.
-- Se você perceber um agente de IA ou uma conta sem estas instruções (um agente novo, um perfil novo do Orca, uma ferramenta que o script ainda não conhece): acrescente o destino em `~/alma/standards/destinos.mjs`, rode `npm test` e o script na alma, e diga ao dono numa linha o que foi coberto.
-- Para mudar o padrão, mude só este arquivo (ou os agentes em `~/alma/agents`, e rode `node executor/gerarAgentes.mjs`) e faça commit e push na alma. As cópias nos outros agentes são geradas; nunca edite uma cópia. O que é só do dono vai no `EU.md`, que fica fora do Git. O repositório é público: nada de segredo, nome de cliente ou caminho de projeto ali.
+- `node ~/soul-agents/standards/sync.mjs` copia este arquivo para as instruções globais de cada agente instalado, liga cada conta do Claude a ele e aos agentes da soul-agents, e roda sozinho ao começar qualquer sessão do Claude. Ele é silencioso quando está tudo certo.
+- Se você perceber um agente de IA ou uma conta sem estas instruções (um agente novo, um perfil novo do Orca, uma ferramenta que o script ainda não conhece): acrescente o destino em `~/soul-agents/standards/targets.mjs`, rode `npm test` e o script na soul-agents, e diga ao dono numa linha o que foi coberto.
+- Para mudar o padrão, mude só este arquivo (ou os agentes em `~/soul-agents/agents`, e rode `node executor/generateAgents.mjs`) e faça commit e push na soul-agents. As cópias nos outros agentes são geradas; nunca edite uma cópia. O que é só do dono vai no `EU.md`, que fica fora do Git. O repositório é público: nada de segredo, nome de cliente ou caminho de projeto ali.
 
 ## Leis de trabalho
 

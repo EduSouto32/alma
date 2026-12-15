@@ -1,6 +1,6 @@
-import { rotulosSessao } from "./formato.js";
+import { sessionLabelParts } from "./format.js";
 
-export function criarFaixaChips(container, aoSelecionar) {
+export function createChipBand(container, aoSelecionar) {
   const mapaBotoes = new Map();
 
   function criarChip(sessao) {
@@ -31,7 +31,7 @@ export function criarFaixaChips(container, aoSelecionar) {
   function atualizarChip(registro, sessao, ativa) {
     const trabalhando = sessao.estado === "trabalhando";
     const total = Array.isArray(sessao.agentes) ? sessao.agentes.length : 0;
-    const { principal, secundario } = rotulosSessao(sessao);
+    const { principal, secundario } = sessionLabelParts(sessao);
     const estadoTexto = trabalhando ? "trabalhando" : "parada";
     const rotuloCompleto = secundario ? `${principal} · ${secundario}` : principal;
 

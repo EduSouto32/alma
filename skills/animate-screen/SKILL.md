@@ -141,24 +141,24 @@ A direção do movimento conta de onde vim e para onde fui. Três relações:
 
 | elemento/verbo | referência | arquivo |
 |---|---|---|
-| trigger + superfície que cresce dele | menu suspenso | references/01-menu-suspenso.md |
+| trigger + superfície que cresce dele | menu suspenso | references/01-dropdown-menu.md |
 | superfície centralizada, sem âncora | modal | references/02-modal.md |
-| superfície que desliza de uma borda | gaveta | references/03-gaveta.md |
-| aviso temporário que entra e sai sozinho | notificação (toast) | references/04-notificacao.md |
-| conteúdo carregando | esqueleto | references/05-esqueleto.md |
-| troca de aba/segmento | abas | references/06-abas.md |
-| ação concluída (pago, enviado, salvo) | sucesso | references/07-sucesso.md |
-| controle ligado/desligado persistente | alternar | references/08-alternar.md |
+| superfície que desliza de uma borda | gaveta | references/03-drawer.md |
+| aviso temporário que entra e sai sozinho | notificação (toast) | references/04-notification.md |
+| conteúdo carregando | esqueleto | references/05-skeleton.md |
+| troca de aba/segmento | abas | references/06-tabs.md |
+| ação concluída (pago, enviado, salvo) | sucesso | references/07-success.md |
+| controle ligado/desligado persistente | alternar | references/08-toggle.md |
 | rótulo curto de um controle sem texto | tooltip | references/09-tooltip.md |
-| seção que abre/fecha no lugar | acordeão | references/10-acordeao.md |
-| valor numérico que atualiza | número | references/11-numero.md |
-| contador/indicador sobre um ícone | selo de notificação | references/12-selo-de-notificacao.md |
+| seção que abre/fecha no lugar | acordeão | references/10-accordion.md |
+| valor numérico que atualiza | número | references/11-number.md |
+| contador/indicador sobre um ícone | selo de notificação | references/12-notification-badge.md |
 | seleção múltipla marcável | checkbox | references/13-checkbox.md |
-| mesmo slot troca de ícone | troca de ícone | references/14-troca-de-icone.md |
-| texto de um controle muda no lugar | troca de texto | references/15-troca-de-texto.md |
-| campo inválido ao sair ou submeter | erro de campo | references/16-erro-de-campo.md |
-| lista↔detalhe, passo 1↔2 | transição de página | references/17-transicao-de-pagina.md |
-| bloco de texto entra em cascata | revelar texto | references/18-revelar-texto.md |
+| mesmo slot troca de ícone | troca de ícone | references/14-icon-swap.md |
+| texto de um controle muda no lugar | troca de texto | references/15-text-swap.md |
+| campo inválido ao sair ou submeter | erro de campo | references/16-field-error.md |
+| lista↔detalhe, passo 1↔2 | transição de página | references/17-page-transition.md |
+| bloco de texto entra em cascata | revelar texto | references/18-reveal-text.md |
 
 Cada referência traz quando usar, gatilhos, como (com os tokens), o que não fazer e acessibilidade. Abra só a que o caso pede. Uma transição que não está aqui entra como novo arquivo em `references/`, no mesmo formato.
 

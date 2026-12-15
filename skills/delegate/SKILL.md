@@ -1,6 +1,6 @@
 ---
 name: delegate
-description: Escreve a tarefa de um agente (explorador, implementador, testador, revisor, Gemini, OpenCode) e confere o que ele devolve. Use antes de mandar trabalho para qualquer agente e quando ele terminar, antes de aceitar o resultado ou pedir retrabalho.
+description: Escreve a tarefa de um agente (explorer, implementer, tester, reviewer, Gemini, OpenCode) e confere o que ele devolve. Use antes de mandar trabalho para qualquer agente e quando ele terminar, antes de aceitar o resultado ou pedir retrabalho.
 ---
 
 # Delegar
@@ -51,11 +51,11 @@ Detalhe além disso vai num arquivo, e você só lê se a conferência pedir. O 
 - **O relatório é alegação, não prova.** Confira no repositório: o `git diff`, os arquivos novos e o fim do registro da verificação.
 - **Leia primeiro a mudança nos testes.** Um teste que ficou verde porque foi enfraquecido, apagado ou desligado é falha, não sucesso.
 - Verificação verde é necessária, não suficiente: o diff tem que fazer o que a tarefa pediu, sem nada a mais.
-- Código em que um erro perde dados passa pelo `revisor` antes de qualquer coisa depender dele.
+- Código em que um erro perde dados passa pelo `reviewer` antes de qualquer coisa depender dele.
 - Quem integra e commita é você. O agente nunca.
 
 ## 5. Retrabalho
 
 - Mande só a diferença: o achado e o comportamento esperado, não a tarefa inteira de novo. Continue o mesmo agente, que já tem o contexto.
 - `BLOQUEADO` ou `FALTA_CONTEXTO` é uma pergunta de volta. Mude o contexto, o escopo ou o executor antes de reenviar; nunca reenvie a mesma tarefa ao mesmo modelo.
-- Depois de uma correção, peça ao `revisor` a re-revisão só do diff da correção (ver o agente `revisor`).
+- Depois de uma correção, peça ao `reviewer` a re-revisão só do diff da correção (ver o agente `reviewer`).

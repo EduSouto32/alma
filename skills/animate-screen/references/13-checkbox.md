@@ -2,7 +2,7 @@
 
 ## Quando usar
 
-Para uma escolha múltipla que nasce de um clique e vale só ali: marcar opções de uma lista, aceitar um termo ("concordo"), filtrar itens. O estado é o resultado de uma ação pontual, não uma preferência que fica valendo depois — por isso ele é diferente do toggle: o switch liga algo que persiste, a caixa marca a escolha do momento e é lida como tal. Uma caixa sozinha não representa ligado/desligado de uma configuração; se for esse o caso, use `08-alternar.md`. Marcadores de progresso ou seleção única "escolha um destes" também não são checkbox: o primeiro é inteiro do fluxo, o segundo é radio.
+Para uma escolha múltipla que nasce de um clique e vale só ali: marcar opções de uma lista, aceitar um termo ("concordo"), filtrar itens. O estado é o resultado de uma ação pontual, não uma preferência que fica valendo depois — por isso ele é diferente do toggle: o switch liga algo que persiste, a caixa marca a escolha do momento e é lida como tal. Uma caixa sozinha não representa ligado/desligado de uma configuração; se for esse o caso, use `08-toggle.md`. Marcadores de progresso ou seleção única "escolha um destes" também não são checkbox: o primeiro é inteiro do fluxo, o segundo é radio.
 
 ## Gatilhos (HTML e estado)
 

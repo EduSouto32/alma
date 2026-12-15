@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { BRAND, withOwner, sufficientSource, buildCopy, canOverwrite } from "./content.mjs";
+
+const FONTE = "# CLAUDE.md\n\n## Quem eu sou\n\nSou dev backend e quero código, não explicação longa.\n";
+
+test("a cópia traz a marca, o nome do agente e o CLAUDE.md inteiro", () => {
+  const copia = buildCopy(FONTE, "Gemini");
+  assert.ok(copia.startsWith(BRAND));
+  assert.ok(copia.includes("Cópia para Gemini"));
+  assert.ok(copia.endsWith(FONTE));
+});
+
+test("a cópia não carrega o BOM da fonte", () => {
+  assert.ok(!buildCopy(`\uFEFF${FONTE}`, "Codex").includes("\uFEFF"));
+});
+
+test("sobrescreve quando o arquivo não existe", () => {
+  assert.equal(canOverwrite(null, FONTE), true);
+});
+
+test("sobrescreve uma cópia que este script gerou", () => {
+  assert.equal(canOverwrite(buildCopy("versão antiga", "Codex"), FONTE), true);
+});
+
+test("sobrescreve uma cópia manual antiga do CLAUDE.md, mesmo com outro título e CRLF", () => {
+  const antiga = FONTE.replace("# CLAUDE.md", "# AGENTS.md").replace(/\n/g, "\r\n") + "\r\n## Regras\r\n";
+  assert.equal(canOverwrite(antiga, FONTE), true);
+});
+
+test("preserva um arquivo escrito à mão com outro conteúdo", () => {
+  assert.equal(canOverwrite("# Minhas regras do Gemini\n\nUse sempre tabs.\n", FONTE), false);
+});
+
+test("uma fonte vazia não serve para sincronizar", () => {
+  assert.equal(sufficientSource(""), false);
+  assert.equal(sufficientSource("\uFEFF# CLAUDE.md\n\n  \n"), false);
+});
+
+test("uma fonte com menos de 200 caracteres de texto não serve; com 200, serve", () => {
+  assert.equal(sufficientSource(`# CLAUDE.md\n${"a".repeat(199)}`), false);
+  assert.equal(sufficientSource(`# CLAUDE.md\n${"a".repeat(200)}`), true);
+});
+
+test("nas cópias, a linha que importa o EU.md vira o texto dele, sem BOM", () => {
+  const fonte = "# Padrão\n\nRegras.\n\n@EU.md\n";
+  assert.equal(withOwner(fonte, "﻿# Quem eu sou\n\nSou dev.\n\n"), "# Padrão\n\nRegras.\n\n# Quem eu sou\n\nSou dev.\n");
+});
+
+test("sem EU.md, a linha de importação some das cópias", () => {
+  assert.equal(withOwner("# Padrão\n\n@EU.md\n", null), "# Padrão\n\n\n");
+});
+
+test("só a linha inteira conta: uma menção a @EU.md no meio do texto fica", () => {
+  const fonte = "O `@EU.md` no fim importa o que é seu.\n";
+  assert.equal(withOwner(fonte, "x"), fonte);
+});
+
+test("a linha de importação com CRLF também é trocada", () => {
+  assert.equal(withOwner("# Padrão\r\n@EU.md\r\n", "Sou dev."), "# Padrão\r\nSou dev.\n");
+});

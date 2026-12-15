@@ -2,9 +2,9 @@
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lerSessoesRecentes } from "./lerSessoesRecentes.mjs";
-import { iniciarServidorDaJanela } from "./servidorDaJanela.mjs";
-import { abrirEmJanela } from "./abrirEmJanela.mjs";
+import { readRecentSessions } from "./readRecentSessions.mjs";
+import { startWindowServer } from "./windowServer.mjs";
+import { openInWindow } from "./openInWindow.mjs";
 
 const INTERVALO_MS = 2_000;
 const PASTA_DA_JANELA = join(dirname(fileURLToPath(import.meta.url)), "..", "window");
@@ -19,7 +19,7 @@ export default function activate(orca) {
   function atualizar() {
     try {
       const agora = Date.now();
-      const lidas = lerSessoesRecentes({ pastaDosProjetos, agora });
+      const lidas = readRecentSessions({ pastaDosProjetos, agora });
       const serializado = JSON.stringify(lidas);
       if (serializado === ultimoJson) return;
 
@@ -32,14 +32,14 @@ export default function activate(orca) {
     }
   }
 
-  let servidorDaJanela = null;
+  let windowServer = null;
 
   async function abrirJanela() {
-    servidorDaJanela = await iniciarServidorDaJanela({
+    windowServer = await startWindowServer({
       pastaDaJanela: PASTA_DA_JANELA,
       obterDados: () => ({ sessoes, geradoEm }),
     });
-    abrirEmJanela(servidorDaJanela.url);
+    openInWindow(windowServer.url);
   }
 
   orca.panels.handle("arvore.get", async () => ({ sessoes, geradoEm }));
@@ -51,6 +51,6 @@ export default function activate(orca) {
 
   return async () => {
     clearInterval(temporizador);
-    await servidorDaJanela?.fechar();
+    await windowServer?.fechar();
   };
 }

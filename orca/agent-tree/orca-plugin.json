@@ -1,6 +1,6 @@
 {
   "manifestVersion": 2,
-  "id": "alma-arvore-de-agentes",
+  "id": "soul-agents-agent-tree",
   "name": "Árvore de agentes",
   "version": "0.1.0",
   "description": "Mostra, ao vivo, os agentes que cada sessão do Claude abriu e qual IA executou cada um.",
