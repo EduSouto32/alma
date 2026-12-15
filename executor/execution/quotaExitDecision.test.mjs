@@ -3,12 +3,12 @@ import { test } from "node:test";
 import { quotaExitDecision } from "./quotaExitDecision.mjs";
 import { ExecutionError } from "./executionError.mjs";
 
-test("lê a decisão da linha 'Decisão:' da saída do cota.mjs", () => {
-  const saida = "Claude (default): 5h 10%, semana 20%\nGemini: 5h 90%, semana 5%\nDecisão: gemini-no-limite — poupe o Gemini.\n";
-  assert.equal(quotaExitDecision(saida), "gemini-no-limite");
+test("reads the decision from the 'Decisão:' line of the cota.mjs output", () => {
+  const output = "Claude (default): 5h 10%, semana 20%\nGemini: 5h 90%, semana 5%\nDecisão: gemini-no-limite — poupe o Gemini.\n";
+  assert.equal(quotaExitDecision(output), "gemini-no-limite");
 });
 
-test("saída sem decisão conhecida vira erro, nunca 'normal' por omissão", () => {
+test("output without a known decision becomes an error, never 'normal' by default", () => {
   assert.throws(() => quotaExitDecision(""), ExecutionError);
   assert.throws(() => quotaExitDecision("Decisão: outra-coisa"), ExecutionError);
 });

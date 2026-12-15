@@ -1,17 +1,17 @@
-// Monta a lista de argumentos do OpenCode (sem shell). Sempre em --pure e --format json, com o modelo do perfil. Função pura.
+// Builds the OpenCode argument list (no shell). Always with --pure and --format json, with the profile's model. Pure function.
 import { validateLineSize } from "../shared/validateLineSize.mjs";
 import { PRIVATE_PROFILE } from "./opencodeProfiles.mjs";
 
-/** @param {{ prompt: string, perfil?: import("./opencodeProfiles.mjs").PerfilDoOpencode }} entrada @returns {string[]} */
+/** @param {{ prompt: string, perfil?: import("./opencodeProfiles.mjs").PerfilDoOpencode }} input @returns {string[]} */
 export function buildArguments({ prompt, perfil = PRIVATE_PROFILE }) {
-  const argumentos = [
+  const args = [
     "run",
     "--pure",
     "--format", "json",
-    "--print-logs", "--log-level", "ERROR", // no stderr: é onde a falta de cota aparece (ver runOnOpencode.mjs)
+    "--print-logs", "--log-level", "ERROR", // no stderr: this is where the missing quota shows up (see runOnOpencode.mjs)
     "-m", perfil.modelo,
     prompt,
   ];
-  validateLineSize("opencode", argumentos);
-  return argumentos;
+  validateLineSize("opencode", args);
+  return args;
 }

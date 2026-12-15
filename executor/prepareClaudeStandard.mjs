@@ -1,39 +1,39 @@
-// O padrão que o Claude recebe em --append-system-prompt-file: o CLAUDE.md da soulAgents com o EU.md no lugar da importação
-// (o Claude, em modo restrito, não resolve o @EU.md). Fica numa pasta temporária do sistema criada por execução, nunca no repositório.
+// The standard Claude receives in --append-system-prompt-file: the soulAgents CLAUDE.md with EU.md in place of the import
+// (Claude, in restricted mode, does not resolve @EU.md). It lives in a system temporary folder created per execution, never in the repository.
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { withOwner } from "../standards/content.mjs";
 import { AdapterBuildError } from "./adapterBuildError.mjs";
 
-// No Windows um antivírus ou indexador pode segurar o arquivo por instantes: tenta de novo antes de desistir.
-const OPCOES_DA_REMOCAO = Object.freeze({ recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+// On Windows an antivirus or indexer may hold the file for a moment: retry a few times before giving up.
+const REMOVAL_OPTIONS = Object.freeze({ recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
-async function lerSeExiste(caminho) {
+async function readIfExists(filePath) {
   try {
-    return await readFile(caminho, "utf8");
-  } catch (erro) {
-    if (erro.code === "ENOENT") return null;
-    throw erro;
+    return await readFile(filePath, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
   }
 }
 
 /**
  * @param {{ pastaDaAlma: string, pastaTemporaria?: string }} entrada
  * @returns {Promise<{ caminho: string, remover: () => Promise<void> }>}
- * @throws {AdapterBuildError} se o CLAUDE.md da soulAgents não existe
+ * @throws {AdapterBuildError} if the soulAgents CLAUDE.md does not exist
  */
 export async function prepareClaudeStandard({ pastaDaAlma, pastaTemporaria = tmpdir() }) {
-  const claudeMd = await lerSeExiste(path.join(pastaDaAlma, "CLAUDE.md"));
-  if (claudeMd === null) throw new AdapterBuildError(`CLAUDE.md não encontrado em ${pastaDaAlma}`);
-  const eu = await lerSeExiste(path.join(pastaDaAlma, "EU.md")); // fora do Git: pode não existir nesta máquina
-  const pasta = await mkdtemp(path.join(pastaTemporaria, "soul-agents-padrao-"));
-  const caminho = path.join(pasta, "padrao.md");
+  const claudeMd = await readIfExists(path.join(pastaDaAlma, "CLAUDE.md"));
+  if (claudeMd === null) throw new AdapterBuildError(`CLAUDE.md not found in ${pastaDaAlma}`);
+  const owner = await readIfExists(path.join(pastaDaAlma, "EU.md")); // outside Git: may not exist on this machine
+  const dir = await mkdtemp(path.join(pastaTemporaria, "soul-agents-padrao-"));
+  const caminho = path.join(dir, "padrao.md");
   try {
-    await writeFile(caminho, withOwner(claudeMd, eu));
-  } catch (erro) {
-    await rm(pasta, OPCOES_DA_REMOCAO);
-    throw erro;
+    await writeFile(caminho, withOwner(claudeMd, owner));
+  } catch (error) {
+    await rm(dir, REMOVAL_OPTIONS);
+    throw error;
   }
-  return { caminho, remover: () => rm(pasta, OPCOES_DA_REMOCAO) };
+  return { caminho, remover: () => rm(dir, REMOVAL_OPTIONS) };
 }

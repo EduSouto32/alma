@@ -1,65 +1,65 @@
-// Mata o processo e a árvore dele: taskkill /T /F no Windows, grupo de processos nos outros sistemas.
-// Se o taskkill falhar (código diferente de 0 e de 128, "processo não existe"), cai no kill do próprio processo.
-// O kill sai na hora; a promessa devolvida diz se a morte foi confirmada: true quando o taskkill terminou bem (Windows)
-// ou quando o grupo de processos sumiu (POSIX). Nunca rejeita; false é "não dá para garantir que morreu".
+// Kills the process and its tree: taskkill /T /F on Windows, process group on the other systems.
+// If taskkill fails (exit code other than 0 and 128, "process does not exist"), it falls back to killing the process itself.
+// The kill leaves at once; the returned promise says whether the death was confirmed: true when taskkill finished well (Windows)
+// or when the process group is gone (POSIX). It never rejects; false means "cannot guarantee it died".
 import { spawn } from "node:child_process";
-import { setTimeout as esperar } from "node:timers/promises";
+import { setTimeout as wait } from "node:timers/promises";
 
 export const CONFIRMATION_TIMEOUT_MS = 5_000;
 export const TASKKILL_ATTEMPTS = 3;
-const INTERVALO_DA_SONDAGEM_EM_MS = 25;
-const ESPERA_ENTRE_TASKKILLS_EM_MS = 100;
+const POLL_INTERVAL_IN_MS = 25;
+const WAIT_BETWEEN_TASKKILLS_IN_MS = 100;
 
-/** `process.kill(alvo, 0)` não mata: só diz se o alvo ainda existe (EPERM é existir sem poder sinalizar). */
-function existe(alvo, sinalizar) {
+/** `process.kill(target, 0)` does not kill: it only says whether the target still exists (EPERM means it exists but cannot be signaled). */
+function exists(target, sinalizar) {
   try {
-    sinalizar(alvo, 0);
+    sinalizar(target, 0);
     return true;
-  } catch (erro) {
-    return erro.code === "EPERM";
+  } catch (error) {
+    return error.code === "EPERM";
   }
 }
 
-async function esperarSumir(alvo, { sinalizar, prazoEmMs }) {
-  const limite = Date.now() + prazoEmMs;
-  while (existe(alvo, sinalizar)) {
-    if (Date.now() >= limite) return false;
-    await esperar(INTERVALO_DA_SONDAGEM_EM_MS);
+async function waitUntilGone(target, { sinalizar, prazoEmMs }) {
+  const deadline = Date.now() + prazoEmMs;
+  while (exists(target, sinalizar)) {
+    if (Date.now() >= deadline) return false;
+    await wait(POLL_INTERVAL_IN_MS);
   }
   return true;
 }
 
-/** Um taskkill que passa por um processo que acabou de sair devolve erro (ex.: 255) mesmo tendo matado o resto: tenta de novo, e o 128 (a raiz já não existe) confirma. */
-async function matarNoWindows(filho, { iniciar, tentativas }) {
-  for (let tentativa = 1; tentativa <= tentativas; tentativa++) {
-    const codigo = await new Promise((resolver) => {
-      const taskkill = iniciar("taskkill", ["/PID", String(filho.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
-      taskkill.on("error", () => resolver(null));
-      taskkill.on("close", resolver);
+/** A taskkill that hits a process that has just exited returns an error (e.g. 255) even though it killed the rest: it tries again, and 128 (the root no longer exists) confirms. */
+async function killOnWindows(child, { iniciar, tentativas }) {
+  for (let attempt = 1; attempt <= tentativas; attempt++) {
+    const code = await new Promise((resolve) => {
+      const taskkill = iniciar("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+      taskkill.on("error", () => resolve(null));
+      taskkill.on("close", resolve);
     });
-    if (codigo === 0 || codigo === 128) return true;
-    if (tentativa < tentativas) await esperar(ESPERA_ENTRE_TASKKILLS_EM_MS);
+    if (code === 0 || code === 128) return true;
+    if (attempt < tentativas) await wait(WAIT_BETWEEN_TASKKILLS_IN_MS);
   }
-  filho.kill();
+  child.kill();
   return false;
 }
 
 /**
- * @param {import("node:child_process").ChildProcess} filho
- * @param {{ plataforma?: string, iniciar?: typeof spawn, sinalizar?: typeof process.kill, prazoDeConfirmacaoEmMs?: number, tentativasDoTaskkill?: number }} opcoes injetáveis para teste
- * @returns {Promise<boolean>} true quando a morte da árvore foi confirmada
+ * @param {import("node:child_process").ChildProcess} child
+ * @param {{ plataforma?: string, iniciar?: typeof spawn, sinalizar?: typeof process.kill, prazoDeConfirmacaoEmMs?: number, tentativasDoTaskkill?: number }} options injectable options for tests
+ * @returns {Promise<boolean>} true when the death of the tree was confirmed
  */
-export function killTree(filho, {
+export function killTree(child, {
   plataforma = process.platform, iniciar = spawn, sinalizar = process.kill,
   prazoDeConfirmacaoEmMs = CONFIRMATION_TIMEOUT_MS, tentativasDoTaskkill = TASKKILL_ATTEMPTS,
 } = {}) {
-  if (filho.pid === undefined) return Promise.resolve(true);
-  if (plataforma === "win32") return matarNoWindows(filho, { iniciar, tentativas: tentativasDoTaskkill });
+  if (child.pid === undefined) return Promise.resolve(true);
+  if (plataforma === "win32") return killOnWindows(child, { iniciar, tentativas: tentativasDoTaskkill });
   try {
-    sinalizar(-filho.pid, "SIGKILL");
+    sinalizar(-child.pid, "SIGKILL");
   } catch {
-    filho.kill("SIGKILL"); // o grupo já não existe; resta o próprio processo
-    return esperarSumir(filho.pid, { sinalizar, prazoEmMs: prazoDeConfirmacaoEmMs });
+    child.kill("SIGKILL"); // the group is already gone; only the process itself remains
+    return waitUntilGone(child.pid, { sinalizar, prazoEmMs: prazoDeConfirmacaoEmMs });
   }
-  return esperarSumir(-filho.pid, { sinalizar, prazoEmMs: prazoDeConfirmacaoEmMs });
+  return waitUntilGone(-child.pid, { sinalizar, prazoEmMs: prazoDeConfirmacaoEmMs });
 }

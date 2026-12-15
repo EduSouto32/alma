@@ -1,40 +1,40 @@
-// Primeiro passo da retomada: acerta o registro com o que o git prova. Parte não pronta cuja junção já está na integração
-// vira "pronta" (o processo morreu depois de juntar e antes de gravar); "rodando" sem junção vira "falhou" (o processo morreu).
-// O sha de uma parte que falhou não prova check verde: a junção é a única prova.
+// First step of the resume: makes the record agree with what git proves. A part not ready whose merge is already in the integration
+// becomes "pronta" (the process died after merging and before saving); "rodando" without a merge becomes "falhou" (the process died).
+// The sha of a failed part does not prove a green check: the merge is the only proof.
 import { ExecutionError } from "./executionError.mjs";
 import { transitionState } from "./partState.mjs";
 
-export const FOUND_MERGE_SUMMARY = "junção encontrada na integração; o registro não chegou a gravá-la";
-export const DEAD_PROCESS_SUMMARY = "o processo morreu antes de gravar o desfecho da parte";
+export const FOUND_MERGE_SUMMARY = "merge found in the integration; the record did not manage to save it";
+export const DEAD_PROCESS_SUMMARY = "the process died before saving the part's outcome";
 
 /**
- * O que a reconciliação fará, sem gravar nada: para cada parte, o estado que ela terá depois.
- * @param {import("./executionRecord.mjs").RegistroDaExecucao["partes"]} partes
- * @param {Set<string>} juntadas ids com commit de junção na integração
- * @returns {Map<string, "pronta" | "falhou">} só as partes que mudam
- * @throws {ExecutionError} parte juntada num estado de onde não se chega a pronta (registro inconsistente)
+ * What the reconciliation will do, without saving anything: for each part, the state it will have afterwards.
+ * @param {import("./executionRecord.mjs").RegistroDaExecucao["partes"]} parts
+ * @param {Set<string>} merged ids with a merge commit in the integration
+ * @returns {Map<string, "pronta" | "falhou">} only the parts that change
+ * @throws {ExecutionError} a merged part in a state from which "pronta" is not reachable (inconsistent record)
  */
-export function planReconciliation(partes, juntadas) {
-  const mudancas = new Map();
-  for (const parte of partes) {
+export function planReconciliation(parts, merged) {
+  const changes = new Map();
+  for (const parte of parts) {
     if (parte.estado === "pronta") continue;
-    if (juntadas.has(parte.id)) {
+    if (merged.has(parte.id)) {
       try {
         transitionState(parte.estado, "pronta");
-      } catch (erro) {
-        throw new ExecutionError(`o registro está inconsistente: a parte ${JSON.stringify(parte.id)} está ${parte.estado}, mas a integração já tem a junção dela`, { cause: erro });
+      } catch (error) {
+        throw new ExecutionError(`the record is inconsistent: part ${JSON.stringify(parte.id)} is ${parte.estado}, but the integration already has its merge`, { cause: error });
       }
-      mudancas.set(parte.id, "pronta");
+      changes.set(parte.id, "pronta");
     } else if (parte.estado === "rodando") {
-      mudancas.set(parte.id, "falhou");
+      changes.set(parte.id, "falhou");
     }
   }
-  return mudancas;
+  return changes;
 }
 
-/** @param {ReturnType<typeof import("./recordWriter.mjs").createRecordWriter>} escritor  @param {Map<string, "pronta" | "falhou">} mudancas */
-export async function applyReconciliation(escritor, mudancas) {
-  for (const [id, estado] of mudancas) {
-    await escritor.mudarParte(id, estado, { resumo: estado === "pronta" ? FOUND_MERGE_SUMMARY : DEAD_PROCESS_SUMMARY });
+/** @param {ReturnType<typeof import("./recordWriter.mjs").createRecordWriter>} writer  @param {Map<string, "pronta" | "falhou">} changes */
+export async function applyReconciliation(writer, changes) {
+  for (const [id, state] of changes) {
+    await writer.mudarParte(id, state, { resumo: state === "pronta" ? FOUND_MERGE_SUMMARY : DEAD_PROCESS_SUMMARY });
   }
 }

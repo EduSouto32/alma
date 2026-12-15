@@ -6,80 +6,80 @@ import { withTerminal, readOnly } from "./claudeAgentForTest.mjs";
 import { createClaudeAdapter } from "./createClaudeAdapter.mjs";
 import { ClaudeInvalidCheckError, ClaudeFailureError } from "./claudeErrors.mjs";
 
-const raiz = path.resolve("raiz");
-const opcoesBase = { pasta: path.join(raiz, "parte"), registro: path.join(raiz, "registro.log") };
-const leitura = { papel: "explorar", tarefa: "Onde fica X?", pronto: "A lista." };
-const escrita = { papel: "front", tarefa: "Faça a tela.", pronto: "Tela pronta.", arquivos: ["web/tela/"] };
-const resposta = { status: "PRONTO", resumo: "feito", pendente: "" };
-const sucesso = { codigo: 0, prazoEsgotado: false, stdout: JSON.stringify({ structured_output: resposta }) };
-const configuracao = { check: "npm test", caminhoDoPadrao: "C:/soul-agents/CLAUDE.md" };
+const root = path.resolve("raiz");
+const baseOptions = { pasta: path.join(root, "parte"), registro: path.join(root, "registro.log") };
+const reading = { papel: "explorar", tarefa: "Where is X?", pronto: "The list." };
+const writing = { papel: "front", tarefa: "Build the screen.", pronto: "Screen done.", arquivos: ["web/tela/"] };
+const response = { status: "PRONTO", resumo: "done", pendente: "" };
+const success = { codigo: 0, prazoEsgotado: false, stdout: JSON.stringify({ structured_output: response }) };
+const config = { check: "npm test", caminhoDoPadrao: "C:/soul-agents/CLAUDE.md" };
 
-function executorFalso(saida) {
+function fakeExecutor(output) {
   const chamadas = [];
-  return { chamadas, executar: async (p) => { chamadas.push(p); return saida; } };
+  return { chamadas, executar: async (p) => { chamadas.push(p); return output; } };
 }
 
-test("em leitura devolve o mesmo formato do runOnAgy e leva o prompt pelo stdin com o aviso do Claude", async () => {
-  const { executar, chamadas } = executorFalso(sucesso);
-  const rodar = createClaudeAdapter({ agente: readOnly(), ...configuracao });
-  const resultado = await rodar(leitura, { ...opcoesBase, executarProcesso: executar, readStatus: async () => "" });
-  assert.deepEqual(resultado, { modo: "leitura", ...resposta, registro: opcoesBase.registro, unrequestedFiles: [] });
-  assert.match(chamadas[0].entrada, /^Regras desta execução:/);
-  assert.match(chamadas[0].entrada, /Tarefa:\nOnde fica X\?/);
+test("in read mode returns the same format as runOnAgy and passes the prompt through stdin with the Claude notice", async () => {
+  const { executar, chamadas } = fakeExecutor(success);
+  const run = createClaudeAdapter({ agente: readOnly(), ...config });
+  const result = await run(reading, { ...baseOptions, executarProcesso: executar, readStatus: async () => "" });
+  assert.deepEqual(result, { modo: "leitura", ...response, registro: baseOptions.registro, unrequestedFiles: [] });
+  assert.match(chamadas[0].entrada, /^Rules for this run:/);
+  assert.match(chamadas[0].entrada, /Task:\nWhere is X\?/);
 });
 
-test("em implementação, não lê o git e põe os arquivos da parte no prompt", async () => {
-  const { executar, chamadas } = executorFalso(sucesso);
-  const rodar = createClaudeAdapter({ agente: withTerminal(), ...configuracao });
-  const resultado = await rodar(escrita, { ...opcoesBase, executarProcesso: executar, readStatus: async () => assert.fail("não deveria ler o status") });
-  assert.equal(resultado.modo, "implementacao");
-  assert.deepEqual(resultado.unrequestedFiles, []);
-  assert.match(chamadas[0].entrada, /rode o check exatamente como está, `npm test`/);
-  assert.match(chamadas[0].entrada, /pode tocar[^\n]*\n- web\/tela\//);
+test("in implementation, does not read git and puts the part's files in the prompt", async () => {
+  const { executar, chamadas } = fakeExecutor(success);
+  const run = createClaudeAdapter({ agente: withTerminal(), ...config });
+  const result = await run(writing, { ...baseOptions, executarProcesso: executar, readStatus: async () => assert.fail("should not read the status") });
+  assert.equal(result.modo, "implementacao");
+  assert.deepEqual(result.unrequestedFiles, []);
+  assert.match(chamadas[0].entrada, /run the check exactly as it is, `npm test`/);
+  assert.match(chamadas[0].entrada, /may touch[^\n]*\n- web\/tela\//);
 });
 
-test("em leitura aponta o que mudou sem pedido", async () => {
-  const { executar } = executorFalso(sucesso);
-  const estados = ["", "?? x.js\0"];
-  const rodar = createClaudeAdapter({ agente: readOnly(), ...configuracao });
-  const resultado = await rodar(leitura, { ...opcoesBase, executarProcesso: executar, readStatus: async () => estados.shift() });
-  assert.deepEqual(resultado.unrequestedFiles, ["x.js"]);
+test("in read mode points out what changed without being asked", async () => {
+  const { executar } = fakeExecutor(success);
+  const states = ["", "?? x.js\0"];
+  const run = createClaudeAdapter({ agente: readOnly(), ...config });
+  const result = await run(reading, { ...baseOptions, executarProcesso: executar, readStatus: async () => states.shift() });
+  assert.deepEqual(result.unrequestedFiles, ["x.js"]);
 });
 
-test("resposta fora do esquema do status é AdapterResponseError", async () => {
-  const { executar } = executorFalso({ ...sucesso, stdout: JSON.stringify({ structured_output: { status: "TALVEZ", resumo: "", pendente: "" } }) });
-  const rodar = createClaudeAdapter({ agente: readOnly(), ...configuracao });
-  await assert.rejects(rodar(escrita, { ...opcoesBase, executarProcesso: executar }), (e) => e instanceof AdapterResponseError && /status inválido/.test(e.message));
+test("a response outside the status schema is an AdapterResponseError", async () => {
+  const { executar } = fakeExecutor({ ...success, stdout: JSON.stringify({ structured_output: { status: "TALVEZ", resumo: "", pendente: "" } }) });
+  const run = createClaudeAdapter({ agente: readOnly(), ...config });
+  await assert.rejects(run(writing, { ...baseOptions, executarProcesso: executar }), (e) => e instanceof AdapterResponseError && /invalid status/.test(e.message));
 });
 
-test("is_error e prazo sobem tipados; em leitura o erro leva o que mudou", async () => {
-  const rodar = createClaudeAdapter({ agente: readOnly(), ...configuracao });
-  const status = () => { const estados = ["", "?? y.js\0"]; return async () => estados.shift() ?? "?? y.js\0"; };
+test("is_error and deadline surface typed; in read mode the error carries what changed", async () => {
+  const run = createClaudeAdapter({ agente: readOnly(), ...config });
+  const statusReader = () => { const states = ["", "?? y.js\0"]; return async () => states.shift() ?? "?? y.js\0"; };
   await assert.rejects(
-    rodar(leitura, { ...opcoesBase, executarProcesso: executorFalso({ codigo: 1, prazoEsgotado: false, stdout: '{"is_error":true,"subtype":"error_during_execution"}' }).executar, readStatus: status() }),
+    run(reading, { ...baseOptions, executarProcesso: fakeExecutor({ codigo: 1, prazoEsgotado: false, stdout: '{"is_error":true,"subtype":"error_during_execution"}' }).executar, readStatus: statusReader() }),
     (e) => e instanceof ClaudeFailureError && e.unrequestedFiles.join() === "y.js",
   );
   await assert.rejects(
-    rodar(leitura, { ...opcoesBase, prazoEmMs: 5, executarProcesso: executorFalso({ codigo: null, prazoEsgotado: true, stdout: "" }).executar, readStatus: status() }),
+    run(reading, { ...baseOptions, prazoEmMs: 5, executarProcesso: fakeExecutor({ codigo: null, prazoEsgotado: true, stdout: "" }).executar, readStatus: statusReader() }),
     AdapterTimeoutError,
   );
 });
 
-test("falha ao ler o status não esconde o erro do claude", async () => {
-  const rodar = createClaudeAdapter({ agente: readOnly(), ...configuracao });
-  let leituras = 0;
-  const readStatus = async () => { if (++leituras > 1) throw new Error("git quebrou"); return ""; };
+test("a failure reading the status does not hide the claude error", async () => {
+  const run = createClaudeAdapter({ agente: readOnly(), ...config });
+  let reads = 0;
+  const readStatus = async () => { if (++reads > 1) throw new Error("git failed"); return ""; };
   await assert.rejects(
-    rodar(leitura, { ...opcoesBase, executarProcesso: executorFalso({ codigo: 7, prazoEsgotado: false, stdout: "" }).executar, readStatus }),
-    (e) => e.codigo === 7 && /git quebrou/.test(e.message),
+    run(reading, { ...baseOptions, executarProcesso: fakeExecutor({ codigo: 7, prazoEsgotado: false, stdout: "" }).executar, readStatus }),
+    (e) => e.codigo === 7 && /git failed/.test(e.message),
   );
 });
 
-test("papel desconhecido é erro", async () => {
-  const rodar = createClaudeAdapter({ agente: readOnly(), ...configuracao });
-  await assert.rejects(rodar({ ...leitura, papel: "inexistente" }, opcoesBase), /papel desconhecido/);
+test("an unknown role is an error", async () => {
+  const run = createClaudeAdapter({ agente: readOnly(), ...config });
+  await assert.rejects(run({ ...reading, papel: "inexistente" }, baseOptions), /unknown role/);
 });
 
-test("check inválido num agente com terminal falha ao criar o adaptador, não na primeira parte", () => {
-  assert.throws(() => createClaudeAdapter({ agente: withTerminal(), ...configuracao, check: "npm test (x)" }), ClaudeInvalidCheckError);
+test("an invalid check on an agent with a terminal fails when the adapter is created, not at the first part", () => {
+  assert.throws(() => createClaudeAdapter({ agente: withTerminal(), ...config, check: "npm test (x)" }), ClaudeInvalidCheckError);
 });

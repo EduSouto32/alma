@@ -5,27 +5,27 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { isWorktree } from "./worktree.mjs";
 
-const raiz = mkdtempSync(join(tmpdir(), "soul-agents-worktree-"));
-after(() => rmSync(raiz, { recursive: true, force: true }));
+const root = mkdtempSync(join(tmpdir(), "soul-agents-worktree-"));
+after(() => rmSync(root, { recursive: true, force: true }));
 
-function pasta(nome) {
-  const caminho = join(raiz, nome);
-  mkdirSync(caminho);
-  return caminho;
+function folder(name) {
+  const path = join(root, name);
+  mkdirSync(path);
+  return path;
 }
 
-test("a pasta principal do repositório, com .git de verdade, não é worktree", () => {
-  const principal = pasta("principal");
-  mkdirSync(join(principal, ".git"));
-  assert.equal(isWorktree(principal), false);
+test("the main repository folder, with a real .git, is not a worktree", () => {
+  const main = folder("principal");
+  mkdirSync(join(main, ".git"));
+  assert.equal(isWorktree(main), false);
 });
 
-test("um worktree, com .git em arquivo, é reconhecido", () => {
-  const worktree = pasta("worktree");
+test("a worktree, with .git as a file, is recognized", () => {
+  const worktree = folder("worktree");
   writeFileSync(join(worktree, ".git"), "gitdir: C:/soul-agents/.git/worktrees/x\n");
   assert.equal(isWorktree(worktree), true);
 });
 
-test("uma pasta sem .git (soulAgents baixada em zip) não é worktree", () => {
-  assert.equal(isWorktree(pasta("zip")), false);
+test("a folder without .git (soul-agents downloaded as a zip) is not a worktree", () => {
+  assert.equal(isWorktree(folder("zip")), false);
 });

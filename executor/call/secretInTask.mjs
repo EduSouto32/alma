@@ -1,19 +1,19 @@
-// Reconhece na tarefa um segredo de formato conhecido. Pega o descuido comum, não tudo: a regra de não mandar segredo continua de quem escreve.
-// Função pura.
-const FORMATOS = Object.freeze([
-  ["chave privada", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ["token do GitHub", /\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
-  ["chave da AWS", /\b(AKIA|ASIA)[A-Z0-9]{16}\b/],
-  ["chave do Google", /\bAIza[A-Za-z0-9_-]{35}/],
-  ["chave de API (sk-, sk_live_, rk_live_)", /\b(sk-[A-Za-z0-9_-]{20,}|[sr]k_live_[A-Za-z0-9]{16,})/],
-  ["token do Slack", /\bxox[abprs]-[A-Za-z0-9-]{10,}/],
-  ["token JWT", /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
-  // só o valor literal conta: "senha = txtSenha.Text" é código comum numa pergunta
-  ["senha numa URL ou texto de conexão", /:\/\/[^\s:/@]+:[^\s:/@]+@|;\s*(password|pwd)=[^\s;"'<>{}$]{4,}/i],
-  ["senha escrita no código", /\b(password|pwd|senha)\s*[=:]\s*(["'])[^"'\s{}$]{6,}\2/i],
+// Recognizes in the task a secret of a known format. Catches the common slip, not everything: the rule against sending secrets stays with whoever writes it.
+// Pure function.
+const FORMATS = Object.freeze([
+  ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ["GitHub token", /\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/],
+  ["AWS key", /\b(AKIA|ASIA)[A-Z0-9]{16}\b/],
+  ["Google key", /\bAIza[A-Za-z0-9_-]{35}/],
+  ["API key (sk-, sk_live_, rk_live_)", /\b(sk-[A-Za-z0-9_-]{20,}|[sr]k_live_[A-Za-z0-9]{16,})/],
+  ["Slack token", /\bxox[abprs]-[A-Za-z0-9-]{10,}/],
+  ["JWT token", /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
+  // only a literal value counts: "senha = txtSenha.Text" is ordinary code in a question
+  ["password in a URL or connection string", /:\/\/[^\s:/@]+:[^\s:/@]+@|;\s*(password|pwd)=[^\s;"'<>{}$]{4,}/i],
+  ["password written in code", /\b(password|pwd|senha)\s*[=:]\s*(["'])[^"'\s{}$]{6,}\2/i],
 ]);
 
-/** @param {string} texto @returns {string | null} o tipo do segredo, nunca o valor */
-export function secretInTask(texto) {
-  return FORMATOS.find(([, formato]) => formato.test(texto))?.[0] ?? null;
+/** @param {string} text @returns {string | null} the secret's type, never the value */
+export function secretInTask(text) {
+  return FORMATS.find(([, format]) => format.test(text))?.[0] ?? null;
 }

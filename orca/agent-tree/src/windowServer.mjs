@@ -1,112 +1,112 @@
-// Servidor local da janela da árvore de agentes: só 127.0.0.1, porta do sistema, token em toda rota.
-// O token é o primeiro segmento do caminho (/<token>/arquivo): assim os endereços relativos da página o levam junto.
+// Local server for the agent tree window: only 127.0.0.1, a system port, and a token on every route.
+// The token is the first segment of the path (/<token>/file), so the page's relative addresses carry it along.
 import { createServer } from "node:http";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, extname } from "node:path";
 
-const TIPOS = {
+const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
 };
 
-const CABECALHOS_FIXOS = {
+const FIXED_HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
-let instancia = null;
+let instance = null;
 
-function hashDe(texto) {
-  return createHash("sha256").update(texto).digest();
+function hashOf(text) {
+  return createHash("sha256").update(text).digest();
 }
 
-function tokenConfere(recebido, esperado) {
-  return timingSafeEqual(hashDe(recebido ?? ""), hashDe(esperado));
+function tokenMatches(received, expected) {
+  return timingSafeEqual(hashOf(received ?? ""), hashOf(expected));
 }
 
-function listarArquivosEstaticos(pastaDaJanela) {
+function listStaticFiles(windowFolder) {
   try {
     return new Set(
-      readdirSync(pastaDaJanela, { withFileTypes: true })
-        .filter((e) => e.isFile() && TIPOS[extname(e.name)])
+      readdirSync(windowFolder, { withFileTypes: true })
+        .filter((e) => e.isFile() && TYPES[extname(e.name)])
         .map((e) => e.name),
     );
-  } catch (erro) {
-    if (erro.code === "ENOENT") return new Set();
-    throw erro;
+  } catch (error) {
+    if (error.code === "ENOENT") return new Set();
+    throw error;
   }
 }
 
-function responder(res, status, tipo, corpo) {
-  res.writeHead(status, { ...CABECALHOS_FIXOS, "Content-Type": tipo });
-  res.end(corpo);
+function respond(res, status, type, body) {
+  res.writeHead(status, { ...FIXED_HEADERS, "Content-Type": type });
+  res.end(body);
 }
 
-function criarManipulador({ pastaDaJanela, obterDados, token, obterPorta }) {
-  const permitidos = listarArquivosEstaticos(pastaDaJanela);
+function createHandler({ pastaDaJanela, obterDados, token, obterPorta }) {
+  const allowed = listStaticFiles(pastaDaJanela);
 
   return async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
-      const [, tokenRecebido = "", ...resto] = url.pathname.split("/");
-      if (req.headers.host !== `127.0.0.1:${obterPorta()}` || !tokenConfere(tokenRecebido, token)) {
-        return responder(res, 403, "text/plain; charset=utf-8", "Acesso negado");
+      const [, receivedToken = "", ...rest] = url.pathname.split("/");
+      if (req.headers.host !== `127.0.0.1:${obterPorta()}` || !tokenMatches(receivedToken, token)) {
+        return respond(res, 403, "text/plain; charset=utf-8", "Access denied");
       }
       if (req.method !== "GET") {
-        return responder(res, 405, "text/plain; charset=utf-8", "Método não permitido");
+        return respond(res, 405, "text/plain; charset=utf-8", "Method not allowed");
       }
 
-      const caminho = resto.join("/");
-      if (caminho === "dados") {
-        return responder(res, 200, "application/json; charset=utf-8", JSON.stringify(await obterDados()));
+      const subpath = rest.join("/");
+      if (subpath === "dados") {
+        return respond(res, 200, "application/json; charset=utf-8", JSON.stringify(await obterDados()));
       }
 
-      const arquivo = caminho === "" ? "index.html" : caminho;
-      if (!permitidos.has(arquivo)) {
-        return responder(res, 404, "text/plain; charset=utf-8", "Não encontrado");
+      const file = subpath === "" ? "index.html" : subpath;
+      if (!allowed.has(file)) {
+        return respond(res, 404, "text/plain; charset=utf-8", "Not found");
       }
-      const conteudo = await readFile(join(pastaDaJanela, arquivo));
-      return responder(res, 200, TIPOS[extname(arquivo)], conteudo);
-    } catch (erro) {
-      console.error("[arvore-de-agentes] erro no servidor da janela:", erro);
-      responder(res, 500, "text/plain; charset=utf-8", "Erro interno");
+      const content = await readFile(join(pastaDaJanela, file));
+      return respond(res, 200, TYPES[extname(file)], content);
+    } catch (error) {
+      console.error("[agent-tree] error in the window server:", error);
+      respond(res, 500, "text/plain; charset=utf-8", "Internal error");
     }
   };
 }
 
-function escutar(opcoes) {
+function listen(options) {
   const token = randomBytes(32).toString("hex");
-  let porta = 0;
-  const servidor = createServer(criarManipulador({ ...opcoes, token, obterPorta: () => porta }));
+  let port = 0;
+  const server = createServer(createHandler({ ...options, token, obterPorta: () => port }));
 
-  return new Promise((resolver, rejeitar) => {
-    servidor.once("error", rejeitar);
-    servidor.listen(0, "127.0.0.1", () => {
-      porta = servidor.address().port;
-      resolver({
-        url: `http://127.0.0.1:${porta}/${token}/`,
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      port = server.address().port;
+      resolve({
+        url: `http://127.0.0.1:${port}/${token}/`,
         fechar: () =>
-          new Promise((ok) => {
-            instancia = null;
-            servidor.close(() => ok());
-            servidor.closeAllConnections();
+          new Promise((done) => {
+            instance = null;
+            server.close(() => done());
+            server.closeAllConnections();
           }),
       });
     });
   });
 }
 
-export function startWindowServer(opcoes) {
-  if (!instancia) {
-    instancia = escutar(opcoes).catch((erro) => {
-      instancia = null;
-      throw erro;
+export function startWindowServer(options) {
+  if (!instance) {
+    instance = listen(options).catch((error) => {
+      instance = null;
+      throw error;
     });
   }
-  return instancia;
+  return instance;
 }

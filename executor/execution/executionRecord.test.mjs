@@ -9,16 +9,16 @@ const plano = planForTest([
   partForTest("parte-b", { papel: "regra" }),
 ]);
 
-const entradaInicial = {
+const initialInput = {
   id: "20260105-030409-a1b2",
   plano,
   base: "main",
   inicio: new Date(Date.UTC(2026, 0, 5, 3, 4, 9)),
 };
 
-test("cria o registro inicial a partir do plano com todas as partes pendentes", () => {
-  const registro = createExecutionRecord(entradaInicial);
-  assert.deepEqual(registro, {
+test("creates the initial record from the plan with all parts pending", () => {
+  const record = createExecutionRecord(initialInput);
+  assert.deepEqual(record, {
     id: "20260105-030409-a1b2",
     objetivo: plano.objetivo,
     check: plano.check,
@@ -32,39 +32,39 @@ test("cria o registro inicial a partir do plano com todas as partes pendentes", 
   });
 });
 
-test("aceita seguirNoLimite true e normaliza instantes com toISOString", () => {
-  const registro = createExecutionRecord({
-    ...entradaInicial,
+test("accepts seguirNoLimite true and normalizes instants with toISOString", () => {
+  const record = createExecutionRecord({
+    ...initialInput,
     seguirNoLimite: true,
     inicio: "2026-01-05T00:04:09-03:00",
   });
-  assert.equal(registro.seguirNoLimite, true);
-  assert.equal(registro.inicio, "2026-01-05T03:04:09.000Z");
+  assert.equal(record.seguirNoLimite, true);
+  assert.equal(record.inicio, "2026-01-05T03:04:09.000Z");
 
-  const rodando = updatePartState(registro, {
+  const running = updatePartState(record, {
     parte: "parte-a",
     estado: "rodando",
     instante: "2026-01-05T00:05:00-03:00",
   });
-  assert.equal(rodando.partes[0].inicio, "2026-01-05T03:05:00.000Z");
-  assert.equal(rodando.partes[0].atualizadoEm, "2026-01-05T03:05:00.000Z");
+  assert.equal(running.partes[0].inicio, "2026-01-05T03:05:00.000Z");
+  assert.equal(running.partes[0].atualizadoEm, "2026-01-05T03:05:00.000Z");
 });
 
-test("aplica transições de estado devolvendo um registro novo sem alterar o anterior", () => {
-  const inicial = createExecutionRecord(entradaInicial);
-  const copiaDoInicial = structuredClone(inicial);
+test("applies state transitions returning a new record without altering the previous one", () => {
+  const initial = createExecutionRecord(initialInput);
+  const copyOfInitial = structuredClone(initial);
 
-  const rodando = updatePartState(inicial, {
+  const running = updatePartState(initial, {
     parte: "parte-a",
     estado: "rodando",
     instante: "2026-01-05T03:05:00Z",
     log: "logs/parte-a.log",
   });
 
-  assert.deepEqual(inicial, copiaDoInicial);
-  assert.notEqual(rodando, inicial);
-  assert.notEqual(rodando.partes, inicial.partes);
-  assert.deepEqual(rodando.partes[0], {
+  assert.deepEqual(initial, copyOfInitial);
+  assert.notEqual(running, initial);
+  assert.notEqual(running.partes, initial.partes);
+  assert.deepEqual(running.partes[0], {
     id: "parte-a",
     papel: "explorar",
     estado: "rodando",
@@ -80,18 +80,18 @@ test("aplica transições de estado devolvendo um registro novo sem alterar o an
     motivoDaTroca: null,
     historico: [],
   });
-  assert.equal(rodando.partes[1].estado, "pendente");
+  assert.equal(running.partes[1].estado, "pendente");
 
-  const copiaDoRodando = structuredClone(rodando);
-  const pronta = updatePartState(rodando, {
+  const copyOfRunning = structuredClone(running);
+  const ready = updatePartState(running, {
     parte: "parte-a",
     estado: "pronta",
     instante: new Date(Date.UTC(2026, 0, 5, 3, 6, 30)),
-    resumo: "Lista de arquivos devolvida.",
+    resumo: "File list returned.",
   });
 
-  assert.deepEqual(rodando, copiaDoRodando);
-  assert.deepEqual(pronta.partes[0], {
+  assert.deepEqual(running, copyOfRunning);
+  assert.deepEqual(ready.partes[0], {
     id: "parte-a",
     papel: "explorar",
     estado: "pronta",
@@ -99,7 +99,7 @@ test("aplica transições de estado devolvendo um registro novo sem alterar o an
     inicio: "2026-01-05T03:05:00.000Z",
     fim: "2026-01-05T03:06:30.000Z",
     atualizadoEm: "2026-01-05T03:06:30.000Z",
-    resumo: "Lista de arquivos devolvida.",
+    resumo: "File list returned.",
     log: "logs/parte-a.log",
     worktree: null,
     sha: null,
@@ -109,30 +109,30 @@ test("aplica transições de estado devolvendo um registro novo sem alterar o an
   });
 });
 
-test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas anteriores no histórico", () => {
-  const inicial = createExecutionRecord(entradaInicial);
-  const rodando1 = updatePartState(inicial, {
+test("a new attempt after failure or review raises the attempts and keeps the previous attempts in the history", () => {
+  const initial = createExecutionRecord(initialInput);
+  const running1 = updatePartState(initial, {
     parte: "parte-b",
     estado: "rodando",
     instante: "2026-01-05T03:05:00Z",
     log: "logs/parte-b-1.log",
   });
-  const falhou1 = updatePartState(rodando1, {
+  const failed1 = updatePartState(running1, {
     parte: "parte-b",
     estado: "falhou",
     instante: "2026-01-05T03:06:00Z",
-    resumo: "Teste de validação quebrou.",
+    resumo: "Validation test broke.",
   });
-  const copiaDoFalhou1 = structuredClone(falhou1);
+  const copyOfFailed1 = structuredClone(failed1);
 
-  const rodando2 = updatePartState(falhou1, {
+  const running2 = updatePartState(failed1, {
     parte: "parte-b",
     estado: "rodando",
     instante: "2026-01-05T03:07:00Z",
     log: "logs/parte-b-2.log",
   });
-  assert.deepEqual(falhou1, copiaDoFalhou1);
-  assert.deepEqual(rodando2.partes[1], {
+  assert.deepEqual(failed1, copyOfFailed1);
+  assert.deepEqual(running2.partes[1], {
     id: "parte-b",
     papel: "regra",
     estado: "rodando",
@@ -151,7 +151,7 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
         estado: "falhou",
         inicio: "2026-01-05T03:05:00.000Z",
         fim: "2026-01-05T03:06:00.000Z",
-        resumo: "Teste de validação quebrou.",
+        resumo: "Validation test broke.",
         log: "logs/parte-b-1.log",
         worktree: null,
         sha: null,
@@ -161,32 +161,32 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
     ],
   });
 
-  const revisao = updatePartState(rodando2, {
+  const review = updatePartState(running2, {
     parte: "parte-b",
     estado: "aguardando-revisao",
     instante: "2026-01-05T03:08:00Z",
-    resumo: "Implementação pronta para revisão.",
+    resumo: "Implementation ready for review.",
   });
-  const rodando3 = updatePartState(revisao, {
+  const running3 = updatePartState(review, {
     parte: "parte-b",
     estado: "rodando",
     instante: "2026-01-05T03:09:00Z",
     log: "logs/parte-b-3.log",
   });
-  const revisao2 = updatePartState(rodando3, {
+  const review2 = updatePartState(running3, {
     parte: "parte-b",
     estado: "aguardando-revisao",
     instante: "2026-01-05T03:10:00Z",
-    resumo: "Correções da revisão aplicadas.",
+    resumo: "Review fixes applied.",
   });
-  const pronta = updatePartState(revisao2, {
+  const ready = updatePartState(review2, {
     parte: "parte-b",
     estado: "pronta",
     instante: "2026-01-05T03:11:00Z",
-    resumo: "Aprovada na revisão.",
+    resumo: "Approved in review.",
   });
 
-  assert.deepEqual(pronta.partes[1], {
+  assert.deepEqual(ready.partes[1], {
     id: "parte-b",
     papel: "regra",
     estado: "pronta",
@@ -194,7 +194,7 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
     inicio: "2026-01-05T03:09:00.000Z",
     fim: "2026-01-05T03:11:00.000Z",
     atualizadoEm: "2026-01-05T03:11:00.000Z",
-    resumo: "Aprovada na revisão.",
+    resumo: "Approved in review.",
     log: "logs/parte-b-3.log",
     worktree: null,
     sha: null,
@@ -205,7 +205,7 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
         estado: "falhou",
         inicio: "2026-01-05T03:05:00.000Z",
         fim: "2026-01-05T03:06:00.000Z",
-        resumo: "Teste de validação quebrou.",
+        resumo: "Validation test broke.",
         log: "logs/parte-b-1.log",
         worktree: null,
         sha: null,
@@ -216,7 +216,7 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
         estado: "aguardando-revisao",
         inicio: "2026-01-05T03:07:00.000Z",
         fim: "2026-01-05T03:08:00.000Z",
-        resumo: "Implementação pronta para revisão.",
+        resumo: "Implementation ready for review.",
         log: "logs/parte-b-2.log",
         worktree: null,
         sha: null,
@@ -227,58 +227,58 @@ test("nova tentativa após falha ou revisão sobe tentativas e guarda tentativas
   });
 });
 
-test("bloqueio antes de rodar não cria tentativa nem histórico; bloqueio depois de rodar arquiva a tentativa ao retomar", () => {
-  const inicial = createExecutionRecord(entradaInicial);
-  const bloqueadaAntes = updatePartState(inicial, {
+test("a block before running creates no attempt or history; a block after running archives the attempt when resumed", () => {
+  const initial = createExecutionRecord(initialInput);
+  const blockedBefore = updatePartState(initial, {
     parte: "parte-b",
     estado: "bloqueada",
     instante: "2026-01-05T03:05:00Z",
-    resumo: "Dependência falhou.",
+    resumo: "Dependency failed.",
   });
-  assert.equal(bloqueadaAntes.partes[1].tentativas, 0);
-  assert.equal(bloqueadaAntes.partes[1].inicio, null);
-  assert.equal(bloqueadaAntes.partes[1].fim, null);
-  assert.deepEqual(bloqueadaAntes.partes[1].historico, []);
+  assert.equal(blockedBefore.partes[1].tentativas, 0);
+  assert.equal(blockedBefore.partes[1].inicio, null);
+  assert.equal(blockedBefore.partes[1].fim, null);
+  assert.deepEqual(blockedBefore.partes[1].historico, []);
 
-  const voltouPendente = updatePartState(bloqueadaAntes, {
+  const returnedToPending = updatePartState(blockedBefore, {
     parte: "parte-b",
     estado: "pendente",
     instante: "2026-01-05T03:06:00Z",
   });
-  assert.equal(voltouPendente.partes[1].tentativas, 0);
-  assert.deepEqual(voltouPendente.partes[1].historico, []);
+  assert.equal(returnedToPending.partes[1].tentativas, 0);
+  assert.deepEqual(returnedToPending.partes[1].historico, []);
 
-  const rodando1 = updatePartState(voltouPendente, {
+  const running1 = updatePartState(returnedToPending, {
     parte: "parte-b",
     estado: "rodando",
     instante: "2026-01-05T03:07:00Z",
     log: "logs/parte-b-1.log",
   });
-  const bloqueadaDepois = updatePartState(rodando1, {
+  const blockedAfter = updatePartState(running1, {
     parte: "parte-b",
     estado: "bloqueada",
     instante: "2026-01-05T03:08:00Z",
-    resumo: "Aguardando decisão.",
+    resumo: "Waiting for a decision.",
   });
-  const pendenteDeNovo = updatePartState(bloqueadaDepois, {
+  const pendingAgain = updatePartState(blockedAfter, {
     parte: "parte-b",
     estado: "pendente",
     instante: "2026-01-05T03:09:00Z",
   });
-  const rodando2 = updatePartState(pendenteDeNovo, {
+  const running2 = updatePartState(pendingAgain, {
     parte: "parte-b",
     estado: "rodando",
     instante: "2026-01-05T03:10:00Z",
     log: "logs/parte-b-2.log",
   });
 
-  assert.equal(rodando2.partes[1].tentativas, 2);
-  assert.deepEqual(rodando2.partes[1].historico, [
+  assert.equal(running2.partes[1].tentativas, 2);
+  assert.deepEqual(running2.partes[1].historico, [
     {
       estado: "bloqueada",
       inicio: "2026-01-05T03:07:00.000Z",
       fim: "2026-01-05T03:08:00.000Z",
-      resumo: "Aguardando decisão.",
+      resumo: "Waiting for a decision.",
       log: "logs/parte-b-1.log",
       worktree: null,
       sha: null,
@@ -288,221 +288,221 @@ test("bloqueio antes de rodar não cria tentativa nem histórico; bloqueio depoi
   ]);
 });
 
-test("registra os demais estados após rodando (falhou, aguardando-revisao, bloqueada) com resumo e log", () => {
-  for (const destino of ["falhou", "aguardando-revisao", "bloqueada"]) {
-    const inicial = createExecutionRecord(entradaInicial);
-    const rodando = updatePartState(inicial, {
+test("records the other states after running (failed, aguardando-revisao, blocked) with summary and log", () => {
+  for (const target of ["falhou", "aguardando-revisao", "bloqueada"]) {
+    const initial = createExecutionRecord(initialInput);
+    const running = updatePartState(initial, {
       parte: "parte-b",
       estado: "rodando",
       instante: "2026-01-05T03:05:00Z",
     });
-    const final = updatePartState(rodando, {
+    const final = updatePartState(running, {
       parte: "parte-b",
-      estado: destino,
+      estado: target,
       instante: "2026-01-05T03:07:00Z",
-      resumo: `Terminou em ${destino}`,
-      log: `logs/${destino}.log`,
+      resumo: `Finished in ${target}`,
+      log: `logs/${target}.log`,
     });
-    assert.equal(final.partes[1].estado, destino);
+    assert.equal(final.partes[1].estado, target);
     assert.equal(final.partes[1].tentativas, 1);
     assert.equal(final.partes[1].inicio, "2026-01-05T03:05:00.000Z");
     assert.equal(final.partes[1].fim, "2026-01-05T03:07:00.000Z");
-    assert.equal(final.partes[1].resumo, `Terminou em ${destino}`);
-    assert.equal(final.partes[1].log, `logs/${destino}.log`);
+    assert.equal(final.partes[1].resumo, `Finished in ${target}`);
+    assert.equal(final.partes[1].log, `logs/${target}.log`);
   }
 });
 
-test("recusa transição inválida de uma parte, citando os dois estados", () => {
-  const inicial = createExecutionRecord(entradaInicial);
+test("refuses an invalid transition of a part, citing both states", () => {
+  const initial = createExecutionRecord(initialInput);
   assert.throws(
-    () => updatePartState(inicial, { parte: "parte-a", estado: "pronta", instante: "2026-01-05T03:05:00Z" }),
-    (erro) => erro instanceof ExecutionError && erro.message.includes("pendente") && erro.message.includes("pronta"),
+    () => updatePartState(initial, { parte: "parte-a", estado: "pronta", instante: "2026-01-05T03:05:00Z" }),
+    (error) => error instanceof ExecutionError && error.message.includes("pendente") && error.message.includes("pronta"),
   );
 
-  const rodando = updatePartState(inicial, { parte: "parte-a", estado: "rodando", instante: "2026-01-05T03:05:00Z" });
-  const pronta = updatePartState(rodando, { parte: "parte-a", estado: "pronta", instante: "2026-01-05T03:06:00Z" });
+  const running = updatePartState(initial, { parte: "parte-a", estado: "rodando", instante: "2026-01-05T03:05:00Z" });
+  const ready = updatePartState(running, { parte: "parte-a", estado: "pronta", instante: "2026-01-05T03:06:00Z" });
   assert.throws(
-    () => updatePartState(pronta, { parte: "parte-a", estado: "rodando", instante: "2026-01-05T03:07:00Z" }),
-    (erro) => erro instanceof ExecutionError && erro.message.includes("pronta") && erro.message.includes("rodando"),
-  );
-});
-
-test("recusa atualizar uma parte inexistente, citando o id dela", () => {
-  const inicial = createExecutionRecord(entradaInicial);
-  assert.throws(
-    () => updatePartState(inicial, { parte: "nao-existe", estado: "rodando", instante: "2026-01-05T03:05:00Z" }),
-    (erro) => erro instanceof ExecutionError && erro.message.includes("nao-existe"),
+    () => updatePartState(ready, { parte: "parte-a", estado: "rodando", instante: "2026-01-05T03:07:00Z" }),
+    (error) => error instanceof ExecutionError && error.message.includes("pronta") && error.message.includes("rodando"),
   );
 });
 
-test("valida o plano com validatePlan e converte os erros em ExecutionError", () => {
-  const casos = [
-    [planForTest([]), /ao menos uma parte/],
-    [planForTest([partForTest("a"), partForTest("a")]), /id repetido/],
-    [planForTest([partForTest("a", { papel: "inexistente" })]), /papel: "inexistente" não existe/],
+test("refuses to update a nonexistent part, citing its id", () => {
+  const initial = createExecutionRecord(initialInput);
+  assert.throws(
+    () => updatePartState(initial, { parte: "nao-existe", estado: "rodando", instante: "2026-01-05T03:05:00Z" }),
+    (error) => error instanceof ExecutionError && error.message.includes("nao-existe"),
+  );
+});
+
+test("validates the plan with validatePlan and converts the errors into ExecutionError", () => {
+  const cases = [
+    [planForTest([]), /at least one part/],
+    [planForTest([partForTest("a"), partForTest("a")]), /repeated id/],
+    [planForTest([partForTest("a", { papel: "inexistente" })]), /papel: "inexistente" does not exist/],
     [
       planForTest([
         partForTest("a", { dependeDe: ["b"] }),
         partForTest("b", { dependeDe: ["a"] }),
       ]),
-      /ciclo/,
+      /cycle/,
     ],
     [
       planForTest([
         partForTest("a", { arquivos: ["src/x.mjs"] }),
         partForTest("b", { arquivos: ["src/x.mjs"] }),
       ]),
-      /podem rodar juntas/,
+      /can run together/,
     ],
     [planForTest([partForTest("a")], { formato: 99 }), /formato/],
   ];
 
-  for (const [planoInvalido, padrao] of casos) {
+  for (const [invalidPlan, pattern] of cases) {
     assert.throws(
-      () => createExecutionRecord({ ...entradaInicial, plano: planoInvalido }),
-      (erro) => erro instanceof ExecutionError && padrao.test(erro.message),
+      () => createExecutionRecord({ ...initialInput, plano: invalidPlan }),
+      (error) => error instanceof ExecutionError && pattern.test(error.message),
     );
   }
 });
 
-test("recusa entradas inválidas na criação e na atualização", () => {
-  assert.throws(() => createExecutionRecord({ ...entradaInicial, id: "ID Invalido" }), ExecutionError);
-  assert.throws(() => createExecutionRecord({ ...entradaInicial, base: "  " }), ExecutionError);
-  assert.throws(() => createExecutionRecord({ ...entradaInicial, seguirNoLimite: "sim" }), ExecutionError);
-  assert.throws(() => createExecutionRecord({ ...entradaInicial, inicio: "nao-e-data" }), ExecutionError);
+test("refuses invalid inputs on creation and on update", () => {
+  assert.throws(() => createExecutionRecord({ ...initialInput, id: "ID Invalido" }), ExecutionError);
+  assert.throws(() => createExecutionRecord({ ...initialInput, base: "  " }), ExecutionError);
+  assert.throws(() => createExecutionRecord({ ...initialInput, seguirNoLimite: "sim" }), ExecutionError);
+  assert.throws(() => createExecutionRecord({ ...initialInput, inicio: "nao-e-data" }), ExecutionError);
 
-  const inicial = createExecutionRecord(entradaInicial);
+  const initial = createExecutionRecord(initialInput);
   assert.throws(
-    () => updatePartState(inicial, { parte: "parte-a", estado: "rodando", instante: new Date("invalida") }),
+    () => updatePartState(initial, { parte: "parte-a", estado: "rodando", instante: new Date("invalida") }),
     ExecutionError,
   );
   assert.throws(
-    () => updatePartState(inicial, { parte: "parte-a", estado: "rodando", instante: "2026-01-05T03:05:00Z", log: "   " }),
+    () => updatePartState(initial, { parte: "parte-a", estado: "rodando", instante: "2026-01-05T03:05:00Z", log: "   " }),
     ExecutionError,
   );
 });
 
-test("noteWaitingPart grava o motivo na parte pendente sem mudar estado nem contar tentativa, e rodar limpa o resumo", () => {
-  const registro = createExecutionRecord(entradaInicial);
+test("noteWaitingPart records the reason on the pending part without changing the state or counting an attempt, and running clears the summary", () => {
+  const record = createExecutionRecord(initialInput);
   const instante = new Date(Date.UTC(2026, 0, 5, 3, 5, 0));
-  const esperando = noteWaitingPart(registro, { parte: "parte-b", motivo: "Claude no limite da cota", instante });
-  const parte = esperando.partes[1];
-  assert.deepEqual([parte.estado, parte.tentativas, parte.resumo, parte.historico], ["pendente", 0, "Claude no limite da cota", []]);
-  assert.equal(registro.partes[1].resumo, null, "o registro original não muda");
-  const rodando = updatePartState(esperando, { parte: "parte-b", estado: "rodando", instante });
-  assert.deepEqual([rodando.partes[1].resumo, rodando.partes[1].tentativas], [null, 1]);
+  const waiting = noteWaitingPart(record, { parte: "parte-b", motivo: "Claude at the quota limit", instante });
+  const part = waiting.partes[1];
+  assert.deepEqual([part.estado, part.tentativas, part.resumo, part.historico], ["pendente", 0, "Claude at the quota limit", []]);
+  assert.equal(record.partes[1].resumo, null, "the original record does not change");
+  const running = updatePartState(waiting, { parte: "parte-b", estado: "rodando", instante });
+  assert.deepEqual([running.partes[1].resumo, running.partes[1].tentativas], [null, 1]);
 });
 
-test("noteWaitingPart recusa parte inexistente, parte que não está pendente e motivo vazio", () => {
-  const registro = createExecutionRecord(entradaInicial);
+test("noteWaitingPart refuses a nonexistent part, a part that is not pending, and an empty reason", () => {
+  const record = createExecutionRecord(initialInput);
   const instante = new Date(Date.UTC(2026, 0, 5, 3, 5, 0));
-  assert.throws(() => noteWaitingPart(registro, { parte: "x", motivo: "m", instante }), /não existe/);
-  assert.throws(() => noteWaitingPart(registro, { parte: "parte-a", motivo: " ", instante }), ExecutionError);
-  const rodando = updatePartState(registro, { parte: "parte-a", estado: "rodando", instante });
-  assert.throws(() => noteWaitingPart(rodando, { parte: "parte-a", motivo: "m", instante }), /só parte pendente/);
+  assert.throws(() => noteWaitingPart(record, { parte: "x", motivo: "m", instante }), /does not exist/);
+  assert.throws(() => noteWaitingPart(record, { parte: "parte-a", motivo: " ", instante }), ExecutionError);
+  const running = updatePartState(record, { parte: "parte-a", estado: "rodando", instante });
+  assert.throws(() => noteWaitingPart(running, { parte: "parte-a", motivo: "m", instante }), /only a pending part/);
 });
 
 const WORKTREE = { pasta: "/r.worktrees/e/parte-b", branch: "soul-agents/e/parte-b", base: "abc", tentativa: 1 };
-const mudar = (registro, estado, extras = {}, minuto = 5) =>
-  updatePartState(registro, { parte: "parte-b", estado, instante: `2026-01-05T03:0${minuto}:00Z`, ...extras });
+const change = (record, estado, extra = {}, minute = 5) =>
+  updatePartState(record, { parte: "parte-b", estado, instante: `2026-01-05T03:0${minute}:00Z`, ...extra });
 
-test("o worktree entra com o rodando, o sha entra no desfecho e os dois ficam quando o estado muda sem informá-los", () => {
-  const rodando = mudar(createExecutionRecord(entradaInicial), "rodando", { worktree: WORKTREE });
-  assert.deepEqual(rodando.partes[1].worktree, WORKTREE);
-  assert.equal(rodando.partes[1].sha, null);
-  const aguardando = mudar(rodando, "aguardando-revisao", { sha: "def" }, 6);
-  assert.deepEqual([aguardando.partes[1].worktree, aguardando.partes[1].sha], [WORKTREE, "def"]);
-  const pronta = mudar(aguardando, "pronta", { resumo: "ok" }, 7);
-  assert.deepEqual([pronta.partes[1].worktree, pronta.partes[1].sha], [WORKTREE, "def"]);
+test("the worktree enters with running, the sha enters with the outcome, and both stay when the state changes without informing them", () => {
+  const running = change(createExecutionRecord(initialInput), "rodando", { worktree: WORKTREE });
+  assert.deepEqual(running.partes[1].worktree, WORKTREE);
+  assert.equal(running.partes[1].sha, null);
+  const awaiting = change(running, "aguardando-revisao", { sha: "def" }, 6);
+  assert.deepEqual([awaiting.partes[1].worktree, awaiting.partes[1].sha], [WORKTREE, "def"]);
+  const ready = change(awaiting, "pronta", { resumo: "ok" }, 7);
+  assert.deepEqual([ready.partes[1].worktree, ready.partes[1].sha], [WORKTREE, "def"]);
 });
 
-test("ao reiniciar a tentativa (rodando ou pendente) worktree e sha vão para o histórico e são zerados", () => {
-  const falhou = mudar(mudar(createExecutionRecord(entradaInicial), "rodando", { worktree: WORKTREE }), "falhou", { sha: "def" }, 6);
-  const rodando2 = mudar(falhou, "rodando", { worktree: { ...WORKTREE, tentativa: 2 } }, 7);
-  assert.deepEqual([rodando2.partes[1].historico[0].worktree, rodando2.partes[1].historico[0].sha], [WORKTREE, "def"]);
-  assert.equal(rodando2.partes[1].worktree.tentativa, 2);
-  assert.equal(rodando2.partes[1].sha, null);
+test("when the attempt restarts (running or pending) worktree and sha go to the history and are zeroed", () => {
+  const failed = change(change(createExecutionRecord(initialInput), "rodando", { worktree: WORKTREE }), "falhou", { sha: "def" }, 6);
+  const running2 = change(failed, "rodando", { worktree: { ...WORKTREE, tentativa: 2 } }, 7);
+  assert.deepEqual([running2.partes[1].historico[0].worktree, running2.partes[1].historico[0].sha], [WORKTREE, "def"]);
+  assert.equal(running2.partes[1].worktree.tentativa, 2);
+  assert.equal(running2.partes[1].sha, null);
 
-  const pendente = mudar(falhou, "pendente", {}, 7);
-  assert.deepEqual([pendente.partes[1].worktree, pendente.partes[1].sha], [null, null]);
-  assert.deepEqual([pendente.partes[1].historico[0].worktree, pendente.partes[1].historico[0].sha], [WORKTREE, "def"]);
-  const semWorktree = mudar(pendente, "rodando", {}, 8);
-  assert.equal(semWorktree.partes[1].worktree, null);
+  const pending = change(failed, "pendente", {}, 7);
+  assert.deepEqual([pending.partes[1].worktree, pending.partes[1].sha], [null, null]);
+  assert.deepEqual([pending.partes[1].historico[0].worktree, pending.partes[1].historico[0].sha], [WORKTREE, "def"]);
+  const withoutWorktree = change(pending, "rodando", {}, 8);
+  assert.equal(withoutWorktree.partes[1].worktree, null);
 });
 
-test("falhou → pronta (junção feita e não gravada) mantém worktree e sha; aguardando-revisao → pendente zera", () => {
-  const falhou = mudar(mudar(createExecutionRecord(entradaInicial), "rodando", { worktree: WORKTREE }), "falhou", { sha: "def" }, 6);
-  const pronta = mudar(falhou, "pronta", {}, 7);
-  assert.deepEqual([pronta.partes[1].estado, pronta.partes[1].sha], ["pronta", "def"]);
-  const aguardando = mudar(mudar(createExecutionRecord(entradaInicial), "rodando", { worktree: WORKTREE }), "aguardando-revisao", { sha: "def" }, 6);
-  const pendente = mudar(aguardando, "pendente", {}, 7);
-  assert.deepEqual([pendente.partes[1].estado, pendente.partes[1].worktree, pendente.partes[1].sha, pendente.partes[1].historico.length], ["pendente", null, null, 1]);
+test("failed -> ready (merge done and not recorded) keeps worktree and sha; aguardando-revisao -> pendente clears them", () => {
+  const failed = change(change(createExecutionRecord(initialInput), "rodando", { worktree: WORKTREE }), "falhou", { sha: "def" }, 6);
+  const ready = change(failed, "pronta", {}, 7);
+  assert.deepEqual([ready.partes[1].estado, ready.partes[1].sha], ["pronta", "def"]);
+  const awaiting = change(change(createExecutionRecord(initialInput), "rodando", { worktree: WORKTREE }), "aguardando-revisao", { sha: "def" }, 6);
+  const pending = change(awaiting, "pendente", {}, 7);
+  assert.deepEqual([pending.partes[1].estado, pending.partes[1].worktree, pending.partes[1].sha, pending.partes[1].historico.length], ["pendente", null, null, 1]);
 });
 
-const executorDe = (parte) => [parte.executor, parte.motivoDaTroca];
-const TROCA = { executor: "implementer", motivoDaTroca: "gemini no limite da cota" };
+const executorOf = (parte) => [parte.executor, parte.motivoDaTroca];
+const SWITCH = { executor: "implementer", motivoDaTroca: "gemini at the quota limit" };
 
-test("rodando sem troca guarda o executor com motivo null, e os dois ficam depois do desfecho", () => {
-  const rodando = mudar(createExecutionRecord(entradaInicial), "rodando", { executor: "gemini" });
-  assert.deepEqual(executorDe(rodando.partes[1]), ["gemini", null]);
-  const pronta = mudar(rodando, "pronta", {}, 6);
-  assert.deepEqual(executorDe(pronta.partes[1]), ["gemini", null]);
-  assert.deepEqual(executorDe(pronta.partes[0]), [null, null], "a parte que nunca rodou fica sem executor");
+test("running without a switch keeps the executor with a null reason, and both stay after the outcome", () => {
+  const running = change(createExecutionRecord(initialInput), "rodando", { executor: "gemini" });
+  assert.deepEqual(executorOf(running.partes[1]), ["gemini", null]);
+  const ready = change(running, "pronta", {}, 6);
+  assert.deepEqual(executorOf(ready.partes[1]), ["gemini", null]);
+  assert.deepEqual(executorOf(ready.partes[0]), [null, null], "the part that never ran has no executor");
 });
 
-test("rodando com troca guarda o executor e o motivo, e os dois ficam depois do desfecho", () => {
-  const rodando = mudar(createExecutionRecord(entradaInicial), "rodando", TROCA);
-  assert.deepEqual(executorDe(rodando.partes[1]), [TROCA.executor, TROCA.motivoDaTroca]);
-  const falhou = mudar(rodando, "falhou", { executor: null, motivoDaTroca: null }, 6);
-  assert.deepEqual(executorDe(falhou.partes[1]), [TROCA.executor, TROCA.motivoDaTroca]);
+test("running with a switch keeps the executor and the reason, and both stay after the outcome", () => {
+  const running = change(createExecutionRecord(initialInput), "rodando", SWITCH);
+  assert.deepEqual(executorOf(running.partes[1]), [SWITCH.executor, SWITCH.motivoDaTroca]);
+  const failed = change(running, "falhou", { executor: null, motivoDaTroca: null }, 6);
+  assert.deepEqual(executorOf(failed.partes[1]), [SWITCH.executor, SWITCH.motivoDaTroca]);
 });
 
-test("nova tentativa arquiva o executor e o motivo anteriores no histórico", () => {
-  const falhou = mudar(mudar(createExecutionRecord(entradaInicial), "rodando", TROCA), "falhou", {}, 6);
-  const rodando2 = mudar(falhou, "rodando", { executor: "gemini" }, 7);
-  assert.deepEqual(executorDe(rodando2.partes[1].historico[0]), [TROCA.executor, TROCA.motivoDaTroca]);
-  assert.deepEqual(executorDe(rodando2.partes[1]), ["gemini", null]);
+test("a new attempt archives the previous executor and reason in the history", () => {
+  const failed = change(change(createExecutionRecord(initialInput), "rodando", SWITCH), "falhou", {}, 6);
+  const running2 = change(failed, "rodando", { executor: "gemini" }, 7);
+  assert.deepEqual(executorOf(running2.partes[1].historico[0]), [SWITCH.executor, SWITCH.motivoDaTroca]);
+  assert.deepEqual(executorOf(running2.partes[1]), ["gemini", null]);
 
-  const pendente = mudar(falhou, "pendente", {}, 7);
-  assert.deepEqual(executorDe(pendente.partes[1]), [null, null]);
-  assert.deepEqual(executorDe(pendente.partes[1].historico[0]), [TROCA.executor, TROCA.motivoDaTroca]);
+  const pending = change(failed, "pendente", {}, 7);
+  assert.deepEqual(executorOf(pending.partes[1]), [null, null]);
+  assert.deepEqual(executorOf(pending.partes[1].historico[0]), [SWITCH.executor, SWITCH.motivoDaTroca]);
 });
 
-test("recusa executor e motivoDaTroca vazios, que não são texto ou fora da ida para rodando", () => {
-  const inicial = createExecutionRecord(entradaInicial);
-  for (const campo of ["executor", "motivoDaTroca"]) {
-    for (const valor of ["  ", 7]) {
-      assert.throws(() => mudar(inicial, "rodando", { [campo]: valor }), (erro) => erro instanceof ExecutionError && erro.message.includes(campo));
+test("refuses an empty executor or switch reason, a non-text one, or one outside the move to running", () => {
+  const initial = createExecutionRecord(initialInput);
+  for (const field of ["executor", "motivoDaTroca"]) {
+    for (const value of ["  ", 7]) {
+      assert.throws(() => change(initial, "rodando", { [field]: value }), (error) => error instanceof ExecutionError && error.message.includes(field));
     }
-    const rodando = mudar(inicial, "rodando");
-    assert.throws(() => mudar(rodando, "pronta", { [campo]: "gemini" }, 6), /só entra quando a parte vai para "rodando"/);
+    const running = change(initial, "rodando");
+    assert.throws(() => change(running, "pronta", { [field]: "gemini" }, 6), /only applies when the part goes to "rodando"/);
   }
 });
 
-test("registro antigo, sem executor nem motivoDaTroca, continua legível e vira null", () => {
-  const antigo = createExecutionRecord(entradaInicial);
-  for (const parte of antigo.partes) { delete parte.executor; delete parte.motivoDaTroca; }
-  const bloqueada = mudar(antigo, "bloqueada");
-  assert.deepEqual(executorDe(bloqueada.partes[1]), [null, null]);
+test("an old record, without executor or motivoDaTroca, stays readable and becomes null", () => {
+  const old = createExecutionRecord(initialInput);
+  for (const parte of old.partes) { delete parte.executor; delete parte.motivoDaTroca; }
+  const blocked = change(old, "bloqueada");
+  assert.deepEqual(executorOf(blocked.partes[1]), [null, null]);
 
-  const rodando = mudar(antigo, "rodando");
-  delete rodando.partes[1].executor;
-  delete rodando.partes[1].motivoDaTroca;
-  const falhou = mudar(rodando, "falhou", {}, 6);
-  assert.deepEqual(executorDe(falhou.partes[1]), [null, null]);
-  delete falhou.partes[1].executor;
-  delete falhou.partes[1].motivoDaTroca;
-  const rodando2 = mudar(falhou, "rodando", {}, 7);
-  assert.deepEqual(executorDe(rodando2.partes[1].historico[0]), [null, null]);
+  const running = change(old, "rodando");
+  delete running.partes[1].executor;
+  delete running.partes[1].motivoDaTroca;
+  const failed = change(running, "falhou", {}, 6);
+  assert.deepEqual(executorOf(failed.partes[1]), [null, null]);
+  delete failed.partes[1].executor;
+  delete failed.partes[1].motivoDaTroca;
+  const running2 = change(failed, "rodando", {}, 7);
+  assert.deepEqual(executorOf(running2.partes[1].historico[0]), [null, null]);
 });
 
-test("registro antigo, sem worktree nem sha, continua legível e entra no histórico como null", () => {
-  const antigo = createExecutionRecord(entradaInicial);
-  for (const parte of antigo.partes) { delete parte.worktree; delete parte.sha; }
-  const rodando = mudar(antigo, "rodando");
-  assert.deepEqual([rodando.partes[1].worktree, rodando.partes[1].sha], [null, null]);
-  const falhou = mudar(rodando, "falhou", {}, 6);
-  assert.deepEqual([falhou.partes[1].worktree, falhou.partes[1].sha], [null, null]);
-  const rodando2 = mudar(falhou, "rodando", {}, 7);
-  assert.deepEqual([rodando2.partes[1].historico[0].worktree, rodando2.partes[1].historico[0].sha], [null, null]);
+test("an old record, without worktree or sha, stays readable and enters the history as null", () => {
+  const old = createExecutionRecord(initialInput);
+  for (const parte of old.partes) { delete parte.worktree; delete parte.sha; }
+  const running = change(old, "rodando");
+  assert.deepEqual([running.partes[1].worktree, running.partes[1].sha], [null, null]);
+  const failed = change(running, "falhou", {}, 6);
+  assert.deepEqual([failed.partes[1].worktree, failed.partes[1].sha], [null, null]);
+  const running2 = change(failed, "rodando", {}, 7);
+  assert.deepEqual([running2.partes[1].historico[0].worktree, running2.partes[1].historico[0].sha], [null, null]);
 });

@@ -2,15 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanWithWarning } from "./cleanWithWarning.mjs";
 
-test("limpeza que dá certo não avisa nada", async () => {
-  const avisos = [];
-  await cleanWithWarning(async () => {}, (linha) => avisos.push(linha));
-  assert.deepEqual(avisos, []);
+test("a successful cleanup warns nothing", async () => {
+  const warnings = [];
+  await cleanWithWarning(async () => {}, (line) => warnings.push(line));
+  assert.deepEqual(warnings, []);
 });
 
-test("limpeza que falha só avisa, com a causa, e não lança", async () => {
-  const avisos = [];
-  await cleanWithWarning(async () => { throw new Error("EBUSY"); }, (linha) => avisos.push(linha));
-  assert.equal(avisos.length, 1);
-  assert.match(avisos[0], /^Aviso:.*EBUSY/);
+test("a failing cleanup only warns, with the cause, and does not throw", async () => {
+  const warnings = [];
+  await cleanWithWarning(async () => { throw new Error("EBUSY"); }, (line) => warnings.push(line));
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /^Warning:.*EBUSY/);
 });

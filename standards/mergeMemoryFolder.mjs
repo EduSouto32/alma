@@ -1,77 +1,77 @@
-// Mescla uma pasta de memória (um .md por fato + MEMORY.md) dentro de outra, sem perder nada.
+// Merges a memory folder (one .md per fact + MEMORY.md) into another, without losing anything.
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { writeFile } from "./writeFile.mjs";
 import { withConflictLine, mergeIndex } from "./memoryIndex.mjs";
 
-const INDICE = "MEMORY.md";
+const INDEX = "MEMORY.md";
 
 /**
- * Copia o conteúdo de `origem` para `destino` (a origem não é alterada). Mesmo nome e mesmo conteúdo: um só.
- * Mesmo nome e conteúdo diferente: os dois ficam, o que chegou com o sufixo `.conflito-<n>` antes da extensão, e o
- * MEMORY.md do destino ganha uma linha para ele. Entrada que não é arquivo nem pasta (um link) não é seguida.
- * Toda escrita vai para um temporário e troca o definitivo. Rodar de novo com a mesma origem não muda nada.
- * @returns {{ mudou: boolean, conflitos: string[], ignorados: string[] }} caminhos criados com sufixo e caminhos de origem não mesclados
+ * Copies the content of `source` into `destination` (the source is not changed). Same name and same content: only one.
+ * Same name and different content: both stay, the one that arrived with the suffix `.conflito-<n>` before the extension, and the
+ * MEMORY.md of the destination gets a line for it. An entry that is neither a file nor a folder (a link) is not followed.
+ * Every write goes to a temporary file and replaces the final one. Running again with the same source changes nothing.
+ * @returns {{ mudou: boolean, conflitos: string[], ignorados: string[] }} paths created with a suffix and source paths not merged
  */
-export function mergeMemoryFolder(origem, destino) {
-  const resultado = { mudou: false, conflitos: [], ignorados: [], pares: [] };
-  mesclarDentro(origem, destino, destino, resultado);
-  if (resultado.pares.length > 0) registrarConflitos(destino, resultado);
-  const { pares, ...publico } = resultado;
-  return publico;
+export function mergeMemoryFolder(source, destination) {
+  const result = { mudou: false, conflitos: [], ignorados: [], pares: [] };
+  mergeInside(source, destination, destination, result);
+  if (result.pares.length > 0) recordConflicts(destination, result);
+  const { pares, ...publicResult } = result;
+  return publicResult;
 }
 
-function mesclarDentro(origem, destino, raiz, resultado) {
-  mkdirSync(destino, { recursive: true });
-  for (const entrada of readdirSync(origem, { withFileTypes: true })) {
-    const deOrigem = join(origem, entrada.name);
-    const deDestino = join(destino, entrada.name);
-    if (entrada.isDirectory()) mesclarDentro(deOrigem, deDestino, raiz, resultado);
-    else if (entrada.isFile()) mesclarArquivo(deOrigem, deDestino, entrada.name, raiz, resultado);
-    else resultado.ignorados.push(deOrigem);
+function mergeInside(source, destination, root, result) {
+  mkdirSync(destination, { recursive: true });
+  for (const entry of readdirSync(source, { withFileTypes: true })) {
+    const fromSource = join(source, entry.name);
+    const toDestination = join(destination, entry.name);
+    if (entry.isDirectory()) mergeInside(fromSource, toDestination, root, result);
+    else if (entry.isFile()) mergeFile(fromSource, toDestination, entry.name, root, result);
+    else result.ignorados.push(fromSource);
   }
 }
 
-function mesclarArquivo(deOrigem, deDestino, nome, raiz, resultado) {
-  const chegou = readFileSync(deOrigem);
-  if (!existsSync(deDestino)) {
-    writeFile(deDestino, chegou);
-    resultado.mudou = true;
+function mergeFile(fromSource, toDestination, name, root, result) {
+  const arrived = readFileSync(fromSource);
+  if (!existsSync(toDestination)) {
+    writeFile(toDestination, arrived);
+    result.mudou = true;
     return;
   }
-  const atual = readFileSync(deDestino);
-  if (atual.equals(chegou)) return;
-  if (nome === INDICE) {
-    const mesclado = mergeIndex(atual.toString("utf8"), chegou.toString("utf8"));
-    if (mesclado !== atual.toString("utf8")) {
-      writeFile(deDestino, mesclado);
-      resultado.mudou = true;
+  const current = readFileSync(toDestination);
+  if (current.equals(arrived)) return;
+  if (name === INDEX) {
+    const merged = mergeIndex(current.toString("utf8"), arrived.toString("utf8"));
+    if (merged !== current.toString("utf8")) {
+      writeFile(toDestination, merged);
+      result.mudou = true;
     }
     return;
   }
-  const extensao = extname(nome);
-  const base = deDestino.slice(0, deDestino.length - extensao.length);
+  const extension = extname(name);
+  const base = toDestination.slice(0, toDestination.length - extension.length);
   for (let n = 1; ; n++) {
-    const candidato = `${base}.conflito-${n}${extensao}`;
-    if (!existsSync(candidato)) {
-      writeFile(candidato, chegou);
-      resultado.mudou = true;
-      resultado.conflitos.push(candidato);
-      resultado.pares.push({ original: deDestino, conflito: candidato, raiz });
+    const candidate = `${base}.conflito-${n}${extension}`;
+    if (!existsSync(candidate)) {
+      writeFile(candidate, arrived);
+      result.mudou = true;
+      result.conflitos.push(candidate);
+      result.pares.push({ original: toDestination, conflito: candidate, raiz: root });
       return;
     }
-    if (readFileSync(candidato).equals(chegou)) return;
+    if (readFileSync(candidate).equals(arrived)) return;
   }
 }
 
-/** Um conflito só existe se o MEMORY.md da pasta (que é o que o agente lê) também souber dele. */
-function registrarConflitos(destino, resultado) {
-  const indice = join(destino, INDICE);
-  let texto = existsSync(indice) ? readFileSync(indice, "utf8") : "";
-  for (const { original, conflito, raiz } of resultado.pares) {
-    texto = withConflictLine(texto, relativo(raiz, original), relativo(raiz, conflito));
+/** A conflict only exists if the MEMORY.md of the folder (which is what the agent reads) also knows about it. */
+function recordConflicts(destination, result) {
+  const indexPath = join(destination, INDEX);
+  let text = existsSync(indexPath) ? readFileSync(indexPath, "utf8") : "";
+  for (const { original, conflito, raiz } of result.pares) {
+    text = withConflictLine(text, relativeTo(raiz, original), relativeTo(raiz, conflito));
   }
-  writeFile(indice, texto);
+  writeFile(indexPath, text);
 }
 
-const relativo = (raiz, caminho) => relative(raiz, caminho).replaceAll("\\", "/");
+const relativeTo = (root, path) => relative(root, path).replaceAll("\\", "/");

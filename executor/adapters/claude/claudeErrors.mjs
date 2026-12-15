@@ -1,19 +1,19 @@
-// Erros do adaptador do Claude que o agy não tem. Prazo, saída, resposta, prompt grande e registro usam os de ../shared/adapterErrors.mjs.
+// Claude adapter errors that agy does not have. Deadline, output, response, large prompt and log use the ones in ../shared/adapterErrors.mjs.
 import { AdapterError } from "../shared/adapterErrors.mjs";
 
-/** O Claude respondeu com is_error: o JSON diz o motivo no subtype (error_max_turns, error_during_execution...). */
+/** Claude answered with is_error: the JSON gives the reason in the subtype (error_max_turns, error_during_execution...). */
 export class ClaudeFailureError extends AdapterError {
-  constructor(subtype, registro) {
-    super(`o claude terminou com erro (${subtype}); registro em ${registro}`);
+  constructor(subtype, log) {
+    super(`claude exited with an error (${subtype}); log at ${log}`);
     this.subtype = subtype;
-    this.registro = registro;
+    this.registro = log;
   }
 }
 
-/** O comando de check não cabe numa regra de permissão (parênteses ou quebra de linha a quebrariam) ou está vazio. */
+/** The check command does not fit a permission rule (parentheses or a line break would break it) or is empty. */
 export class ClaudeInvalidCheckError extends AdapterError {
-  constructor(check, motivo) {
-    super(`o check ${JSON.stringify(check)} não serve como regra de permissão do claude: ${motivo}`);
+  constructor(check, reason) {
+    super(`the check ${JSON.stringify(check)} cannot serve as a claude permission rule: ${reason}`);
     this.check = check;
   }
 }

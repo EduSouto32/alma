@@ -1,34 +1,34 @@
-// O gancho que roda a sincronização quando uma sessão do Claude começa. Função pura sobre o settings.json.
+// The hook that runs the synchronization when a Claude session starts. Pure function over settings.json.
 
-/** O comando do gancho; `standards/sync.mjs` no caminho é o que identifica o nosso entre os outros. */
+/** The hook command; `standards/sync.mjs` in the path is what identifies ours among the others. */
 export function hookFor(script) {
   return { type: "command", command: "node", args: [script.replaceAll("\\", "/")], timeout: 30 };
 }
 
 // The script's earlier paths, so a hook installed by an older version is replaced instead of duplicated.
-const CAMINHOS_DO_SCRIPT = ["standards/sync.mjs", "standards/sincronizar.mjs", "padroes/sincronizar.mjs"];
-const ehNosso = (gancho) =>
-  [gancho?.command, ...(gancho?.args ?? [])].some((parte) => CAMINHOS_DO_SCRIPT.some((caminho) => String(parte).replaceAll("\\", "/").includes(caminho)));
+const SCRIPT_PATHS = ["standards/sync.mjs", "standards/sincronizar.mjs", "padroes/sincronizar.mjs"];
+const isOurs = (hook) =>
+  [hook?.command, ...(hook?.args ?? [])].some((part) => SCRIPT_PATHS.some((path) => String(part).replaceAll("\\", "/").includes(path)));
 
 /**
- * Devolve o settings com o gancho em SessionStart, sem tocar nos ganchos dos outros (os do Orca ficam). Um gancho
- * nosso que aponta para outro lugar (a soulAgents mudou de pasta, ou a versão de antes da soulAgents) é trocado pelo certo.
+ * Returns the settings with the hook on SessionStart, without touching the others' hooks (the Orca ones stay). Ours pointing
+ * somewhere else (soul-agents moved folder, or the version from before soul-agents) is replaced by the right one.
  * @returns {{ settings: object, mudou: boolean }}
  */
 export function withStartHook(settings, script) {
-  const atual = settings ?? {};
-  const certo = hookFor(script);
-  const grupos = atual.hooks?.SessionStart ?? [];
-  const igualAoCerto = (gancho) => JSON.stringify(gancho) === JSON.stringify(certo);
+  const current = settings ?? {};
+  const right = hookFor(script);
+  const groups = current.hooks?.SessionStart ?? [];
+  const equalToRight = (hook) => JSON.stringify(hook) === JSON.stringify(right);
 
-  const nossos = grupos.flatMap((grupo) => (grupo.hooks ?? []).filter(ehNosso));
-  if (nossos.length === 1 && igualAoCerto(nossos[0])) return { settings: atual, mudou: false };
+  const ours = groups.flatMap((group) => (group.hooks ?? []).filter(isOurs));
+  if (ours.length === 1 && equalToRight(ours[0])) return { settings: current, mudou: false };
 
-  const semOsNossos = grupos
-    .map((grupo) => ({ ...grupo, hooks: (grupo.hooks ?? []).filter((gancho) => !ehNosso(gancho)) }))
-    .filter((grupo) => grupo.hooks.length > 0);
+  const withoutOurs = groups
+    .map((group) => ({ ...group, hooks: (group.hooks ?? []).filter((hook) => !isOurs(hook)) }))
+    .filter((group) => group.hooks.length > 0);
   return {
-    settings: { ...atual, hooks: { ...atual.hooks, SessionStart: [...semOsNossos, { hooks: [certo] }] } },
+    settings: { ...current, hooks: { ...current.hooks, SessionStart: [...withoutOurs, { hooks: [right] }] } },
     mudou: true,
   };
 }

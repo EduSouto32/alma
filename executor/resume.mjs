@@ -1,41 +1,41 @@
 #!/usr/bin/env node
-// node executor/resume.mjs <execucao> [--refazer <parte>]... [--seguir-no-limite]
-// Continua uma execução que parou, com o plano que ela guardou. Mesmos códigos de saída do executar.mjs:
-// 0 tudo pronto, 1 falhou, bloqueou, foi interrompido ou deu erro de infraestrutura, 3 parou pela cota,
-// 2 uso errado ou retomada recusada (execução concluída, sem plano, plano que não bate com o registro).
+// node executor/resume.mjs <execution> [--refazer <part>]... [--seguir-no-limite]
+// Continues an execution that stopped, with the plan it stored. Same exit codes as run.mjs:
+// 0 all ready, 1 failed, blocked, was interrupted or had an infrastructure error, 3 stopped by the quota,
+// 2 wrong usage or resume refused (execution already finished, no plan, plan that does not match the record).
 import { parseArgs } from "node:util";
 import { resumeExecution } from "./execution/resumeExecution.mjs";
 import { buildAdapters } from "./buildAdapters.mjs";
 import { recusar, runExecutorCommand } from "./runExecutorCommand.mjs";
 
-const USO = "Uso: node executor/resume.mjs <execucao> [--refazer <parte>]... [--seguir-no-limite]";
+const USAGE = "Usage: node executor/resume.mjs <execution> [--refazer <part>]... [--seguir-no-limite]";
 
-async function principal() {
-  let argumentos;
+async function main() {
+  let args;
   try {
-    argumentos = parseArgs({
+    args = parseArgs({
       allowPositionals: true,
       options: { refazer: { type: "string", multiple: true, default: [] }, "seguir-no-limite": { type: "boolean", default: false } },
     });
-  } catch (erro) {
-    return recusar(`${erro.message}\n${USO}`);
+  } catch (error) {
+    return recusar(`${error.message}\n${USAGE}`);
   }
-  const [id, ...sobra] = argumentos.positionals;
-  if (!id || sobra.length > 0) return recusar(USO);
+  const [id, ...extra] = args.positionals;
+  if (!id || extra.length > 0) return recusar(USAGE);
 
   await runExecutorCommand(({ raizDoRepo, pastaTemporaria, executionsFolder, sinal, avisar, aoTerminar }) =>
     resumeExecution({
       id,
-      refazer: argumentos.values.refazer,
-      seguirNoLimite: argumentos.values["seguir-no-limite"],
+      refazer: args.values.refazer,
+      seguirNoLimite: args.values["seguir-no-limite"],
       raizDoRepo,
       pastaTemporaria,
       executionsFolder,
       montar: async (plano) => {
-        const montagem = await buildAdapters({ plano });
-        aoTerminar(montagem.limpar);
-        for (const aviso of montagem.avisos) avisar(`Aviso: ${aviso}`);
-        return montagem;
+        const assembly = await buildAdapters({ plano });
+        aoTerminar(assembly.limpar);
+        for (const warning of assembly.avisos) avisar(`Warning: ${warning}`);
+        return assembly;
       },
       sinal,
       avisar,
@@ -43,4 +43,4 @@ async function principal() {
   );
 }
 
-await principal();
+await main();

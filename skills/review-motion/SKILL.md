@@ -1,56 +1,56 @@
 ---
 name: review-motion
-description: Audita o movimento de um projeto que já existe contra a escala de tokens e as regras da skill animate-screen e aponta o que corrigir, por arquivo, sem editar. Use ao pedir "revisar as animações", "o timing está estranho", "alinhar aos tokens de movimento", "auditar transições", ou antes de entregar uma tela com movimento.
+description: Audits the motion of an existing project against the motion-token scale and the rules of the animate-screen skill, and points out what to fix, per file, without editing. Use when asked to "review the animations", "the timing feels off", "align to the motion tokens", "audit transitions", or before delivering a screen with motion.
 ---
 
-# Revisar movimento
+# Review motion
 
-A régua é a skill `animate-screen`: escala de tokens (§2), regras de tempo (§3), gesto (§4), coreografia (§5) e acessibilidade (§6). Abra-a antes de começar; aqui está só como auditar. Se o projeto tem tokens próprios, valem os dele. Esta skill **não edita**: quem aplica é a implementação, com a `animate-screen`. A revisão da tela inteira é da `review-screen`.
+The yardstick is the `animate-screen` skill: the token scale (§2), timing rules (§3), gestures (§4), choreography (§5) and accessibility (§6). Open it before you start; this file covers only how to audit. If the project has its own tokens, those apply. This skill **does not edit**: the implementation applies the fixes, using `animate-screen`. Whole-screen review belongs to `review-screen`.
 
-## 1. Case pelo uso, nunca pelo número mais próximo
+## 1. Match by use, never by the nearest number
 
-Um valor não está errado por estar a 20ms do token. Está errado quando **não combina com o que o movimento faz**. Descubra o uso pelo seletor, pelo componente e pelo estado (fechar modal, tooltip, selo, shake, hover) e só então escolha o token cujo uso documentado bate. Um fechamento de modal de 300ms vira `--mov-duracao-rapida` (150ms) porque os dois são "fechar modal", mesmo com números diferentes. Se o uso não corresponde a nenhum token, deixe como está e registre "sem uso correspondente".
+A value is not wrong because it is 20 ms away from a token. It is wrong when it **does not fit what the motion does**. Find the use from the selector, the component and the state (closing a modal, tooltip, badge, shake, hover), and only then pick the token whose documented use matches. A 300 ms modal close becomes `--mov-duracao-rapida` (150 ms) because both are "closing a modal", even with different numbers. If the use matches no token, leave it as is and record "no matching use".
 
-## 2. O que varrer
+## 2. What to sweep
 
-Vá além da folha de estilo: `style=` inline, CSS-in-JS, `<style>` em componente, utilitários do Tailwind (`duration-300`, `ease-[…]`) e animação em JS (`element.animate`, `startViewTransition`, biblioteca de animação, `setTimeout` que espera uma transição). Procure duração, easing, distância, escala e blur; leia os `@keyframes` pela `animation` que os dispara.
+Go beyond the stylesheet: inline `style=`, CSS-in-JS, `<style>` inside components, Tailwind utilities (`duration-300`, `ease-[…]`), and JS animation (`element.animate`, `startViewTransition`, animation libraries, `setTimeout` that waits for a transition). Look for duration, easing, distance, scale and blur; read the `@keyframes` through the `animation` that triggers them.
 
-Para cada movimento, confira:
+For each motion, check:
 
-- **Tempo:** cada regra do §3 da `animate-screen`, não só se o valor está na escala.
-- **Token que existe:** `var(--…)` sem definição invalida a declaração inteira, em silêncio, e a animação some.
-- **Seletor que casa:** toda classe e todo atributo do CSS existe no HTML, e alguém muda o atributo. `data-checked` num input nativo, por exemplo, nunca muda.
-- **Gesto:** 1:1 no arrasto, interrompível, com decisão por velocidade e distância.
-- **Coreografia:** a direção bate com a navegação, e a volta é o inverso da ida.
+- **Timing:** each rule in §3 of `animate-screen`, not just whether the value is on the scale.
+- **Token exists:** `var(--…)` with no definition invalidates the whole declaration silently, and the animation disappears.
+- **Selector matches:** every class and attribute in the CSS exists in the HTML, and something changes that attribute. `data-checked` on a native input, for example, never changes.
+- **Gesture:** 1:1 while dragging, interruptible, with the decision made by speed and distance.
+- **Choreography:** the direction matches the navigation, and the return is the reverse of the outbound.
 
-## 3. Defeitos que reprovam
+## 3. Defects that fail the review
 
-- `transition: all`: declare as propriedades.
-- Animar `width`, `height`, `top`, `left`, `margin` ou `box-shadow` quando `transform` e `opacity` resolvem. Aceitos: a linha de grid do acordeão e o indicador pequeno e isolado das abas.
-- Salto de layout, ou animação no primeiro render.
-- `will-change` espalhado por tudo.
-- Superfície fechada que ainda recebe foco ou clique: falta `visibility: hidden` ou `inert`.
-- Movimento reduzido ausente, ou que perde em especificidade para a regra do estado.
-- Conteúdo que só aparece se o JS rodar.
-- Valor ou estado escondido do leitor de tela pelo `aria-hidden` da animação.
-- Animação que não repete na segunda vez: o atributo não saiu antes de voltar.
+- `transition: all`: declare the properties.
+- Animating `width`, `height`, `top`, `left`, `margin` or `box-shadow` when `transform` and `opacity` solve it. Accepted: the accordion's grid line and the small, isolated tab indicator.
+- Layout jump, or animation on first render.
+- `will-change` spread everywhere.
+- A closed surface that still receives focus or clicks: missing `visibility: hidden` or `inert`.
+- Reduced motion missing, or losing specificity to the state rule.
+- Content that only appears if JS runs.
+- A value or state hidden from screen readers by the animation's `aria-hidden`.
+- An animation that does not work the second time: the attribute was not removed before returning.
 
-## 4. Ver rodando
+## 4. See it running
 
-Ler o CSS não mostra especificidade perdida, foco preso nem traço que não se desenha. Rode a tela e, em cada interação: abra, feche, interrompa no meio, repita, provoque o erro, use só o teclado e ligue `prefers-reduced-motion` (no DevTools, em Rendering). Se não der para rodar, diga no topo que a auditoria foi só por leitura.
+Reading the CSS does not reveal lost specificity, trapped focus or a stroke that never draws. Run the screen and, for each interaction: open, close, interrupt mid-way, repeat, trigger the error, use only the keyboard, and turn on `prefers-reduced-motion` (in DevTools, under Rendering). If you cannot run it, say at the top that the audit was read-only.
 
-## 5. Como entregar
+## 5. How to deliver
 
-Lista numerada, agrupada por arquivo, com os defeitos do §3 primeiro e só o que deve mudar:
+A numbered list, grouped by file, with the §3 defects first and only what must change:
 
 ```
-1. caminho/Painel.css:88 — fechado, o painel ainda recebe Tab — visibility: hidden ao fim da saída
-2. caminho/Modal.css:42 — fechar modal: 300ms → var(--mov-duracao-rapida) — fechar é mais rápido que abrir (250ms)
-3. caminho/Lista.css:20 — stagger: 120ms → var(--mov-stagger) — 8 itens × 120ms = 960ms, o último parece atrasado
+1. caminho/Painel.css:88 — closed, the panel still receives Tab — visibility: hidden at the end of the exit
+2. caminho/Modal.css:42 — close modal: 300ms → var(--mov-duracao-rapida) — closing is faster than opening (250ms)
+3. caminho/Lista.css:20 — stagger: 120ms → var(--mov-stagger) — 8 items × 120ms = 960ms, the last one looks late
 ```
 
-Cada linha diz o local, o que está errado **e por quê** (o uso, não o número), e a correção. Os "sem uso correspondente" vão numa linha à parte. No fim, quantos itens mudam e o veredito: **alinhado** ou **precisa de ajuste**. Encerre oferecendo aplicar.
+Each line gives the location, what is wrong **and why** (the use, not the number), and the fix. "No matching use" items go on a separate line. At the end, how many items change, and the verdict: **aligned** or **needs adjustment**. Close by offering to apply the fixes.
 
-## 6. Pronto quando
+## 6. Done when
 
-Varreu CSS, estilos inline, CSS-in-JS, utilitários e JS; casou cada valor pelo uso; conferiu as regras de tempo e os defeitos do §3; viu rodando, ou disse que não viu; e a lista traz só o que muda, com o motivo.
+You swept the CSS, inline styles, CSS-in-JS, utilities and JS; matched each value by its use; checked the timing rules and the §3 defects; saw it running, or said you did not; and the list carries only what changes, with the reason.

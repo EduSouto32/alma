@@ -2,75 +2,75 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildSession } from "./buildSession.mjs";
 
-const AGORA = 1_700_000_000_000;
+const NOW = 1_700_000_000_000;
 
-test("sessão sem subagentes e atividade recente fica trabalhando com nome derivado do cwd", () => {
-  const sessao = buildSession({
+test("session with no subagents and recent activity is working, with a name derived from the cwd", () => {
+  const session = buildSession({
     id: "sessao-1",
     cwd: "C:\\Users\\edu\\workspaces\\soul-agents\\arvore",
-    ultimaAtividade: AGORA - 119_999,
+    ultimaAtividade: NOW - 119_999,
     agentes: [],
-    agora: AGORA,
+    agora: NOW,
   });
 
-  assert.deepEqual(sessao, {
+  assert.deepEqual(session, {
     id: "sessao-1",
     nome: "soul-agents · arvore",
     titulo: "",
     cwd: "C:\\Users\\edu\\workspaces\\soul-agents\\arvore",
     estado: "trabalhando",
-    ultimaAtividade: AGORA - 119_999,
+    ultimaAtividade: NOW - 119_999,
     agentes: [],
   });
 });
 
-test("limite exato de 120000 ms marca a sessão como parada", () => {
-  const paradaNoLimite = buildSession({
+test("the exact 120000 ms limit marks the session as idle", () => {
+  const idleAtLimit = buildSession({
     id: "sessao-2",
     cwd: "/projetos/api",
-    ultimaAtividade: AGORA - 120_000,
+    ultimaAtividade: NOW - 120_000,
     agentes: [],
-    agora: AGORA,
+    agora: NOW,
   });
 
-  assert.equal(paradaNoLimite.estado, "parada");
-  assert.equal(paradaNoLimite.nome, "api");
+  assert.equal(idleAtLimit.estado, "parada");
+  assert.equal(idleAtLimit.nome, "api");
 });
 
-test("ordena os agentes por início crescente sem mutar o array original e deixa início nulo por último", () => {
-  const originais = [
+test("sorts agents by ascending start without mutating the original array, and leaves a null start last", () => {
+  const originals = [
     { id: "c", inicio: 300 },
     { id: "sem-inicio", inicio: null },
     { id: "a", inicio: 100 },
     { id: "b", inicio: 200 },
   ];
 
-  const sessao = buildSession({
+  const session = buildSession({
     id: "sessao-3",
     cwd: null,
-    ultimaAtividade: AGORA - 10_000,
-    agentes: originais,
-    agora: AGORA,
+    ultimaAtividade: NOW - 10_000,
+    agentes: originals,
+    agora: NOW,
   });
 
-  assert.equal(sessao.nome, "sessão");
+  assert.equal(session.nome, "session");
   assert.deepEqual(
-    sessao.agentes.map((a) => a.id),
+    session.agentes.map((a) => a.id),
     ["a", "b", "c", "sem-inicio"],
   );
   assert.deepEqual(
-    originais.map((a) => a.id),
+    originals.map((a) => a.id),
     ["c", "sem-inicio", "a", "b"],
   );
 });
 
-test("sessão com agente rodando está trabalhando mesmo com a conversa parada", () => {
-  const sessao = buildSession({
+test("a session with a running agent is working even when the conversation is idle", () => {
+  const session = buildSession({
     id: "s",
     cwd: "/p/x",
     ultimaAtividade: 0,
     agentes: [{ inicio: 1, estado: "pronto" }, { inicio: 2, estado: "rodando" }],
     agora: 10 * 60 * 1000,
   });
-  assert.equal(sessao.estado, "trabalhando");
+  assert.equal(session.estado, "trabalhando");
 });

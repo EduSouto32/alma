@@ -1,22 +1,22 @@
-// Quais partes já foram juntadas na integração, lendo o histórico do git: o commit de junção (autor da soulAgents, primeiro pai
-// na linha da integração) é a prova da junção; o registro pode não ter chegado a gravá-la.
+// Which parts have already been merged into the integration, reading the git history: the merge commit (author soulAgents, first parent
+// on the integration line) is the proof of the merge; the record may not have managed to save it.
 import { SOUL_AGENTS_EMAIL } from "../worktrees/soulAgentsIdentity.mjs";
 import { runGit } from "../worktrees/runGit.mjs";
 import { partMergeMessage } from "./mergeMessage.mjs";
 
 /**
  * @param {{ raizDoRepo: string, base: string, branchDaIntegracao: string, idsDasPartes: string[], git?: typeof runGit }} dados
- * @returns {Promise<Set<string>>} os ids das partes com commit de junção em base..integração
+ * @returns {Promise<Set<string>>} the ids of the parts with a merge commit in base..integration
  */
 export async function readMergesInIntegration({ raizDoRepo, base, branchDaIntegracao, idsDasPartes, git = runGit }) {
-  const saida = await git(
+  const output = await git(
     ["log", "--first-parent", "--merges", "--format=%ae%x09%s", `${base}..refs/heads/${branchDaIntegracao}`, "--"],
     { cwd: raizDoRepo },
   );
-  const assuntos = new Set();
-  for (const linha of saida.split("\n")) {
-    const [email, ...assunto] = linha.split("\t");
-    if (email === SOUL_AGENTS_EMAIL) assuntos.add(assunto.join("\t"));
+  const subjects = new Set();
+  for (const line of output.split("\n")) {
+    const [email, ...subject] = line.split("\t");
+    if (email === SOUL_AGENTS_EMAIL) subjects.add(subject.join("\t"));
   }
-  return new Set(idsDasPartes.filter((id) => assuntos.has(partMergeMessage(id))));
+  return new Set(idsDasPartes.filter((id) => subjects.has(partMergeMessage(id))));
 }

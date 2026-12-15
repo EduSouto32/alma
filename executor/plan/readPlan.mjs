@@ -1,28 +1,28 @@
-// Lê o arquivo do plano e o valida. Erro de leitura ou de JSON vira erro do plano, com o caminho, nunca exceção engolida.
+// Reads the plan file and validates it. A read or JSON error becomes a plan error, with the path, never a swallowed exception.
 
 import { readFile } from "node:fs/promises";
 import { validatePlan } from "./validatePlan.mjs";
 
 /**
- * @param {string} caminho
- * @param {(caminho: string) => Promise<string>} [ler]
+ * @param {string} filePath
+ * @param {(filePath: string) => Promise<string>} [read]
  * @returns {Promise<{ plano: import("./validatePlan.mjs").Plano | null } & ReturnType<typeof validatePlan>>}
  */
-export async function readPlan(caminho, ler = (c) => readFile(c, "utf8")) {
-  let texto;
+export async function readPlan(filePath, read = (p) => readFile(p, "utf8")) {
+  let text;
   try {
-    texto = await ler(caminho);
-  } catch (erro) {
-    return { plano: null, valido: false, erros: [`${caminho}: não deu para ler (${erro.code ?? erro.message})`], ondas: null };
+    text = await read(filePath);
+  } catch (error) {
+    return { plano: null, valido: false, erros: [`${filePath}: could not read (${error.code ?? error.message})`], ondas: null };
   }
 
-  let plano;
+  let parsed;
   try {
-    plano = JSON.parse(texto.replace(/^﻿/, ""));
-  } catch (erro) {
-    return { plano: null, valido: false, erros: [`${caminho}: JSON inválido (${erro.message})`], ondas: null };
+    parsed = JSON.parse(text.replace(/^﻿/, ""));
+  } catch (error) {
+    return { plano: null, valido: false, erros: [`${filePath}: invalid JSON (${error.message})`], ondas: null };
   }
 
-  const resultado = validatePlan(plano);
-  return { plano: resultado.valido ? plano : null, ...resultado };
+  const result = validatePlan(parsed);
+  return { plano: result.valido ? parsed : null, ...result };
 }

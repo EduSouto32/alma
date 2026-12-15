@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { roleMode } from "./roleMode.mjs";
 
-test("papel que não escreve é leitura e o que escreve é implementação", () => {
+test("a role that does not write is reading, and one that writes is implementation", () => {
   assert.equal(roleMode("explorar"), "leitura");
-  for (const papel of ["front", "mecanico", "regra", "testes-de-dados"]) assert.equal(roleMode(papel), "implementacao");
+  for (const role of ["front", "mecanico", "regra", "testes-de-dados"]) assert.equal(roleMode(role), "implementacao");
 });
 
-test("papel desconhecido é erro", () => {
-  assert.throws(() => roleMode("inexistente"), /papel desconhecido/);
+test("an unknown role is an error", () => {
+  assert.throws(() => roleMode("inexistente"), /unknown role/);
 });

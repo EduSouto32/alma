@@ -1,63 +1,63 @@
-// Percorre as ondas na ordem. Só as partes pendentes rodam: numa execução nova são todas; na retomada, as que ainda faltam.
+// Goes through the waves in order. Only pending parts run: in a new execution they are all; in a resume, the ones still missing.
 import { chooseExecutor } from "./chooseExecutor.mjs";
 import { partsDeferredByDependency } from "./partsDeferredByDependency.mjs";
 import { partsBlockedByDependency } from "./partsBlockedByDependency.mjs";
 import { runWave } from "./runWave.mjs";
 
 /**
- * Antes de cada onda, cada parte ganha um executor pela cota (ver chooseExecutor). As que esperam (e as que dependem de
- * parte pendente) não rodam e ficam pendentes; as outras seguem. Falha ou bloqueio na dependência vence a espera: a parte fica bloqueada.
- * @returns {Promise<boolean>} true se alguma parte ficou pendente pela cota
+ * Before each wave, each part gets an executor from the quota (see chooseExecutor). Those that wait (and those that depend on a
+ * pending part) do not run and stay pending; the others go on. A failure or block in a dependency beats the wait: the part becomes blocked.
+ * @returns {Promise<boolean>} true if any part stayed pending because of the quota
  */
 export async function runWaves({ plano, ondas, contexto, escritor, seguirNoLimite, lerCota, avisar }) {
-  const partesPorId = new Map(plano.partes.map((parte) => [parte.id, parte]));
+  const partsById = new Map(plano.partes.map((parte) => [parte.id, parte]));
   const disponiveis = Object.keys(contexto.adaptadores);
-  let paradaPelaCota = false;
-  for (const [indice, ondaDoPlano] of ondas.entries()) {
-    if (contexto.sinal?.aborted) return paradaPelaCota;
-    const registradas = new Map(escritor.registro().partes.map((parte) => [parte.id, parte]));
-    const estados = new Map([...registradas].map(([id, parte]) => [id, parte.estado]));
-    const onda = ondaDoPlano.filter((parte) => estados.get(parte) === "pendente");
-    const bloqueadas = partsBlockedByDependency(onda, plano.partes, estados);
-    for (const { id, motivo } of bloqueadas) {
+  let stoppedByQuota = false;
+  for (const [index, planWave] of ondas.entries()) {
+    if (contexto.sinal?.aborted) return stoppedByQuota;
+    const recorded = new Map(escritor.registro().partes.map((parte) => [parte.id, parte]));
+    const states = new Map([...recorded].map(([id, parte]) => [id, parte.estado]));
+    const wave = planWave.filter((parte) => states.get(parte) === "pendente");
+    const blocked = partsBlockedByDependency(wave, plano.partes, states);
+    for (const { id, motivo } of blocked) {
       await escritor.mudarParte(id, "bloqueada", { resumo: motivo });
       avisar(`${id}: bloqueada (${motivo})`);
     }
-    const idsBloqueados = new Set(bloqueadas.map((bloqueada) => bloqueada.id));
-    const candidatas = onda.filter((parte) => !idsBloqueados.has(parte));
-    const adiadas = partsDeferredByDependency(candidatas, plano.partes, estados);
-    const idsAdiados = new Set(adiadas.map((adiada) => adiada.id));
-    const queDevemRodar = candidatas.filter((parte) => !idsAdiados.has(parte)).map((parte) => partesPorId.get(parte));
-    const aRodar = [];
-    const seguram = [];
-    const esperas = adiadas.map(({ id, motivo }) => ({ id, motivo }));
-    if (queDevemRodar.length > 0) {
-      // Quem segue no limite não lê a cota: sem decisão, ninguém troca nem espera por ela.
+    const blockedIds = new Set(blocked.map((item) => item.id));
+    const candidates = wave.filter((parte) => !blockedIds.has(parte));
+    const deferred = partsDeferredByDependency(candidates, plano.partes, states);
+    const deferredIds = new Set(deferred.map((item) => item.id));
+    const toRun = candidates.filter((parte) => !deferredIds.has(parte)).map((parte) => partsById.get(parte));
+    const runnable = [];
+    const holding = [];
+    const waits = deferred.map(({ id, motivo }) => ({ id, motivo }));
+    if (toRun.length > 0) {
+      // Whoever goes on at the limit does not read the quota: without a decision, nobody switches or waits for it.
       const decisao = seguirNoLimite ? null : await lerCota();
-      for (const parte of queDevemRodar) {
-        const escolha = chooseExecutor({ parte, partes: plano.partes, decisao, disponiveis, gravado: executorGravado(registradas.get(parte.id)) });
-        if (escolha.espera) {
-          seguram.push(`${parte.id} (${escolha.espera})`);
-          esperas.push({ id: parte.id, motivo: escolha.espera });
-        } else aRodar.push({ parte, ...escolha });
+      for (const parte of toRun) {
+        const choice = chooseExecutor({ parte, partes: plano.partes, decisao, disponiveis, gravado: executorGravado(recorded.get(parte.id)) });
+        if (choice.espera) {
+          holding.push(`${parte.id} (${choice.espera})`);
+          waits.push({ id: parte.id, motivo: choice.espera });
+        } else runnable.push({ parte, ...choice });
       }
     }
-    if (seguram.length > 0) {
-      avisar(`onda ${indice + 1}: ficam pendentes pela cota: ${seguram.join(", ")} (use --seguir-no-limite para rodar assim mesmo)`);
+    if (holding.length > 0) {
+      avisar(`wave ${index + 1}: stay pending because of the quota: ${holding.join(", ")} (use --seguir-no-limite to run them anyway)`);
     }
-    if (adiadas.length > 0) avisar(`onda ${indice + 1}: esperam parte pendente pela cota: ${adiadas.map(({ id, motivo }) => `${id} (${motivo})`).join(", ")}`);
-    for (const { id, motivo } of esperas) await escritor.anotarEspera(id, motivo);
-    paradaPelaCota ||= esperas.length > 0;
-    if (aRodar.length > 0) await runWave({ escolhidas: aRodar, contexto });
+    if (deferred.length > 0) avisar(`wave ${index + 1}: wait for a part pending because of the quota: ${deferred.map(({ id, motivo }) => `${id} (${motivo})`).join(", ")}`);
+    for (const { id, motivo } of waits) await escritor.anotarEspera(id, motivo);
+    stoppedByQuota ||= waits.length > 0;
+    if (runnable.length > 0) await runWave({ escolhidas: runnable, contexto });
   }
-  return paradaPelaCota;
+  return stoppedByQuota;
 }
 
 /**
- * A escolha da última tentativa que teve executor. A parte que voltou a pendente a leva no histórico; a que nunca rodou
- * (ou só tem tentativas de registro antigo, sem executor) é escolhida do zero.
+ * The choice of the last attempt that had an executor. The part that went back to pending carries it in the history; one that never ran
+ * (or only has attempts from an old record, without an executor) is chosen from scratch.
  */
-function executorGravado(registrada) {
-  const tentativa = [...(registrada.historico ?? []), registrada].findLast((item) => item.executor);
-  return tentativa ? { executor: tentativa.executor, motivoDaTroca: tentativa.motivoDaTroca ?? null } : null;
+function executorGravado(recorded) {
+  const attempt = [...(recorded.historico ?? []), recorded].findLast((item) => item.executor);
+  return attempt ? { executor: attempt.executor, motivoDaTroca: attempt.motivoDaTroca ?? null } : null;
 }

@@ -1,9 +1,9 @@
 /**
- * Funções puras de validação e normalização dos dados recebidos do worker.
- * Sem acesso a DOM nem relógio interno.
+ * Pure functions that validate and normalize the data received from the worker.
+ * No access to the DOM or to an internal clock.
  */
 
-const ESTADOS_DE_AGENTE_VALIDOS = new Set([
+const VALID_AGENT_STATES = new Set([
   "rodando",
   "pronto",
   "bloqueado",
@@ -11,133 +11,133 @@ const ESTADOS_DE_AGENTE_VALIDOS = new Set([
   "interrompido",
 ]);
 
-const IAS_VALIDAS = new Set(["gemini", "claude"]);
+const VALID_AIS = new Set(["gemini", "claude"]);
 
 /**
- * Converte data ISO ou timestamp numérico em milissegundos.
+ * Converts an ISO date or a numeric timestamp to milliseconds.
  *
- * @param {number|string|null|undefined} valor
+ * @param {number|string|null|undefined} value
  * @returns {number|null}
  */
-export function toMilliseconds(valor) {
-  if (typeof valor === "number" && Number.isFinite(valor)) {
-    return valor;
+export function toMilliseconds(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
   }
 
-  if (typeof valor === "string" && valor.trim().length > 0) {
-    const convertido = Date.parse(valor);
-    return Number.isFinite(convertido) ? convertido : null;
+  if (typeof value === "string" && value.trim().length > 0) {
+    const converted = Date.parse(value);
+    return Number.isFinite(converted) ? converted : null;
   }
 
   return null;
 }
 
 /**
- * Normaliza texto arbitrário vindo dos dados para uso exclusivo em textContent.
+ * Normalizes arbitrary text coming from the data for exclusive use in textContent.
  *
- * @param {unknown} valor
+ * @param {unknown} value
  * @returns {string}
  */
-export function safeText(valor) {
-  if (typeof valor === "string") {
-    return valor;
+export function safeText(value) {
+  if (typeof value === "string") {
+    return value;
   }
 
-  if (valor === null || valor === undefined) {
+  if (value === null || value === undefined) {
     return "";
   }
 
-  if (typeof valor === "object") {
+  if (typeof value === "object") {
     try {
-      return JSON.stringify(valor, null, 2);
+      return JSON.stringify(value, null, 2);
     } catch {
       return "";
     }
   }
 
-  return String(valor);
+  return String(value);
 }
 
 /**
- * Gera a chave única de um agente dentro da sua sessão.
+ * Builds the unique key of an agent within its session.
  *
- * @param {string} sessaoId
- * @param {string} agenteId
+ * @param {string} sessionId
+ * @param {string} agentId
  * @returns {string}
  */
-export function agentKey(sessaoId, agenteId) {
-  return `${sessaoId}::${agenteId}`;
+export function agentKey(sessionId, agentId) {
+  return `${sessionId}::${agentId}`;
 }
 
 /**
- * Normaliza o identificador de IA de um agente para um valor conhecido.
+ * Normalizes the AI identifier of an agent to a known value.
  *
- * @param {unknown} ia
+ * @param {unknown} ai
  * @returns {string}
  */
-export function normalizeAi(ia) {
-  return IAS_VALIDAS.has(ia) ? ia : "desconhecida";
+export function normalizeAi(ai) {
+  return VALID_AIS.has(ai) ? ai : "desconhecida";
 }
 
 /**
- * Normaliza o estado de um agente para um valor conhecido.
+ * Normalizes the state of an agent to a known value.
  *
- * @param {unknown} estado
+ * @param {unknown} state
  * @returns {string}
  */
-export function normalizeAgentState(estado) {
-  return ESTADOS_DE_AGENTE_VALIDOS.has(estado) ? estado : "desconhecido";
+export function normalizeAgentState(state) {
+  return VALID_AGENT_STATES.has(state) ? state : "desconhecido";
 }
 
 /**
- * Retorna a lista de agentes de uma sessão de forma segura.
+ * Returns the agent list of a session safely.
  *
- * @param {object} sessao
+ * @param {object} session
  * @returns {Array<object>}
  */
-export function getSessionAgents(sessao) {
-  return Array.isArray(sessao?.agentes) ? sessao.agentes : [];
+export function getSessionAgents(session) {
+  return Array.isArray(session?.agentes) ? session.agentes : [];
 }
 
 /**
- * Normaliza o pacote `{ sessoes, geradoEm }` vindo do plugin.
+ * Normalizes the `{ sessoes, geradoEm }` package coming from the plugin.
  *
- * @param {unknown} dados
+ * @param {unknown} data
  * @returns {{ sessoes: Array<object>, geradoEm: number|string|null }}
  */
-export function normalizeDataPackage(dados) {
+export function normalizeDataPackage(data) {
   return {
-    sessoes: Array.isArray(dados?.sessoes) ? dados.sessoes : [],
-    geradoEm: dados?.geradoEm ?? null,
+    sessoes: Array.isArray(data?.sessoes) ? data.sessoes : [],
+    geradoEm: data?.geradoEm ?? null,
   };
 }
 
 /**
- * Calcula o tempo decorrido em milissegundos de um agente.
+ * Calculates the elapsed time in milliseconds of an agent.
  *
- * @param {object} agente
- * @param {number} agoraMs
- * @param {number|string|null|undefined} geradoEm
+ * @param {object} agent
+ * @param {number} nowMs
+ * @param {number|string|null|undefined} generatedAt
  * @returns {number}
  */
-export function agentTimeMs(agente, agoraMs, geradoEm) {
-  const inicioMs = toMilliseconds(agente?.inicio);
-  if (inicioMs === null) {
+export function agentTimeMs(agent, nowMs, generatedAt) {
+  const startMs = toMilliseconds(agent?.inicio);
+  if (startMs === null) {
     return 0;
   }
 
-  const fimMs = toMilliseconds(agente?.fim);
-  if (fimMs !== null) {
-    return Math.max(0, fimMs - inicioMs);
+  const endMs = toMilliseconds(agent?.fim);
+  if (endMs !== null) {
+    return Math.max(0, endMs - startMs);
   }
 
-  if (agente?.estado === "rodando") {
-    return Math.max(0, agoraMs - inicioMs);
+  if (agent?.estado === "rodando") {
+    return Math.max(0, nowMs - startMs);
   }
 
-  const referenciaMs = toMilliseconds(geradoEm);
-  if (referenciaMs !== null) {
-    return Math.max(0, referenciaMs - inicioMs);
+  const referenceMs = toMilliseconds(generatedAt);
+  if (referenceMs !== null) {
+    return Math.max(0, referenceMs - startMs);
   }
 
   return 0;

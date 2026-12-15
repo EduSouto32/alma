@@ -1,6 +1,6 @@
 /**
- * Estado local do painel: sessões, seleção de agente e expansão de sessões.
- * Sem acesso a DOM nem relógio interno.
+ * Local panel state: sessions, selected agent and session expansion.
+ * No access to the DOM or to an internal clock.
  */
 
 import {
@@ -11,106 +11,106 @@ import {
 } from "./normalizeData.js";
 
 /**
- * Cria uma instância isolada do estado do painel.
+ * Creates an isolated instance of the panel state.
  */
 export function createPanelState() {
-  let sessoes = [];
-  let geradoEm = null;
-  let agenteSelecionadoChave = null;
-  let primeiraCargaConcluida = false;
-  let agentesConhecidos = new Set();
-  const sessoesExpandidasManualmente = new Map();
-  const ultimoEstadoDasSessoes = new Map();
+  let sessions = [];
+  let generatedAt = null;
+  let selectedAgentKey = null;
+  let firstLoadDone = false;
+  let knownAgents = new Set();
+  const manuallyExpanded = new Map();
+  const lastStateOfSessions = new Map();
 
   /**
-   * Processa um pacote recebido do plugin e devolve as chaves dos agentes novos.
+   * Processes a bundle received from the plugin and returns the keys of the new agents.
    *
-   * @param {unknown} dados
+   * @param {unknown} data
    * @returns {Set<string>}
    */
-  function aplicarDados(dados) {
-    const pacote = normalizeDataPackage(dados);
-    const novosAgentes = new Set();
-    const chavesAtuais = new Set();
+  function aplicarDados(data) {
+    const bundle = normalizeDataPackage(data);
+    const newAgents = new Set();
+    const currentKeys = new Set();
 
-    for (const sessao of pacote.sessoes) {
-      const sessaoId = safeText(sessao?.id);
+    for (const session of bundle.sessoes) {
+      const sessionId = safeText(session?.id);
 
-      for (const agente of getSessionAgents(sessao)) {
-        const chave = agentKey(sessaoId, safeText(agente?.id));
-        chavesAtuais.add(chave);
+      for (const agent of getSessionAgents(session)) {
+        const key = agentKey(sessionId, safeText(agent?.id));
+        currentKeys.add(key);
 
-        if (primeiraCargaConcluida && !agentesConhecidos.has(chave)) {
-          novosAgentes.add(chave);
+        if (firstLoadDone && !knownAgents.has(key)) {
+          newAgents.add(key);
         }
       }
     }
 
-    agentesConhecidos = chavesAtuais;
+    knownAgents = currentKeys;
 
     if (
-      agenteSelecionadoChave !== null &&
-      !chavesAtuais.has(agenteSelecionadoChave)
+      selectedAgentKey !== null &&
+      !currentKeys.has(selectedAgentKey)
     ) {
-      agenteSelecionadoChave = null;
+      selectedAgentKey = null;
     }
 
-    sessoes = pacote.sessoes;
-    geradoEm = pacote.geradoEm;
-    primeiraCargaConcluida = true;
+    sessions = bundle.sessoes;
+    generatedAt = bundle.geradoEm;
+    firstLoadDone = true;
 
-    return novosAgentes;
+    return newAgents;
   }
 
   /**
-   * Determina se uma sessão deve estar recolhida.
-   * Sessões "parada" começam recolhidas; sessões "trabalhando" começam abertas.
+   * Determines whether a session should be collapsed.
+   * "parada" (idle) sessions start collapsed; "trabalhando" (working) sessions start open.
    *
-   * @param {object} sessao
+   * @param {object} session
    * @returns {boolean}
    */
-  function sessaoEstaRecolhida(sessao) {
-    const id = safeText(sessao?.id);
-    const estadoAtual =
-      sessao?.estado === "trabalhando" ? "trabalhando" : "parada";
-    const estadoAnterior = ultimoEstadoDasSessoes.get(id);
+  function sessaoEstaRecolhida(session) {
+    const id = safeText(session?.id);
+    const currentState =
+      session?.estado === "trabalhando" ? "trabalhando" : "parada";
+    const previousState = lastStateOfSessions.get(id);
 
-    if (estadoAnterior !== undefined && estadoAnterior !== estadoAtual) {
-      sessoesExpandidasManualmente.delete(id);
+    if (previousState !== undefined && previousState !== currentState) {
+      manuallyExpanded.delete(id);
     }
 
-    ultimoEstadoDasSessoes.set(id, estadoAtual);
+    lastStateOfSessions.set(id, currentState);
 
-    if (sessoesExpandidasManualmente.has(id)) {
-      return !sessoesExpandidasManualmente.get(id);
+    if (manuallyExpanded.has(id)) {
+      return !manuallyExpanded.get(id);
     }
 
-    return estadoAtual === "parada";
+    return currentState === "parada";
   }
 
   /**
-   * Registra a alternância manual de expansão de uma sessão.
+   * Records the manual expand/collapse toggle of a session.
    *
-   * @param {string} sessaoId
-   * @param {boolean} estavaRecolhida
+   * @param {string} sessionId
+   * @param {boolean} wasCollapsed
    */
-  function alternarExpansaoDaSessao(sessaoId, estavaRecolhida) {
-    sessoesExpandidasManualmente.set(sessaoId, estavaRecolhida);
+  function alternarExpansaoDaSessao(sessionId, wasCollapsed) {
+    manuallyExpanded.set(sessionId, wasCollapsed);
   }
 
   /**
-   * Alterna a seleção de um agente na árvore.
+   * Toggles the selection of an agent in the tree.
    *
-   * @param {string} chave
+   * @param {string} key
    */
-  function alternarSelecaoDoAgente(chave) {
-    agenteSelecionadoChave = agenteSelecionadoChave === chave ? null : chave;
+  function alternarSelecaoDoAgente(key) {
+    selectedAgentKey = selectedAgentKey === key ? null : key;
   }
 
   return {
-    obterSessoes: () => sessoes,
-    obterGeradoEm: () => geradoEm,
-    agenteEstaSelecionado: (chave) => agenteSelecionadoChave === chave,
+    obterSessoes: () => sessions,
+    obterGeradoEm: () => generatedAt,
+    agenteEstaSelecionado: (key) => selectedAgentKey === key,
     aplicarDados,
     sessaoEstaRecolhida,
     alternarExpansaoDaSessao,

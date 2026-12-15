@@ -1,24 +1,24 @@
-// Separa o frontmatter (`chave: valor`, uma por linha) do corpo de um arquivo de agente. Puro: só texto.
+// Splits the frontmatter (`key: value`, one per line) from the body of an agent file. Pure: text only.
 
 /**
- * @param {string} texto
+ * @param {string} text
  * @returns {{ campos: Record<string, string>, corpo: string, erros: string[] }}
  */
-export function readFrontmatter(texto) {
-  const partes = texto.replace(/^﻿/, "").replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-  if (!partes) return { campos: {}, corpo: "", erros: ["o arquivo precisa começar com um frontmatter entre linhas `---`"] };
+export function readFrontmatter(text) {
+  const parts = text.replace(/^﻿/, "").replace(/\r\n/g, "\n").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  if (!parts) return { campos: {}, corpo: "", erros: ["the file must start with a frontmatter between `---` lines"] };
 
-  const campos = Object.create(null); // sem protótipo: `constructor` e `__proto__` são chaves comuns
+  const campos = Object.create(null); // no prototype: `constructor` and `__proto__` are common keys
   const erros = [];
-  for (const linha of partes[1].split("\n")) {
-    const separador = linha.indexOf(": ");
-    if (separador <= 0) {
-      erros.push(`frontmatter: linha sem \`chave: valor\` (${JSON.stringify(linha)})`);
+  for (const line of parts[1].split("\n")) {
+    const separator = line.indexOf(": ");
+    if (separator <= 0) {
+      erros.push(`frontmatter: line without \`key: value\` (${JSON.stringify(line)})`);
       continue;
     }
-    const chave = linha.slice(0, separador);
-    if (chave in campos) erros.push(`frontmatter: campo \`${chave}\` repetido`);
-    campos[chave] = linha.slice(separador + 2).trim();
+    const key = line.slice(0, separator);
+    if (key in campos) erros.push(`frontmatter: field \`${key}\` repeated`);
+    campos[key] = line.slice(separator + 2).trim();
   }
-  return { campos, corpo: partes[2], erros };
+  return { campos, corpo: parts[2], erros };
 }

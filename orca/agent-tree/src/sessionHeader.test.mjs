@@ -2,38 +2,38 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sessionHeader } from "./sessionHeader.mjs";
 
-const linhas = (...eventos) => eventos.map((e) => (typeof e === "string" ? e : JSON.stringify(e))).join("\n");
+const lines = (...events) => events.map((e) => (typeof e === "string" ? e : JSON.stringify(e))).join("\n");
 
-test("usa o último título do fim do arquivo", () => {
-  const fim = linhas({ type: "ai-title", aiTitle: "Antigo" }, { type: "ai-title", aiTitle: "Migração do produtor" });
-  assert.equal(sessionHeader({ inicio: "", fim }).titulo, "Migração do produtor");
+test("uses the last title at the end of the file", () => {
+  const fim = lines({ type: "ai-title", aiTitle: "Old" }, { type: "ai-title", aiTitle: "Producer migration" });
+  assert.equal(sessionHeader({ inicio: "", fim }).titulo, "Producer migration");
 });
 
-test("o título renomeado pela pessoa vale mais que o automático", () => {
-  const fim = linhas({ type: "custom-title", customTitle: "Meu nome" }, { type: "ai-title", aiTitle: "Automático" });
-  assert.equal(sessionHeader({ inicio: "", fim }).titulo, "Meu nome");
+test("a title renamed by the person takes precedence over the automatic one", () => {
+  const fim = lines({ type: "custom-title", customTitle: "My name" }, { type: "ai-title", aiTitle: "Automatic" });
+  assert.equal(sessionHeader({ inicio: "", fim }).titulo, "My name");
 });
 
-test("sem título no fim, procura no começo", () => {
-  const inicio = linhas({ type: "ai-title", aiTitle: "Do começo" });
-  assert.equal(sessionHeader({ inicio, fim: "" }).titulo, "Do começo");
+test("without a title at the end, looks at the start", () => {
+  const inicio = lines({ type: "ai-title", aiTitle: "From the start" });
+  assert.equal(sessionHeader({ inicio, fim: "" }).titulo, "From the start");
 });
 
-test("sem título gravado, usa a primeira mensagem da pessoa, pulando as injetadas", () => {
-  const inicio = linhas(
+test("without a saved title, uses the person's first message, skipping the injected ones", () => {
+  const inicio = lines(
     { type: "user", isMeta: true, message: { content: "meta" } },
     { type: "user", message: { content: "<command-name>/clear</command-name>" } },
-    { type: "user", cwd: "/p/x", message: { content: [{ type: "text", text: "  vamos   iniciar\na migração " }] } },
+    { type: "user", cwd: "/p/x", message: { content: [{ type: "text", text: "  let's   start\nthe migration " }] } },
   );
-  assert.deepEqual(sessionHeader({ inicio, fim: "" }), { cwd: "/p/x", titulo: "vamos iniciar a migração" });
+  assert.deepEqual(sessionHeader({ inicio, fim: "" }), { cwd: "/p/x", titulo: "let's start the migration" });
 });
 
-test("linhas cortadas nas pontas são ignoradas e nada lido dá título vazio", () => {
+test("lines cut at the edges are ignored, and nothing readable gives an empty title", () => {
   assert.deepEqual(sessionHeader({ inicio: '{"type":"us', fim: 'tle":"x"}' }), { cwd: null, titulo: "" });
   assert.deepEqual(sessionHeader({}), { cwd: null, titulo: "" });
 });
 
-test("título longo é cortado em 120 caracteres", () => {
-  const fim = linhas({ type: "ai-title", aiTitle: "a".repeat(300) });
+test("a long title is cut at 120 characters", () => {
+  const fim = lines({ type: "ai-title", aiTitle: "a".repeat(300) });
   assert.equal(sessionHeader({ inicio: "", fim }).titulo.length, 120);
 });

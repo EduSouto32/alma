@@ -8,9 +8,9 @@ import { createRepositoryForTest } from "./repositoryForTest.mjs";
 let repo;
 before(async () => { repo = await createRepositoryForTest(); });
 after(() => repo.limpar());
-const git = (...argumentos) => runGit(argumentos, { cwd: repo.raiz });
+const git = (...args) => runGit(args, { cwd: repo.raiz });
 
-test("cria a branch no SHA da base", async () => {
+test("creates the branch at the base's SHA", async () => {
   const base = (await git("rev-parse", "HEAD")).trim();
   const { branch, sha } = await createIntegrationBranch({ raizDoRepo: repo.raiz, execucao: "exec-1", base });
   assert.equal(branch, "soul-agents/exec-1/_integracao");
@@ -18,17 +18,17 @@ test("cria a branch no SHA da base", async () => {
   assert.equal((await git("rev-parse", branch)).trim(), base);
 });
 
-test("convive com a branch de uma parte da mesma execução", async () => {
+test("coexists with a part's branch of the same execution", async () => {
   await createIntegrationBranch({ raizDoRepo: repo.raiz, execucao: "exec-2" });
   await git("branch", "soul-agents/exec-2/parte-a");
   assert.match(await git("branch", "--list", "soul-agents/exec-2/*"), /_integracao[\s\S]*parte-a|parte-a[\s\S]*_integracao/);
 });
 
-test("recusa quando a branch já existe", async () => {
+test("refuses when the branch already exists", async () => {
   await createIntegrationBranch({ raizDoRepo: repo.raiz, execucao: "exec-3" });
-  await assert.rejects(createIntegrationBranch({ raizDoRepo: repo.raiz, execucao: "exec-3" }), (e) => e instanceof WorktreeError && /já existe/.test(e.message));
+  await assert.rejects(createIntegrationBranch({ raizDoRepo: repo.raiz, execucao: "exec-3" }), (e) => e instanceof WorktreeError && /already exists/.test(e.message));
 });
 
-test("recusa base que não é commit", async () => {
+test("refuses a base that is not a commit", async () => {
   await assert.rejects(createIntegrationBranch({ raizDoRepo: repo.raiz, execucao: "exec-4", base: "nao-existe" }), WorktreeError);
 });

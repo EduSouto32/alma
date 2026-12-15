@@ -1,49 +1,49 @@
 ---
 name: design-screen
-description: Define a direção visual e constrói uma tela ou componente novo na barra de design do dono. Use antes de escrever o visual de uma tela nova, ao redesenhar uma existente, ou quando pedirem uma interface no nível das referências (Apple, Linear, Stripe, Vercel).
+description: Sets the visual direction and builds a new screen or component to the owner's design bar. Use before writing the visuals of a new screen, when redesigning an existing one, or when asked for an interface at the level of the references (Apple, Linear, Stripe, Vercel).
 ---
 
-# Desenhar tela
+# Design a screen
 
-A barra está no `CLAUDE.md` global, em "Padrão de design". Esta skill diz como chegar nela. A estrutura de pastas e a ordem de construção são da skill `frontend-feature`; a revisão, da `review-screen`.
+The bar is in the global `CLAUDE.md`, under "Design standard". This skill explains how to reach it. Folder structure and build order come from the `frontend-feature` skill; review comes from `review-screen`.
 
-## 1. Antes do código: a direção
+## 1. Before the code: direction
 
-Escreva em poucas linhas, e mostre ao dono quando a tela for nova ou de destaque:
+Write it in a few lines, and show it to the owner when the screen is new or a highlight:
 
-- **O que é próprio:** a ideia, o dado ou a interação que faz a tela ser deste produto e não de qualquer outro.
-- **Hierarquia:** a única coisa principal e o que recua.
-- **Paleta, escala tipográfica e espaçamento,** saídos dos tokens do projeto. Valor sem token só quando não houver um, e aí ele vira token.
-- **Movimento:** o que se mexe e por quê (ver `animate-screen`). Movimento sem função não entra.
+- **What is its own:** the idea, data or interaction that makes the screen this product's and not any other's.
+- **Hierarchy:** the one main thing, and what recedes.
+- **Palette, type scale and spacing,** taken from the project's tokens. A value without a token only when none exists, and then it becomes a token.
+- **Motion:** what moves and why (see `animate-screen`). Motion without a function stays out.
 
-Se o projeto já tem telas, abra a mais recente e bem resolvida e use como molde de linguagem visual: a tela nova é da mesma família.
+If the project already has screens, open the most recent well-resolved one and use it as the model for visual language: the new screen belongs to the same family.
 
-## 2. Vícios a evitar
+## 2. Habits to avoid
 
-Saídas de sempre, que denunciam tela feita sem direção:
+Stock moves that give away a screen built without direction:
 
-- Fundo creme ou bege como atalho para "elegante".
-- Uma palavra do título em itálico ou em outra cor como destaque.
-- Rótulos de seção numerados "01 / 02 / 03".
-- Gradiente roxo ou violeta genérico; brilho, blur ou aurora de fundo sem função.
-- Tudo em card com a mesma borda e sombra; card dentro de card.
-- Grade de três cards iguais com ícone, título e uma frase.
-- Ícone decorativo ao lado de todo título; emoji no lugar de ícone.
-- Texto cinza-claro demais sobre fundo escuro.
-- Raio, sombra e peso de fonte variando sem regra.
-- Movimento sem função: animação que não comunica estado, origem ou carregamento.
-- Vários elementos animando ao mesmo tempo, sem relação, competindo pela atenção.
+- Cream or beige background as a shortcut for "elegant".
+- One word of the title in italics or another color as emphasis.
+- Section labels numbered "01 / 02 / 03".
+- Generic purple or violet gradient; glow, blur or background aurora with no function.
+- Everything in cards with the same border and shadow; a card inside a card.
+- A grid of three identical cards with icon, title and one sentence.
+- A decorative icon next to every title; an emoji in place of an icon.
+- Light gray text that is too faint on a dark background.
+- Radius, shadow and font weight varying without a rule.
+- Motion without a function: animation that does not show state, origin or loading.
+- Several elements animating at once, unrelated, competing for attention.
 
-Quando uma tela do dono sair repetindo um padrão que não está aqui, acrescente-o a esta lista na soul-agents (`skills/design-screen/SKILL.md`), com commit e push.
+When one of the owner's screens repeats a pattern not listed here, add it to this list in soul-agents (`skills/design-screen/SKILL.md`), with a commit and push.
 
-## 3. Construir
+## 3. Build
 
-- Primitivos e tokens do projeto primeiro; componente visual novo só se nenhum servir.
-- Tipografia com poucos tamanhos, peso com função e números tabulares em valores e tabelas.
-- Dark-first. Se houver tema claro, ele recebe o mesmo cuidado, não uma inversão.
-- Todos os estados (carregando, vazio, erro, sucesso) e todos os estados de controle (hover, foco, ativo, desabilitado).
-- Movimento pela skill `animate-screen`: regras de tempo, tokens e `prefers-reduced-motion`.
+- Project primitives and tokens first; a new visual component only if none fits.
+- Typography with few sizes, weight with a function, and tabular numbers in values and tables.
+- Dark-first. If there is a light theme, it gets the same care, not an inversion.
+- All states (loading, empty, error, success) and all control states (hover, focus, active, disabled).
+- Motion through the `animate-screen` skill: timing rules, tokens and `prefers-reduced-motion`.
 
-## 4. Pronto quando
+## 4. Done when
 
-A tela foi vista rodando em cada estado, larga e estreita, nenhum item da lista de vícios aparece, e ela passou pela `review-screen`.
+The screen was seen running in each state, wide and narrow; no item from the habits list appears; and it passed `review-screen`.

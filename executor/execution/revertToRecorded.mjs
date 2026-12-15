@@ -1,5 +1,5 @@
-// Devolve o worktree da parte ao commit registrado: tira o que o check ou um processo deixou, para não entrar no commit
-// da correção nem dar "fora do escopo". Só no worktree da parte; `clean` sem -x, então o que o .gitignore cobre fica.
+// Returns the part's worktree to the recorded commit: removes what the check or a process left behind, so it does not enter the fix's commit
+// nor count as "out of scope". Only in the part's worktree; `clean` without -x, so what .gitignore covers stays.
 import { runGit, LONG_TIMEOUT_MS } from "../worktrees/runGit.mjs";
 
 export async function revertToRecorded({ pasta, sha }) {

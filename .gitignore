@@ -1,4 +1,5 @@
 node_modules/
 *.antes-da-alma-*
+*.before-soul-agents-*
 __pycache__/
 EU.md

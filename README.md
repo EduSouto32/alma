@@ -1,132 +1,132 @@
 # soul-agents
 
-Um padrão único para todos os seus agentes de IA, em qualquer conta e em qualquer máquina.
+One standard for all your AI agents, in any account and on any machine.
 
-Quem usa vários agentes (Claude em mais de uma conta, Codex, Gemini, Copilot) tem um arquivo de instruções globais em cada um, e cada um começa do zero. A soul-agents é a fonte única: um `CLAUDE.md` com um padrão de engenharia e design, um `EU.md` com o que é só seu, os agentes de apoio e um script que leva tudo isso para cada ferramenta instalada e mantém em dia sozinho.
+If you use several agents (Claude in more than one account, Codex, Gemini, Copilot), each keeps its own global instructions file, and each starts from zero. soul-agents is the single source: a `CLAUDE.md` with an engineering and design standard, an `EU.md` with what is only yours, support agents, and a script that copies all of it to every installed tool and keeps it up to date by itself.
 
-O padrão que está aqui é opinativo (world-class, uma responsabilidade por arquivo, CQRS, front por feature, testes junto). Use como está ou mude no seu fork.
+The standard here is opinionated (world-class, one responsibility per file, CQRS, features on the front end, tests alongside code). Use it as is or change it in your fork.
 
-## O que tem aqui
+## What is here
 
-| Pasta | O que é |
+| Folder | What it is |
 |---|---|
-| `CLAUDE.md` | O padrão: qualidade de código (uma responsabilidade por arquivo, CQRS, front por feature, testes em `__tests__/`), design, fluxo com agentes, uma sessão por assunto e as leis de trabalho (pronto é com prova, cirúrgico, backup antes do destrutivo). |
-| `OWNER.example.md` | O modelo do `EU.md`: quem você é, como trabalha, o idioma. A sincronização cria o seu `EU.md` a partir dele, fora do Git. |
-| `skills/` | Skills genéricas (caso de uso de backend, feature de frontend, desenho de tela com os vícios a evitar, revisão de tela, movimento de interface e a auditoria dele), ligadas no Claude, Codex, Gemini/Antigravity e Copilot. O que é de um projeto fica no projeto. |
-| `agents/` | A fonte dos agentes, num formato neutro (`nome`, `descricao`, `ferramentas`, `porte`): `explorer`, `implementer`, `reviewer`, `tester`. É aqui que se edita. |
-| `docs/` | O detalhe operacional que não fica em toda mensagem: hoje, o fluxo de orquestração (`docs/orchestration.md`), lido sob demanda. |
-| `claude/agents/` | Os agentes no formato do Claude Code, gerados de `agents/` por `executor/generateAgents.mjs`. Não edite. |
-| `standards/` | A sincronização e o instalador: geram as cópias, ligam as contas do Claude e rodam a cada sessão. |
-| `executor/` | O executor próprio da orquestração: o formato do plano e o validador, o gerador dos agentes, a chamada direta ao Gemini e ao OpenCode e os comandos que rodam um plano com o Gemini e o Claude, com revisão automática, retomam, aprovam e promovem o resultado. |
-| `install.mjs` | Prepara uma máquina nova. |
+| `CLAUDE.md` | The standard: code quality (one responsibility per file, CQRS, front end by feature, tests in `__tests__/`), design, agent workflow, one session per topic, and the working laws (done means proven, surgical changes, backup before destructive operations). |
+| `OWNER.example.md` | The template for `EU.md`: who you are, how you work, your language. The sync creates your `EU.md` from it, outside Git. |
+| `skills/` | Generic skills (backend use case, front-end feature, screen design with the habits to avoid, screen review, interface motion and its audit), linked into Claude, Codex, Gemini/Antigravity and Copilot. What belongs to one project stays in that project. |
+| `agents/` | The source of the agents, in a neutral format (`nome`, `descricao`, `ferramentas`, `porte`): `explorer`, `implementer`, `reviewer`, `tester`. Edit them here. |
+| `docs/` | Operational detail that does not need to be in every message: today, the agent workflow (`docs/orchestration.md`), read on demand. |
+| `claude/agents/` | The agents in Claude Code format, generated from `agents/` by `executor/generateAgents.mjs`. Do not edit. |
+| `standards/` | The sync and the installer: they generate the copies, link the Claude accounts, and run at every session. |
+| `executor/` | The soul-agents' own orchestration executor: the plan format and its validator, the agent generator, direct calls to Gemini and OpenCode, and the commands that run a plan with Gemini and Claude, with automatic review, resume, approve and promote the result. |
+| `install.mjs` | Prepares a new machine. |
 
-## Como fica numa máquina
+## How it looks on a machine
 
 ```
-~/soul-agents/CLAUDE.md  ──────────────►  fonte única (importa o ~/soul-agents/EU.md no fim)
+~/soul-agents/CLAUDE.md  ──────────────►  single source (imports ~/soul-agents/EU.md at the end)
    │
-   ├─ Claude Code (fora do Orca e cada perfil do Orca)
+   ├─ Claude Code (outside Orca and each Orca profile)
    │     CLAUDE.md = @~/soul-agents/CLAUDE.md      agents/ ─► ~/soul-agents/claude/agents
-   │     skills/<nome> ─► ~/soul-agents/skills/<nome> (também no Codex, Gemini e Copilot)
-   │     SessionStart roda standards/sync.mjs
+   │     skills/<name> ─► ~/soul-agents/skills/<name> (also in Codex, Gemini and Copilot)
+   │     SessionStart runs standards/sync.mjs
    │
-   ├─ Codex, Gemini/Antigravity, Copilot, Qwen, Cursor, Windsurf (os instalados)
-   │     cópia gerada do CLAUDE.md com o EU.md
+   ├─ Codex, Gemini/Antigravity, Copilot, Qwen, Cursor, Windsurf (whichever are installed)
+   │     generated copy of CLAUDE.md with EU.md
 ```
 
-O Claude importa os arquivos direto. Os outros agentes não têm como importar, então recebem uma cópia marcada como gerada, refeita sempre que a fonte muda. Um arquivo de instruções escrito à mão nunca é sobrescrito: o script avisa e deixa. Cada cópia gerada leva na primeira linha a assinatura (hash) do próprio conteúdo. Uma cópia que alguém editou depois de gerada, ou uma cópia antiga do padrão feita à mão (sem a marca), é atualizada, mas antes vai inteira para `<nome>.antes-da-alma-<data>-<hora>`, porque pode ter um trecho escrito à mão. Toda gravação passa por um arquivo temporário, então um arquivo nunca fica pela metade. Com o `CLAUDE.md` vazio ou curto demais (arquivo truncado, merge pela metade), nada é sincronizado.
+Claude imports the files directly. Other agents cannot import, so they get a copy marked as generated, rebuilt whenever the source changes. A hand-written instructions file is never overwritten: the script warns and leaves it alone. Each generated copy carries, on its first line, a signature (hash) of its own content. A copy someone edited after generation, or an old hand-made copy of the standard (without the mark), is updated, but first the whole file is moved to `<name>.antes-da-alma-<date>-<time>`, because it may hold a hand-written passage. Every write goes through a temporary file, so a file is never left half-written. If `CLAUDE.md` is empty or too short (truncated file, half-finished merge), nothing is synced.
 
-## Usar a sua própria soul-agents
+## Use your own soul-agents
 
-Precisa de Node 22+ e Git.
+Requires Node 22+ and Git.
 
-1. Faça um fork deste repositório e clone o seu fork em `~/soul-agents`:
+1. Fork this repository and clone your fork to `~/soul-agents`:
 
    ```bash
-   git clone https://github.com/<voce>/soul-agents.git ~/soul-agents
+   git clone https://github.com/<you>/soul-agents.git ~/soul-agents
    cd ~/soul-agents
-   node instalar.mjs
+   node install.mjs
    ```
 
-2. Escreva no `~/soul-agents/EU.md` quem você é, como trabalha e o idioma que quer. Ele fica fora do Git (o repositório é público) e, em conflito, vale mais que o `CLAUDE.md`.
-3. Ajuste o `CLAUDE.md` ao seu padrão, rode `npm test`, faça commit e push no seu fork.
+2. Write in `~/soul-agents/EU.md` who you are, how you work and which language you want. It stays out of Git (the repository is public) and, on conflict, wins over `CLAUDE.md`.
+3. Adjust `CLAUDE.md` to your standard, run `npm test`, and commit and push to your fork.
 
-Use **um clone só**. O `install.mjs` liga o `~/.claude/CLAUDE.md` ao clone de onde você o rodou; abrir o Claude dentro de um segundo clone da soul-agents faz o `CLAUDE.md` entrar duas vezes em toda mensagem (o importado e o do projeto). Trabalhe no clone que o instalador ligou, ou rode o instalador do clone que você quer manter e apague o outro.
+Use **one clone only**. `install.mjs` links `~/.claude/CLAUDE.md` to the clone you ran it from. Opening Claude inside a second soul-agents clone makes `CLAUDE.md` load twice in every message (the imported one and the project's). Work in the clone the installer linked, or run the installer from the clone you want to keep and delete the other.
 
-O instalador:
+The installer:
 
-1. faz o `~/.claude/CLAUDE.md` importar a soul-agents;
-2. liga `~/.claude/agents` à pasta da soul-agents;
-3. roda a sincronização, que cria o `EU.md` e dali em diante roda sozinha a cada sessão do Claude.
+1. makes `~/.claude/CLAUDE.md` import soul-agents;
+2. links `~/.claude/agents` to the soul-agents folder;
+3. runs the sync, which creates `EU.md` and from then on runs by itself at every Claude session.
 
-Nada que já existia é apagado: o que estava no caminho vai para `<nome>.antes-da-alma-<data>-<hora>`, com um contador se esse nome já existir. Rodar de novo não estraga nada: um `~/.claude/CLAUDE.md` que já importa a soul-agents só tem a importação acertada, e o que você escreveu nele fica.
+Nothing that already existed is deleted: what was in the way goes to `<name>.antes-da-alma-<date>-<time>`, with a counter if that name exists. Running it again is safe: a `~/.claude/CLAUDE.md` that already imports soul-agents only gets the import line fixed, and what you wrote in it stays.
 
-Instale e sincronize sempre da pasta principal do clone, nunca de um worktree: toda conta passaria a apontar para uma pasta que some quando o worktree é apagado. Os dois scripts se recusam a rodar num worktree.
+Always install and sync from the clone's main folder, never from a worktree: every account would then point to a folder that disappears when the worktree is removed. Both scripts refuse to run in a worktree.
 
-Os perfis de conta do Orca são procurados na pasta de dados dos apps de cada sistema (`%APPDATA%` no Windows, `~/Library/Application Support` no Mac, `~/.config` no Linux). Os testes rodam no Windows, no Linux e no Mac a cada push (GitHub Actions). No dia a dia, só o Windows foi usado de verdade.
+Orca profiles are found in each system's app data folder (`%APPDATA%` on Windows, `~/Library/Application Support` on Mac, `~/.config` on Linux). Tests run on Windows, Linux and Mac on every push (GitHub Actions). In daily use, only Windows has really been used.
 
-Chaves de API ficam fora daqui.
+API keys stay out of here.
 
-## Plano de execução
+## Execution plan
 
-Uma entrega dividida entre agentes vira um plano em JSON, e o validador confere as regras do fluxo com agentes antes de qualquer parte rodar:
+A delivery split across agents becomes a JSON plan, and the validator checks the workflow rules before any part runs:
 
 ```bash
-node executor/validate.mjs plano.json
+node executor/validate.mjs plan.json
 ```
 
-O exemplo completo está em `executor/plan/example.json`. Cada parte tem `id`, `papel`, `tarefa` (até 15 linhas), `pronto` (o critério de pronto) e, conforme o papel, `arquivos` (os arquivos ou pastas que são só dela; uma pasta cobre tudo abaixo dela), `partida` (até 3 caminhos), `dependeDe` e `revisar`. O plano leva o `objetivo` e o `check` do projeto.
+The full example is in `executor/plan/example.json`. Each part has `id`, `papel`, `tarefa` (up to 15 lines), `pronto` (the done criterion) and, depending on the role, `arquivos` (the files or folders that belong only to it; a folder covers everything below it), `partida` (up to 3 paths), `dependeDe` and `revisar`. The plan carries the `objetivo` and the project's `check`.
 
-Para rodar o plano, dentro do repositório do projeto:
-
-```
-node ~/soul-agents/executor/run.mjs plano.json [--base <ref>] [--seguir-no-limite]
-```
-
-Cada onda roda até 8 partes ao mesmo tempo, cada uma num worktree próprio. O que passa no `check` é juntado na branch `soul-agents/<execucao>/_integracao`; a sua branch só muda quando você manda promover. Quem roda cada parte e a revisão estão logo abaixo. O registro (`execucao.json`) e os logs ficam em `<repo>.execucoes/<execucao>/`, ao lado do repositório. Saída: 0 tudo pronto, 1 algo falhou, ficou bloqueado ou foi interrompido, 2 uso errado ou plano recusado, 3 parou pela cota (`--seguir-no-limite` não lê a cota e fica gravado no registro).
-
-- O papel diz quem executa, como na tabela do `CLAUDE.md`: `explorar` se alterna pela ordem no plano entre Gemini e OpenCode (sem OpenCode disponível, fica com o Gemini); `front` e `mecanico` vão para o Gemini; `regra`, para o implementer; `testes-de-dados`, para o tester. Quem só lê não declara arquivos. Em `regra` e `testes-de-dados`, em que um erro perde dados, `revisar: true` é obrigatório.
-- Quem roda: o Gemini pelo `agy`, com o modelo fixo por modo em `executor/adapters/agy/agyModels.mjs` (Hydrogen para ler, Neon para escrever); o OpenCode pelo `opencode` em modo privado (só leitura, modelo privado fixo, sem terminal, escrita, rede nem leitura de segredos, com `XDG_CONFIG_HOME` isolado numa pasta temporária apagada no fim; sem sandbox do sistema: mudança que o `git status` da pasta da parte mostre falha a parte, mas arquivo ignorado pelo Git ou fora dela não aparece); e o implementer, o tester e o reviewer pelo `claude` em modo restrito, com só o `check` do plano e a leitura do git no terminal. O padrão que o Claude recebe é o `CLAUDE.md` com o `EU.md` no lugar da importação, gravado numa pasta temporária do sistema e apagado no fim, normal ou interrompido (se a remoção falhar, só avisa e o resultado e o código de saída ficam como estão).
-- Revisão automática, nas partes com `revisar: true`: o reviewer lê o diff depois do `check` e marca cada achado como bloqueia ou não. Só bloqueia o que faz a parte descumprir a tarefa ou o `pronto`, perde dados, abre falha de segurança ou quebra o padrão nos arquivos dela; melhoria e o que pede mexer fora dos arquivos dela são observações e não reprovam. `PASSOU` (com ou sem observações) junta a parte na integração. `FALHOU`, que exige um achado que bloqueia, volta uma vez para o mesmo executor corrigir só esses achados, e passa por uma re-revisão que julga só eles e o que a correção trouxe. Qualquer outra coisa (`NAO_PROVADO`, segunda falha, resposta fora do formato) para a parte em `aguardando-revisao`, com o worktree mantido para você ver.
-- A cota é lida antes de cada onda e vale por IA. Com o Gemini no limite, as partes de `explorar` que iriam para ele trocam para o OpenCode e `front` e `mecanico` trocam para o implementer (se a reserva não estiver disponível, a parte espera). Com o Claude no limite, `regra`, `testes-de-dados` e qualquer parte com `revisar: true` esperam, enquanto o resto de Gemini e OpenCode segue. Com os dois no limite, tudo espera, inclusive o OpenCode. Quem depende de parte pendente pela cota também espera; se alguma parte ficou pendente pela cota e as demais ficaram prontas, sai com o código 3. Com `--seguir-no-limite`, a cota nem é lida: nenhuma parte espera nem troca de executor por cota.
-- Cada tentativa grava no registro `executor` (quem rodou) e `motivoDaTroca` (a razão da troca por cota ou por OpenCode indisponível, ou `null` sem troca, inclusive na alternância normal de `explorar`) quando entra em `rodando`, e os leva para `historico` se a parte reiniciar. As reservas são opcionais: se uma não puder ser montada, o executor avisa e segue sem ela.
-- Um comando por vez em cada execução: uma trava na pasta dela recusa o segundo.
-- As ondas não se escrevem: saem de `dependeDe`. Cada parte entra na primeira onda depois das que ela espera.
-- Duas partes que podem rodar juntas (nenhuma espera a outra, nem indiretamente) não tocam o mesmo arquivo, mesmo que caiam em ondas diferentes.
-- Ciclo, id repetido, campo desconhecido, caminho absoluto ou com `..` e arquivo de segredo (`.env`, chaves e certificados) são recusados. Os erros vêm todos de uma vez.
-
-### Chamar uma IA direto
-
-Para uma tarefa avulsa, sem plano:
+To run a plan, inside the project repository:
 
 ```
-node ~/soul-agents/executor/call.mjs <gemini|opencode> --modo <leitura|implementacao|publico> --tarefa <arquivo> [--pasta <pasta>]
+node ~/soul-agents/executor/run.mjs plan.json [--base <ref>] [--seguir-no-limite]
 ```
 
-Usa os mesmos adaptadores do plano, sem nenhum outro modelo no meio. `implementacao` é só do Gemini e recusa o checkout principal: pede um worktree. `publico` é só do OpenCode, com um modelo que registra o que recebe: roda num clone novo do repositório, e só se a API do GitHub responder 200 sem credencial, ou numa pasta vazia, para ler a web. Tarefa com um segredo de formato conhecido é recusada. A saída traz a resposta, o STATUS, os arquivos mudados e o caminho do registro, que fica na pasta temporária do sistema. Código: 0 `PRONTO`, 1 a IA falhou ou não terminou, 2 uso errado ou recusada antes de rodar.
+Each wave runs up to 8 parts at once, each in its own worktree. What passes the `check` is joined on the branch `soul-agents/<execucao>/_integracao`; your branch changes only when you choose to promote. Who runs each part and the review are described below. The record (`execucao.json`) and the logs live in `<repo>.execucoes/<execution>/`, next to the repository. Exit codes: 0 all ready, 1 something failed, got blocked or was interrupted, 2 wrong usage or plan refused, 3 stopped by the quota (`--seguir-no-limite` does not read the quota and is recorded in the record).
 
-### Retomar, aprovar e promover
+- The role says who executes, as in the table in `CLAUDE.md`: `explorar` alternates in plan order between Gemini and OpenCode (without OpenCode available, it stays with Gemini); `front` and `mecanico` go to Gemini; `regra` goes to the implementer; `testes-de-dados` goes to the tester. Read-only parts declare no files. For `regra` and `testes-de-dados`, where an error loses data, `revisar: true` is required.
+- Who runs: Gemini through `agy`, with the model fixed per mode in `executor/adapters/agy/agyModels.mjs` (Hydrogen for reading, Neon for writing); OpenCode through `opencode` in private mode (read-only, fixed private model, no terminal, writes, network or secret reads, with an isolated `XDG_CONFIG_HOME` in a temporary folder deleted at the end; no system sandbox: a change that shows in the part folder's `git status` fails the part, but a file ignored by Git or outside that folder does not show up); and the implementer, the tester and the reviewer through `claude` in restricted mode, with only the plan's `check` and read-only git in the terminal. What Claude receives as its standard is `CLAUDE.md` with `EU.md` in place of the import, written to a temporary system folder and deleted at the end, whether it finished normally or was interrupted (if removal fails, it only warns, and the result and exit code stay as they are).
+- Automatic review, for parts with `revisar: true`: the reviewer reads the diff after the `check` and marks each finding as blocking or not. Only what makes the part fail its task or `pronto`, loses data, opens a security hole or breaks the standard in its files is blocking; improvements and requests to touch files outside its files are notes and do not fail it. `PASSOU` (with or without notes) joins the part to the integration. `FALHOU`, which requires a blocking finding, sends the part back once to the same executor to fix only those findings, and then goes through a re-review that judges only them and what the fix introduced. Anything else (`NAO_PROVADO`, a second failure, a response outside the format) puts the part in `aguardando-revisao`, with the worktree kept for you to inspect.
+- The quota is read before each wave and applies per AI. With Gemini at its limit, the `explorar` parts that would go to it switch to OpenCode, and `front` and `mecanico` switch to the implementer (if the backup is not available, the part waits). With Claude at its limit, `regra`, `testes-de-dados` and any part with `revisar: true` wait, while the rest of Gemini and OpenCode continues. With both at the limit, everything waits, including OpenCode. Anything depending on a part pending because of the quota also waits; if some part is pending for quota reasons and the others are ready, it exits with code 3. With `--seguir-no-limite`, the quota is not read at all: no part waits or switches executor because of quota.
+- Each attempt records in the record `executor` (who ran it) and `motivoDaTroca` (the reason for a quota switch or unavailable OpenCode, or `null` with no switch, including the normal alternation in `explorar`) when it enters `rodando`, and moves them to `historico` if the part restarts. The backups are optional: if one cannot be set up, the executor warns and carries on without it.
+- One command at a time per run: a lock in its folder refuses a second one.
+- Waves are not written by hand: they come from `dependeDe`. Each part enters the first wave after the ones it waits for.
+- Two parts that can run together (neither waits for the other, not even indirectly) do not touch the same file, even if they fall in different waves.
+- Cycles, duplicate ids, unknown fields, absolute paths or paths with `..`, and secret files (`.env`, keys and certificates) are refused. All errors are reported at once.
 
-A execução é o nome da pasta dela em `<repo>.execucoes/`, e os comandos rodam no mesmo repositório do `run.mjs`:
+### Calling an AI directly
+
+For a one-off task, without a plan:
 
 ```
-node ~/soul-agents/executor/resume.mjs <execucao> [--refazer <parte>]... [--seguir-no-limite]
-node ~/soul-agents/executor/approve.mjs <execucao> <parte>
-node ~/soul-agents/executor/promote.mjs <execucao> <branch> [--mensagem <arquivo>]
+node ~/soul-agents/executor/call.mjs <gemini|opencode> --modo <leitura|implementacao|publico> --tarefa <file> [--pasta <folder>]
 ```
 
-- **Retomar** continua uma execução que parou por falha, bloqueio, cota, interrupção ou processo morto, com o plano guardado nela. O que está pronto não roda de novo; o que falhou ou ficou bloqueado roda num worktree novo, e o da tentativa anterior fica para inspeção. Parte em `aguardando-revisao` só roda de novo com `--refazer`. Se a parte já rodou antes, a retomada reaproveita o último `executor` e `motivoDaTroca` gravados no registro enquanto ele continuar admitido pelo papel, disponível e com folga (sem furar espera por os dois no limite ou por revisão com o Claude no limite); caso contrário, escolhe de novo pela cota atual. `--seguir-no-limite` precisa ser passado de novo na retomada se quiser ignorar a cota nela, e fica registrado em `retomadas`. Com tudo pronto, roda só o `check` final. Os códigos de saída são os do `run.mjs`.
-- **Aprovar** é a sua decisão sobre uma parte em `aguardando-revisao`: junta na integração exatamente o commit que passou no `check`, sem as mudanças soltas do worktree. Depois, `retomar` segue com o resto. Saída: 0 aprovada, 1 não deu para juntar, 2 recusada.
-- **Promover** leva a integração de uma execução concluída para a branch em checkout, num commit só, com a sua identidade e os hooks do repositório. Pede a árvore limpa. Se a branch andou desde o começo, o `check` roda antes sobre o resultado da junção. Se um hook recusa, o estado vai para um stash e a árvore volta ao que era. Não faz push nem apaga branch. Saída: 0 promovida ou nada a promover, 1 `check`, hook ou infraestrutura, 2 recusada.
+It uses the same adapters as the plan, with no other model in between. `implementacao` is Gemini-only and refuses the main checkout: it asks for a worktree. `publico` is OpenCode-only, with a model that logs what it receives: it runs in a fresh clone of the repository, and only if the GitHub API answers 200 without credentials, or in an empty folder, to read the web. A task containing a secret of a known format is refused. The output shows the answer, the STATUS, the changed files and the record path, which lives in the system's temporary folder. Exit codes: 0 `PRONTO`, 1 the AI failed or did not finish, 2 wrong usage or refused before running.
 
-## Mudar o padrão
+### Resume, approve and promote
 
-Edite `CLAUDE.md` (ou um agente em `agents/`; depois rode `node executor/generateAgents.mjs` para atualizar `claude/agents/`, que o `npm test` confere), rode `npm test`, faça commit e push. Nas outras máquinas, um `git pull` em `~/soul-agents` basta: a próxima sessão do Claude espalha a mudança. O `EU.md` não vai pelo Git: leve-o você mesmo para cada máquina.
+An execution is the name of its folder in `<repo>.execucoes/`, and the commands run in the same repository as `run.mjs`:
 
-Agente novo na máquina: uma linha em `standards/targets.mjs`.
+```
+node ~/soul-agents/executor/resume.mjs <execution> [--refazer <parte>]... [--seguir-no-limite]
+node ~/soul-agents/executor/approve.mjs <execution> <parte>
+node ~/soul-agents/executor/promote.mjs <execution> <branch> [--mensagem <file>]
+```
 
-Skill nova: uma pasta em `skills/` com o `SKILL.md`. Só entra aqui o que serve a qualquer projeto; o que é de um projeto fica no `.claude/skills` dele.
+- **Resume** continues an execution that stopped due to failure, blocking, quota, interruption or a dead process, using the plan saved in it. What is ready does not run again; what failed or got blocked runs in a new worktree, and the previous attempt's worktree is kept for inspection. A part in `aguardando-revisao` runs again only with `--refazer`. If the part already ran before, the resume reuses the last `executor` and `motivoDaTroca` recorded in the record, as long as the role still allows it, it is available and has room (without jumping the wait when both are at the limit or when review would need Claude at its limit); otherwise it chooses again by the current quota. `--seguir-no-limite` must be passed again on resume if you want to ignore the quota there, and it is recorded in `retomadas`. With everything ready, it runs only the final `check`. The exit codes are those of `run.mjs`.
+- **Approve** is your decision on a part in `aguardando-revisao`: it joins the integration with exactly the commit that passed the `check`, without the loose changes in the worktree. Then `resume` carries on with the rest. Exit: 0 approved, 1 could not join, 2 refused.
+- **Promote** takes the integration of a finished execution into the checked-out branch, as one commit, with your identity and the repository's hooks. It requires a clean tree. If the branch moved since the start, the `check` runs first on the result of the join. If a hook refuses, the state goes to a stash and the tree goes back to what it was. It does not push or delete branches. Exit: 0 promoted or nothing to promote, 1 `check`, hook or infrastructure failure, 2 refused.
 
-## Licença
+## Changing the standard
 
-MIT. Veja [LICENSE](LICENSE).
+Edit `CLAUDE.md` (or an agent in `agents/`; then run `node executor/generateAgents.mjs` to update `claude/agents/`, which `npm test` checks), run `npm test`, and commit and push. On other machines, a `git pull` in `~/soul-agents` is enough: the next Claude session spreads the change. `EU.md` is not in Git: carry it to each machine yourself.
+
+To add an agent to a machine: one line in `standards/targets.mjs`.
+
+New skill: a folder in `skills/` with a `SKILL.md`. Only what serves any project goes here; what belongs to one project stays in that project's `.claude/skills`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

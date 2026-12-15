@@ -1,21 +1,21 @@
-// Lê o arquivo de um agente e o valida. Erro de leitura vira erro do agente, com o caminho, nunca exceção engolida.
+// Reads an agent file and validates it. A read error becomes an agent error, with the path, never a swallowed exception.
 
 import { readFile } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { validateAgent } from "./validateAgent.mjs";
 
 /**
- * @param {string} caminho
- * @param {(caminho: string) => Promise<string>} [ler]
+ * @param {string} filePath
+ * @param {(filePath: string) => Promise<string>} [read]
  * @returns {Promise<ReturnType<typeof validateAgent>>}
  */
-export async function readAgent(caminho, ler = (c) => readFile(c, "utf8")) {
-  let texto;
+export async function readAgent(filePath, read = (p) => readFile(p, "utf8")) {
+  let text;
   try {
-    texto = await ler(caminho);
-  } catch (erro) {
-    return { valido: false, erros: [`${caminho}: não deu para ler (${erro.code ?? erro.message})`], agente: null };
+    text = await read(filePath);
+  } catch (error) {
+    return { valido: false, erros: [`${filePath}: could not read (${error.code ?? error.message})`], agente: null };
   }
-  const resultado = validateAgent(texto, basename(caminho, extname(caminho)));
-  return { ...resultado, erros: resultado.erros.map((erro) => `${caminho}: ${erro}`) };
+  const result = validateAgent(text, basename(filePath, extname(filePath)));
+  return { ...result, erros: result.erros.map((error) => `${filePath}: ${error}`) };
 }

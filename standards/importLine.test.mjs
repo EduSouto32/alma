@@ -3,41 +3,41 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { withImportLine, importLineOf, alreadyImportsStandard } from "./importLine.mjs";
 
-const CASA = join("C:", "Users", "Ana");
+const HOME = join("C:", "Users", "Ana");
 
-test("a soulAgents na pasta do usuário é importada pelo atalho ~", () => {
-  assert.equal(importLineOf(join(CASA, "soul-agents", "CLAUDE.md"), CASA), "@~/soul-agents/CLAUDE.md");
+test("soul-agents in the user's folder is imported through the ~ shortcut", () => {
+  assert.equal(importLineOf(join(HOME, "soul-agents", "CLAUDE.md"), HOME), "@~/soul-agents/CLAUDE.md");
 });
 
-test("a soulAgents fora da pasta do usuário é importada pelo caminho inteiro, com barra normal", () => {
-  assert.equal(importLineOf(join("D:", "repos", "soul-agents", "CLAUDE.md"), CASA), "@D:/repos/soul-agents/CLAUDE.md");
+test("soul-agents outside the user's folder is imported through the full path, with forward slashes", () => {
+  assert.equal(importLineOf(join("D:", "repos", "soul-agents", "CLAUDE.md"), HOME), "@D:/repos/soul-agents/CLAUDE.md");
 });
 
-test("um CLAUDE.md que não existe recebe só a importação", () => {
+test("a CLAUDE.md that does not exist gets only the import", () => {
   assert.deepEqual(withImportLine(null, "@~/soul-agents/CLAUDE.md"), { texto: "@~/soul-agents/CLAUDE.md\n", mudou: true });
 });
 
-test("a importação antiga, de antes da soulAgents, é trocada sem mexer no resto", () => {
-  const { texto, mudou } = withImportLine("@~/.claude/CLAUDE.md\n\nSó desta conta: responda curto.\n", "@~/soul-agents/CLAUDE.md");
+test("the old import, from before soul-agents, is replaced without touching the rest", () => {
+  const { texto, mudou } = withImportLine("@~/.claude/CLAUDE.md\n\nOnly in this account: answer briefly.\n", "@~/soul-agents/CLAUDE.md");
   assert.equal(mudou, true);
-  assert.equal(texto, "@~/soul-agents/CLAUDE.md\n\nSó desta conta: responda curto.\n");
+  assert.equal(texto, "@~/soul-agents/CLAUDE.md\n\nOnly in this account: answer briefly.\n");
 });
 
-test("um CLAUDE.md escrito à mão ganha a importação no topo e fica inteiro", () => {
+test("a hand-written CLAUDE.md gets the import at the top and stays whole", () => {
   const { texto } = withImportLine("# Minhas regras\n", "@~/soul-agents/CLAUDE.md");
   assert.equal(texto, "@~/soul-agents/CLAUDE.md\n\n# Minhas regras\n");
 });
 
-test("não muda nada quando a importação já está lá, mesmo com CRLF", () => {
+test("changes nothing when the import is already there, even with CRLF", () => {
   assert.equal(withImportLine("@~/soul-agents/CLAUDE.md\r\n", "@~/soul-agents/CLAUDE.md").mudou, false);
 });
 
-test("reconhece um CLAUDE.md que já importa o padrão, pela importação atual ou por uma antiga", () => {
-  assert.equal(alreadyImportsStandard("@~/soul-agents/CLAUDE.md\n\nSó desta conta.\n", "@~/soul-agents/CLAUDE.md"), true);
+test("recognizes a CLAUDE.md that already imports the standard, by the current import or an old one", () => {
+  assert.equal(alreadyImportsStandard("@~/soul-agents/CLAUDE.md\n\nOnly in this account.\n", "@~/soul-agents/CLAUDE.md"), true);
   assert.equal(alreadyImportsStandard("@~/.claude/CLAUDE.md\n", "@D:/repos/soul-agents/CLAUDE.md"), true);
 });
 
-test("um CLAUDE.md sem importação do padrão (o de antes da soulAgents) não é reconhecido", () => {
-  assert.equal(alreadyImportsStandard("# CLAUDE.md\n\n## Quem eu sou\n", "@~/soul-agents/CLAUDE.md"), false);
+test("a CLAUDE.md without an import of the standard (the one from before soul-agents) is not recognized", () => {
+  assert.equal(alreadyImportsStandard("# CLAUDE.md\n\n## Who I am\n", "@~/soul-agents/CLAUDE.md"), false);
   assert.equal(alreadyImportsStandard("", "@~/soul-agents/CLAUDE.md"), false);
 });

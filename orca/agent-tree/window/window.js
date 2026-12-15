@@ -6,196 +6,196 @@ import { chooseInitialSession } from "./format.js";
 import { createDrawer } from "./drawer.js";
 import { calculateTreeLayout } from "./layout.js";
 
-const areaPrincipal = document.querySelector(".area-principal");
+const mainArea = document.querySelector(".area-principal");
 const quadro = document.getElementById("quadro");
 const palco = document.getElementById("palco");
 const camadaCurvas = document.getElementById("camada-curvas");
 const camadaCartoes = document.getElementById("camada-cartoes");
-const faixaChipsEl = document.getElementById("faixa-chips");
-const gavetaEl = document.getElementById("gaveta");
-const estadoTela = document.getElementById("estado-tela");
-const estadoMensagem = document.getElementById("estado-mensagem");
-const botaoTentarEstado = document.getElementById("botao-tentar-estado");
-const avisoErro = document.getElementById("aviso-erro");
-const avisoErroTexto = document.getElementById("aviso-erro-texto");
-const botaoTentarAviso = document.getElementById("botao-tentar-aviso");
-const botaoAjustar = document.getElementById("botao-ajustar");
+const chipBarEl = document.getElementById("faixa-chips");
+const drawerEl = document.getElementById("gaveta");
+const stateScreen = document.getElementById("estado-tela");
+const stateMessage = document.getElementById("estado-mensagem");
+const retryStateButton = document.getElementById("botao-tentar-estado");
+const errorNotice = document.getElementById("aviso-erro");
+const errorNoticeText = document.getElementById("aviso-erro-texto");
+const retryNoticeButton = document.getElementById("botao-tentar-aviso");
+const fitButton = document.getElementById("botao-ajustar");
 
-let sessoes = [];
-let sessaoAtivaId = null;
-let agenteSelecionadoId = null;
-let layoutAtual = null;
-let carregouAlgumaVez = false;
+let sessions = [];
+let activeSessionId = null;
+let selectedAgentId = null;
+let currentLayout = null;
+let hasLoadedOnce = false;
 
-function obterSessaoAtiva() {
-  return sessoes.find((s) => s.id === sessaoAtivaId) ?? null;
+function getActiveSession() {
+  return sessions.find((s) => s.id === activeSessionId) ?? null;
 }
 
-function obterAgenteSelecionado() {
-  const sessao = obterSessaoAtiva();
-  if (!sessao || !Array.isArray(sessao.agentes)) return null;
-  return sessao.agentes.find((a) => a.id === agenteSelecionadoId) ?? null;
+function getSelectedAgent() {
+  const session = getActiveSession();
+  if (!session || !Array.isArray(session.agentes)) return null;
+  return session.agentes.find((a) => a.id === selectedAgentId) ?? null;
 }
 
-function mostrarEstadoTela(tipo, mensagem = "") {
-  const ativo = tipo !== null;
-  estadoTela.hidden = !ativo;
-  estadoTela.classList.toggle("erro", tipo === "erro");
-  estadoMensagem.textContent = mensagem;
-  botaoTentarEstado.hidden = tipo !== "erro";
-  palco.hidden = ativo;
-  botaoAjustar.disabled = ativo;
+function showStateScreen(kind, message = "") {
+  const active = kind !== null;
+  stateScreen.hidden = !active;
+  stateScreen.classList.toggle("erro", kind === "erro");
+  stateMessage.textContent = message;
+  retryStateButton.hidden = kind !== "erro";
+  palco.hidden = active;
+  fitButton.disabled = active;
 }
 
-function mostrarAvisoErro(mensagem) {
-  const ativo = Boolean(mensagem);
-  avisoErro.hidden = !ativo;
-  avisoErroTexto.textContent = mensagem || "";
+function showErrorNotice(message) {
+  const active = Boolean(message);
+  errorNotice.hidden = !active;
+  errorNoticeText.textContent = message || "";
 }
 
 const camera = createCamera({
   quadro,
   palco,
   aoRedimensionar() {
-    if (obterSessaoAtiva()) {
-      renderizarAtual({ deveAjustar: true });
+    if (getActiveSession()) {
+      renderCurrent({ deveAjustar: true });
     }
   },
 });
 
-const gaveta = createDrawer(gavetaEl, {
+const drawer = createDrawer(drawerEl, {
   aoFechar() {
-    areaPrincipal.classList.remove("gaveta-aberta");
-    if (agenteSelecionadoId !== null) {
-      agenteSelecionadoId = null;
-      if (layoutAtual) {
-        arvore.renderizar(layoutAtual, null, Date.now());
+    mainArea.classList.remove("gaveta-aberta");
+    if (selectedAgentId !== null) {
+      selectedAgentId = null;
+      if (currentLayout) {
+        tree.renderizar(currentLayout, null, Date.now());
       }
     }
   },
 });
 
-const faixaChips = createChipBand(faixaChipsEl, (id) => {
-  if (id === sessaoAtivaId) {
-    ajustarCamera();
+const chipBand = createChipBand(chipBarEl, (id) => {
+  if (id === activeSessionId) {
+    fitCamera();
     return;
   }
-  sessaoAtivaId = id;
-  agenteSelecionadoId = null;
-  gaveta.fechar();
-  renderizarAtual({ deveAjustar: true });
+  activeSessionId = id;
+  selectedAgentId = null;
+  drawer.fechar();
+  renderCurrent({ deveAjustar: true });
 });
 
-const arvore = createTreeRenderer({
+const tree = createTreeRenderer({
   camadaCurvas,
   camadaCartoes,
-  aoSelecionarAgente(agenteId, botaoOrigem) {
-    agenteSelecionadoId = agenteId;
-    const agente = obterAgenteSelecionado();
-    if (!agente) return;
-    const agoraMs = Date.now();
-    gaveta.abrir(agente, agoraMs, botaoOrigem);
-    areaPrincipal.classList.add("gaveta-aberta");
-    if (layoutAtual) {
-      arvore.renderizar(layoutAtual, agenteSelecionadoId, agoraMs);
+  aoSelecionarAgente(agentId, originButton) {
+    selectedAgentId = agentId;
+    const agent = getSelectedAgent();
+    if (!agent) return;
+    const nowMs = Date.now();
+    drawer.abrir(agent, nowMs, originButton);
+    mainArea.classList.add("gaveta-aberta");
+    if (currentLayout) {
+      tree.renderizar(currentLayout, selectedAgentId, nowMs);
     }
   },
 });
 
-function ajustarCamera() {
-  if (!layoutAtual) return;
-  const deslocamento = window.innerWidth > 640 ? gaveta.obterLarguraVisivel() : 0;
-  camera.ajustar(layoutAtual.caixa, deslocamento);
+function fitCamera() {
+  if (!currentLayout) return;
+  const offset = window.innerWidth > 640 ? drawer.obterLarguraVisivel() : 0;
+  camera.ajustar(currentLayout.caixa, offset);
 }
 
-function renderizarAtual({ deveAjustar = false } = {}) {
-  const agoraMs = Date.now();
-  faixaChips.renderizar(sessoes, sessaoAtivaId);
+function renderCurrent({ deveAjustar = false } = {}) {
+  const nowMs = Date.now();
+  chipBand.renderizar(sessions, activeSessionId);
 
-  const sessao = obterSessaoAtiva();
-  if (!sessao) {
-    layoutAtual = null;
-    arvore.limpar();
-    gaveta.fechar();
-    mostrarEstadoTela("vazio", "Nenhuma sessão com agentes nas últimas 6 horas");
+  const session = getActiveSession();
+  if (!session) {
+    currentLayout = null;
+    tree.limpar();
+    drawer.fechar();
+    showStateScreen("vazio", "No sessions with agents in the last 6 hours");
     return;
   }
 
-  mostrarEstadoTela(null);
-  layoutAtual = calculateTreeLayout(sessao, camera.obterLarguraUtil());
-  arvore.renderizar(layoutAtual, agenteSelecionadoId, agoraMs);
+  showStateScreen(null);
+  currentLayout = calculateTreeLayout(session, camera.obterLarguraUtil());
+  tree.renderizar(currentLayout, selectedAgentId, nowMs);
 
-  if (agenteSelecionadoId !== null) {
-    const agente = obterAgenteSelecionado();
-    if (agente) {
-      gaveta.atualizar(agente, agoraMs);
+  if (selectedAgentId !== null) {
+    const agent = getSelectedAgent();
+    if (agent) {
+      drawer.atualizar(agent, nowMs);
     } else {
-      agenteSelecionadoId = null;
-      gaveta.fechar();
+      selectedAgentId = null;
+      drawer.fechar();
     }
   }
 
   if (deveAjustar) {
-    requestAnimationFrame(() => ajustarCamera());
+    requestAnimationFrame(() => fitCamera());
   }
 }
 
-const fonteDeDados = createDataSource({
+const dataSource = createDataSource({
   intervaloMs: 2000,
-  aoReceber(dados) {
-    carregouAlgumaVez = true;
-    mostrarAvisoErro(null);
-    sessoes = dados.sessoes;
+  aoReceber(data) {
+    hasLoadedOnce = true;
+    showErrorNotice(null);
+    sessions = data.sessoes;
 
-    const anteriorId = sessaoAtivaId;
-    if (!sessaoAtivaId || !sessoes.some((s) => s.id === sessaoAtivaId)) {
-      sessaoAtivaId = chooseInitialSession(sessoes);
+    const previousId = activeSessionId;
+    if (!activeSessionId || !sessions.some((s) => s.id === activeSessionId)) {
+      activeSessionId = chooseInitialSession(sessions);
     }
 
-    const mudouSessao = sessaoAtivaId !== anteriorId;
-    if (mudouSessao) {
-      agenteSelecionadoId = null;
-      gaveta.fechar();
+    const sessionChanged = activeSessionId !== previousId;
+    if (sessionChanged) {
+      selectedAgentId = null;
+      drawer.fechar();
     }
 
-    renderizarAtual({ deveAjustar: mudouSessao });
+    renderCurrent({ deveAjustar: sessionChanged });
   },
-  aoErro(mensagem) {
-    if (!carregouAlgumaVez) {
-      faixaChips.limpar();
-      arvore.limpar();
-      gaveta.fechar();
-      layoutAtual = null;
-      mostrarEstadoTela("erro", mensagem);
+  aoErro(message) {
+    if (!hasLoadedOnce) {
+      chipBand.limpar();
+      tree.limpar();
+      drawer.fechar();
+      currentLayout = null;
+      showStateScreen("erro", message);
       return;
     }
-    mostrarAvisoErro(mensagem);
+    showErrorNotice(message);
   },
 });
 
-function tentarDeNovo() {
-  if (!carregouAlgumaVez) {
-    mostrarEstadoTela("carregando", "Carregando sessões...");
+function retry() {
+  if (!hasLoadedOnce) {
+    showStateScreen("carregando", "Loading sessions...");
   } else {
-    mostrarAvisoErro(null);
+    showErrorNotice(null);
   }
-  fonteDeDados.tentarDeNovo();
+  dataSource.tentarDeNovo();
 }
 
-botaoAjustar.addEventListener("click", ajustarCamera);
-botaoTentarEstado.addEventListener("click", tentarDeNovo);
-botaoTentarAviso.addEventListener("click", tentarDeNovo);
+fitButton.addEventListener("click", fitCamera);
+retryStateButton.addEventListener("click", retry);
+retryNoticeButton.addEventListener("click", retry);
 
 setInterval(() => {
-  const sessao = obterSessaoAtiva();
-  if (!sessao || !Array.isArray(sessao.agentes)) return;
-  const agoraMs = Date.now();
-  arvore.atualizarTempos(sessao.agentes, agoraMs);
-  const agente = obterAgenteSelecionado();
-  if (agente) {
-    gaveta.atualizarTempo(agente, agoraMs);
+  const session = getActiveSession();
+  if (!session || !Array.isArray(session.agentes)) return;
+  const nowMs = Date.now();
+  tree.atualizarTempos(session.agentes, nowMs);
+  const agent = getSelectedAgent();
+  if (agent) {
+    drawer.atualizarTempo(agent, nowMs);
   }
 }, 1000);
 
-mostrarEstadoTela("carregando", "Carregando sessões...");
-fonteDeDados.iniciar();
+showStateScreen("carregando", "Loading sessions...");
+dataSource.iniciar();

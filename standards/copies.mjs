@@ -1,50 +1,50 @@
-// Leva o CLAUDE.md para o arquivo de instruções de cada agente instalado.
+// Brings the CLAUDE.md to the instructions file of each installed agent.
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { handEdited } from "./signature.mjs";
-import { BRAND, buildCopy, canOverwrite } from "./content.mjs";
+import { buildCopy, canOverwrite, isGenerated } from "./content.mjs";
 import { writeFile } from "./writeFile.mjs";
 import { backupName } from "./backupName.mjs";
 
-export const readOrNothing = (caminho) => (existsSync(caminho) ? readFileSync(caminho, "utf8") : null);
+export const readOrNothing = (path) => (existsSync(path) ? readFileSync(path, "utf8") : null);
 
 /**
- * Uma falha num agente (arquivo só de leitura, antivírus) vira aviso e não impede os outros.
- * @returns {string[]} o que mudou ou precisa de atenção, uma frase por item
+ * A failure in one agent (read-only file, antivirus) becomes a warning and does not stop the others.
+ * @returns {string[]} what changed or needs attention, one sentence per item
  */
-export function syncCopies(destinos, fonte, agora = new Date()) {
-  const avisos = [];
-  for (const destino of destinos) {
+export function syncCopies(destinations, source, now = new Date()) {
+  const warnings = [];
+  for (const destination of destinations) {
     try {
-      const feito = sincronizarCopia(destino, fonte, agora);
-      if (feito) avisos.push(feito);
-    } catch (erro) {
-      avisos.push(`${destino.agente}: falhou em ${join(destino.pasta, destino.arquivo)}: ${erro.message}`);
+      const done = syncCopy(destination, source, now);
+      if (done) warnings.push(done);
+    } catch (error) {
+      warnings.push(`${destination.agente}: failed in ${join(destination.pasta, destination.arquivo)}: ${error.message}`);
     }
   }
-  return avisos;
+  return warnings;
 }
 
-function sincronizarCopia({ agente, pasta, arquivo }, fonte, agora) {
+function syncCopy({ agente, pasta, arquivo }, source, now) {
   if (!existsSync(pasta)) return null;
 
-  const caminho = join(pasta, arquivo);
-  const atual = readOrNothing(caminho);
-  const desejado = buildCopy(fonte, agente);
-  if (atual === desejado) return null;
+  const path = join(pasta, arquivo);
+  const current = readOrNothing(path);
+  const wanted = buildCopy(source, agente);
+  if (current === wanted) return null;
 
-  if (!canOverwrite(atual, fonte)) {
-    return `${agente}: ${caminho} foi escrito à mão; não sobrescrevi. Junte ao CLAUDE.md o que for dele e apague o arquivo.`;
+  if (!canOverwrite(current, source)) {
+    return `${agente}: ${path} was written by hand; not overwritten. Merge into the CLAUDE.md what is yours and delete the file.`;
   }
 
-  // Sem a marca, o arquivo não foi gerado aqui; com a marca e a assinatura que não bate, alguém o editou depois.
-  // Nos dois casos ele pode ter um trecho escrito à mão: fica um backup.
-  const editada = atual !== null && atual.includes(BRAND) && handEdited(atual);
-  const backup = atual !== null && (!atual.includes(BRAND) || editada) ? backupName(caminho, agora, existsSync) : null;
-  if (backup) copyFileSync(caminho, backup);
+  // Without the marker, the file was not generated here; with the marker and a signature that does not match, someone edited it later.
+  // In both cases it may have a hand-written passage: a backup is kept.
+  const edited = current !== null && isGenerated(current) && handEdited(current);
+  const backup = current !== null && (!isGenerated(current) || edited) ? backupName(path, now, existsSync) : null;
+  if (backup) copyFileSync(path, backup);
 
-  writeFile(caminho, desejado);
-  if (atual === null) return `${agente}: criado ${caminho}`;
-  const motivo = editada ? "; a cópia tinha sido editada à mão (edite o CLAUDE.md ou o EU.md da soulAgents, nunca a cópia)" : "";
-  return `${agente}: atualizado ${caminho}${motivo}${backup ? `; o que estava lá foi para ${backup}` : ""}`;
+  writeFile(path, wanted);
+  if (current === null) return `${agente}: created ${path}`;
+  const reason = edited ? "; the copy had been edited by hand (edit the CLAUDE.md or the EU.md of soul-agents, never the copy)" : "";
+  return `${agente}: updated ${path}${reason}${backup ? `; what was there went to ${backup}` : ""}`;
 }

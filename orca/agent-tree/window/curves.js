@@ -2,41 +2,41 @@ import { isCompletedState, normalizeAi } from "./format.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-function sincronizarCaminhos(grupo, mapa, itens, aoAtualizar) {
-  const idsAtuais = new Set(itens.map((item) => item.id));
-  for (const [id, caminho] of mapa.entries()) {
-    if (!idsAtuais.has(id)) {
-      caminho.remove();
-      mapa.delete(id);
+function syncPaths(group, map, items, onUpdate) {
+  const currentIds = new Set(items.map((item) => item.id));
+  for (const [id, path] of map.entries()) {
+    if (!currentIds.has(id)) {
+      path.remove();
+      map.delete(id);
     }
   }
 
-  for (const item of itens) {
-    let caminho = mapa.get(item.id);
-    if (!caminho) {
-      caminho = document.createElementNS(SVG_NS, "path");
-      grupo.append(caminho);
-      mapa.set(item.id, caminho);
+  for (const item of items) {
+    let path = map.get(item.id);
+    if (!path) {
+      path = document.createElementNS(SVG_NS, "path");
+      group.append(path);
+      map.set(item.id, path);
     }
-    aoAtualizar(caminho, item);
+    onUpdate(path, item);
   }
 }
 
 export function createCurveLayer(svg) {
-  const mapaEstrutura = new Map();
-  const mapaCurvas = new Map();
-  let grupoEstrutura = null;
-  let grupoArestas = null;
+  const structureMap = new Map();
+  const curveMap = new Map();
+  let structureGroup = null;
+  let edgeGroup = null;
 
-  function garantirGrupos() {
-    if (grupoEstrutura && grupoEstrutura.isConnected && grupoArestas && grupoArestas.isConnected) {
+  function ensureGroups() {
+    if (structureGroup && structureGroup.isConnected && edgeGroup && edgeGroup.isConnected) {
       return;
     }
-    grupoEstrutura = document.createElementNS(SVG_NS, "g");
-    grupoEstrutura.setAttribute("class", "camada-estrutura");
-    grupoArestas = document.createElementNS(SVG_NS, "g");
-    grupoArestas.setAttribute("class", "camada-arestas");
-    svg.replaceChildren(grupoEstrutura, grupoArestas);
+    structureGroup = document.createElementNS(SVG_NS, "g");
+    structureGroup.setAttribute("class", "camada-estrutura");
+    edgeGroup = document.createElementNS(SVG_NS, "g");
+    edgeGroup.setAttribute("class", "camada-arestas");
+    svg.replaceChildren(structureGroup, edgeGroup);
   }
 
   return {
@@ -46,29 +46,29 @@ export function createCurveLayer(svg) {
       svg.setAttribute("height", String(altura));
       svg.setAttribute("viewBox", `0 0 ${largura} ${altura}`);
 
-      garantirGrupos();
+      ensureGroups();
 
-      const estrutura = Array.isArray(layout.estrutura) ? layout.estrutura : [];
-      sincronizarCaminhos(grupoEstrutura, mapaEstrutura, estrutura, (caminho, trecho) => {
-        caminho.setAttribute("d", trecho.caminho);
-        caminho.setAttribute("class", "linha-estrutura");
+      const structure = Array.isArray(layout.estrutura) ? layout.estrutura : [];
+      syncPaths(structureGroup, structureMap, structure, (path, segment) => {
+        path.setAttribute("d", segment.caminho);
+        path.setAttribute("class", "linha-estrutura");
       });
 
-      sincronizarCaminhos(grupoArestas, mapaCurvas, layout.arestas, (curva, aresta) => {
-        const ia = normalizeAi(aresta.ia);
-        const classes = ["curva-agente", `curva-${ia}`];
-        if (aresta.estado === "rodando") classes.push("curva-rodando");
-        else if (isCompletedState(aresta.estado)) classes.push("curva-concluida");
+      syncPaths(edgeGroup, curveMap, layout.arestas, (curve, edge) => {
+        const ai = normalizeAi(edge.ia);
+        const classes = ["curva-agente", `curva-${ai}`];
+        if (edge.estado === "rodando") classes.push("curva-rodando");
+        else if (isCompletedState(edge.estado)) classes.push("curva-concluida");
 
-        curva.setAttribute("d", aresta.caminho);
-        curva.setAttribute("class", classes.join(" "));
+        curve.setAttribute("d", edge.caminho);
+        curve.setAttribute("class", classes.join(" "));
       });
     },
     limpar() {
-      mapaEstrutura.clear();
-      mapaCurvas.clear();
-      grupoEstrutura = null;
-      grupoArestas = null;
+      structureMap.clear();
+      curveMap.clear();
+      structureGroup = null;
+      edgeGroup = null;
       svg.replaceChildren();
     },
   };

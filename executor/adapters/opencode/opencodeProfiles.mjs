@@ -1,15 +1,15 @@
-// Os dois perfis do OpenCode: modelo, permissões e aviso andam juntos, para um modelo que registra nunca rodar com o material do outro.
-// Decisões do dono (2026-12-12): as permissões são só configuração, sem sandbox do sistema, por isso nenhum perfil tem terminal,
-// escrita nem busca por conteúdo (a busca passaria por cima da lista de segredos).
+// The two OpenCode profiles: model, permissions and notice go together, so a model that logs never runs with the other's material.
+// Owner's decisions (2026-12-12): the permissions are configuration only, with no system sandbox, so no profile has a terminal,
+// write or content search (the search would get around the secrets list).
 import { PINNED_NOTICE, PUBLIC_NOTICE } from "./pinnedNotice.mjs";
 import { PRIVATE_CONFIG, PRIVATE_MODEL } from "./privateConfig.mjs";
 
 /** @typedef {{ modelo: string, configuracao: object, aviso: string }} PerfilDoOpencode */
 
-/** O provedor não guarda nem treina com os dados: serve para qualquer código. Sem web. */
+/** The provider does not store or train on the data: it serves any code. No web. */
 export const PRIVATE_PROFILE = Object.freeze({ modelo: PRIVATE_MODEL, configuracao: PRIVATE_CONFIG, aviso: PINNED_NOTICE });
 
-/** A NVIDIA registra tudo o que recebe: só material que já é público. Lê páginas da web. */
+/** NVIDIA logs everything it receives: only material that is already public. Reads web pages. */
 export const PUBLIC_PROFILE = Object.freeze({
   modelo: "opencode/nemotron-3.5-super-vl-free",
   aviso: PUBLIC_NOTICE,

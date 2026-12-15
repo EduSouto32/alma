@@ -1,8 +1,8 @@
-// Erro esperado do ciclo de vida dos worktrees (id inválido, pasta ou branch já existe, trabalho a perder).
+// Expected error of the worktree lifecycle (invalid id, folder or branch already exists, work that would be lost).
 
 export class WorktreeError extends Error {
-  constructor(mensagem) {
-    super(mensagem);
+  constructor(message) {
+    super(message);
     this.name = "WorktreeError";
   }
 }

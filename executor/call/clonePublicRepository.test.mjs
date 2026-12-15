@@ -4,40 +4,40 @@ import { GitError } from "../worktrees/gitError.mjs";
 import { clonePublicRepository } from "./clonePublicRepository.mjs";
 import { CallError } from "./callError.mjs";
 
-function gitFalso(remoto) {
-  const chamadas = [];
-  const pastas = [];
-  const git = async (argumentos, { cwd }) => {
-    chamadas.push(argumentos);
-    pastas.push(cwd);
-    if (argumentos[0] !== "remote") return "";
-    if (remoto instanceof Error) throw remoto;
-    return remoto;
+function fakeGit(remote) {
+  const calls = [];
+  const folders = [];
+  const git = async (args, { cwd }) => {
+    calls.push(args);
+    folders.push(cwd);
+    if (args[0] !== "remote") return "";
+    if (remote instanceof Error) throw remote;
+    return remote;
   };
-  return { git, chamadas, pastas };
+  return { git, calls, folders };
 }
 
-test("repositório público: pergunta à API sem credencial e clona do endereço limpo, sem o gerenciador de credenciais e fora do projeto", async () => {
-  const { git, chamadas, pastas } = gitFalso("https://token@github.com/dono/repo.git\n");
-  const pedidos = [];
-  await clonePublicRepository({ pasta: "/p", destino: "/trabalho/d", git, buscar: async (url, opcoes) => { pedidos.push([url, opcoes]); return { status: 200 }; } });
-  assert.equal(pedidos[0][0], "https://api.github.com/repos/dono/repo");
-  assert.equal(pedidos[0][1].headers, undefined);
-  assert.deepEqual(chamadas[1], ["-c", "credential.helper=", "clone", "-q", "--depth", "1", "https://github.com/dono/repo.git", "/trabalho/d"]);
-  assert.deepEqual(pastas, ["/p", "/trabalho"]);
+test("public repository: asks the API without a credential and clones from the clean address, without the credential helper and outside the project", async () => {
+  const { git, calls, folders } = fakeGit("https://token@github.com/dono/repo.git\n");
+  const requests = [];
+  await clonePublicRepository({ pasta: "/p", destino: "/trabalho/d", git, buscar: async (url, options) => { requests.push([url, options]); return { status: 200 }; } });
+  assert.equal(requests[0][0], "https://api.github.com/repos/dono/repo");
+  assert.equal(requests[0][1].headers, undefined);
+  assert.deepEqual(calls[1], ["-c", "credential.helper=", "clone", "-q", "--depth", "1", "https://github.com/dono/repo.git", "/trabalho/d"]);
+  assert.deepEqual(folders, ["/p", "/trabalho"]);
 });
 
-test("qualquer coisa diferente de 200 recusa sem clonar", async () => {
-  for (const buscar of [async () => ({ status: 404 }), async () => ({ status: 403 }), async () => { throw new Error("sem rede"); }]) {
-    const { git, chamadas } = gitFalso("git@github.com:dono/repo.git");
+test("anything other than 200 is refused without cloning", async () => {
+  for (const buscar of [async () => ({ status: 404 }), async () => ({ status: 403 }), async () => { throw new Error("no network"); }]) {
+    const { git, calls } = fakeGit("git@github.com:dono/repo.git");
     await assert.rejects(clonePublicRepository({ pasta: "/p", destino: "/d", git, buscar }), CallError);
-    assert.equal(chamadas.length, 1);
+    assert.equal(calls.length, 1);
   }
 });
 
-test("sem origin ou com origin de outro servidor recusa sem chamar a API", async () => {
-  for (const remoto of [new GitError("sem origin"), "https://gitlab.com/dono/repo.git"]) {
-    const { git } = gitFalso(remoto);
-    await assert.rejects(clonePublicRepository({ pasta: "/p", destino: "/d", git, buscar: () => assert.fail("não devia chamar a API") }), CallError);
+test("no origin, or an origin on another server, is refused without calling the API", async () => {
+  for (const remote of [new GitError("no origin"), "https://gitlab.com/dono/repo.git"]) {
+    const { git } = fakeGit(remote);
+    await assert.rejects(clonePublicRepository({ pasta: "/p", destino: "/d", git, buscar: () => assert.fail("should not call the API") }), CallError);
   }
 });

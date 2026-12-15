@@ -1,20 +1,20 @@
-// Monta o prompt de uma parte: o aviso de cada CLI, tarefa, pronto, caminhos de partida e, em implementação, os arquivos que ela pode tocar. Função pura.
+// Builds the prompt for a part: each CLI's warning, task, done criteria, starting paths and, when implementing, the files it may touch. Pure function.
 import { fixBlock, lista } from "./promptBlocks.mjs";
 
 /**
- * @param {{ tarefa: string, pronto?: string, partida?: string[], arquivos?: string[], correcao?: { arquivo: string, linha: number | null, defeito: string, correcao: string }[] }} parte
- * `correcao`, quando vem, são os achados da revisão: o trabalho já está na pasta e só eles são corrigidos.
- * @param {"leitura" | "implementacao"} modo
- * @param {string} aviso as regras da execução, próprias do CLI
+ * @param {{ tarefa: string, pronto?: string, partida?: string[], arquivos?: string[], correcao?: { arquivo: string, linha: number | null, defeito: string, correcao: string }[] }} part
+ * `correcao`, when present, are the review findings: the work is already in the folder and only they are fixed.
+ * @param {"leitura" | "implementacao"} mode
+ * @param {string} notice the execution rules, specific to the CLI
  */
-export function buildPrompt(parte, modo, aviso) {
-  const blocos = [
-    aviso,
-    `Tarefa:\n${parte.tarefa}`,
-    parte.pronto ? `Pronto quando:\n${parte.pronto}` : null,
-    fixBlock("Correção: o trabalho desta parte já está na pasta e a revisão achou os defeitos que estão listados. Corrija só eles; não refaça nem mude o resto. Os defeitos estão", parte.correcao),
-    lista("Caminhos de partida:", parte.partida),
-    modo === "implementacao" ? lista("Arquivos que esta parte pode tocar (não toque em outros):", parte.arquivos) : null,
+export function buildPrompt(part, mode, notice) {
+  const blocks = [
+    notice,
+    `Task:\n${part.tarefa}`,
+    part.pronto ? `Done when:\n${part.pronto}` : null,
+    fixBlock("Fix: the work for this part is already in the folder and the review found the defects listed below. Fix only those; do not redo or change anything else. The defects are", part.correcao),
+    lista("Starting paths:", part.partida),
+    mode === "implementacao" ? lista("Files this part may touch (do not touch others):", part.arquivos) : null,
   ];
-  return blocos.filter(Boolean).join("\n\n");
+  return blocks.filter(Boolean).join("\n\n");
 }

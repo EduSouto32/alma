@@ -4,17 +4,17 @@ import { RESPONSE_SCHEMA } from "../shared/responseSchema.mjs";
 import { PINNED_NOTICE } from "./pinnedNotice.mjs";
 import { buildOpencodePrompt } from "./buildOpencodePrompt.mjs";
 
-test("abre com o aviso do opencode, traz tarefa, pronto e partida, omite arquivos de escrita e pede só o JSON do esquema", () => {
+test("opens with the opencode notice, includes task, done criteria and starting paths, omits write files and asks only for the schema JSON", () => {
   const prompt = buildOpencodePrompt({
-    tarefa: "Onde fica X?",
-    pronto: "A lista com caminho e linha.",
+    tarefa: "Where is X?",
+    pronto: "The list with path and line.",
     partida: ["src/a/"],
     arquivos: ["src/nao-deve-aparecer/"],
   });
   assert.ok(prompt.startsWith(PINNED_NOTICE));
-  assert.match(prompt, /Tarefa:\nOnde fica X\?/);
-  assert.match(prompt, /Pronto quando:\nA lista com caminho e linha\./);
-  assert.match(prompt, /Caminhos de partida:\n- src\/a\//);
-  assert.doesNotMatch(prompt, /pode tocar|nao-deve-aparecer/);
+  assert.match(prompt, /Task:\nWhere is X\?/);
+  assert.match(prompt, /Done when:\nThe list with path and line\./);
+  assert.match(prompt, /Starting paths:\n- src\/a\//);
+  assert.doesNotMatch(prompt, /may touch|nao-deve-aparecer/);
   assert.ok(prompt.includes(JSON.stringify(RESPONSE_SCHEMA)));
 });

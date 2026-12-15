@@ -7,15 +7,15 @@ import { runGit } from "../worktrees/runGit.mjs";
 import { checkOwnWorktree } from "./checkOwnWorktree.mjs";
 import { CallError } from "./callError.mjs";
 
-test("recusa o checkout principal e aceita um worktree dele, com git de verdade", async () => {
+test("refuses the main checkout and accepts a worktree of it, with real git", async () => {
   const base = await mkdtemp(path.join(tmpdir(), "soul-agents-chamada-teste-"));
   try {
-    const principal = path.join(base, "principal");
+    const mainCheckout = path.join(base, "principal");
     const worktree = path.join(base, "parte");
-    await runGit(["init", "-q", principal], { cwd: base });
-    await runGit(["-c", "user.name=a", "-c", "user.email=a@a", "commit", "-q", "--allow-empty", "-m", "x"], { cwd: principal });
-    await runGit(["worktree", "add", "-q", worktree], { cwd: principal });
-    await assert.rejects(checkOwnWorktree(principal), CallError);
+    await runGit(["init", "-q", mainCheckout], { cwd: base });
+    await runGit(["-c", "user.name=a", "-c", "user.email=a@a", "commit", "-q", "--allow-empty", "-m", "x"], { cwd: mainCheckout });
+    await runGit(["worktree", "add", "-q", worktree], { cwd: mainCheckout });
+    await assert.rejects(checkOwnWorktree(mainCheckout), CallError);
     await checkOwnWorktree(worktree);
   } finally {
     await rm(base, { recursive: true, force: true, maxRetries: 5 });

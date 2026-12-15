@@ -1,11 +1,11 @@
-// O registro e o esquema ao lado dele (mesma pasta) não podem ficar dentro da pasta da parte. Função pura, sem seguir links simbólicos.
+// The record and the schema next to it (same folder) must not be inside the part's folder. Pure function, does not follow symbolic links.
 import path from "node:path";
 import { AdapterRecordInsideFolderError } from "./adapterErrors.mjs";
 
-/** @param {string} cli nome do CLI, para o texto do erro
+/** @param {string} cli CLI name, for the error text
  * @throws {AdapterRecordInsideFolderError} */
-export function validateRecordOutsideFolder(registro, pasta, cli) {
-  const relativo = path.relative(path.resolve(pasta), path.resolve(registro));
-  const fora = relativo === ".." || relativo.startsWith(`..${path.sep}`) || path.isAbsolute(relativo);
-  if (!fora) throw new AdapterRecordInsideFolderError(cli, registro, pasta);
+export function validateRecordOutsideFolder(record, folder, cli) {
+  const relative = path.relative(path.resolve(folder), path.resolve(record));
+  const outside = relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
+  if (!outside) throw new AdapterRecordInsideFolderError(cli, record, folder);
 }

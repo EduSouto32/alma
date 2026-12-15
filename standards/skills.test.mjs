@@ -5,62 +5,62 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { syncSkills } from "./skills.mjs";
 
-const raiz = mkdtempSync(join(tmpdir(), "soul-agents-skills-"));
-after(() => rmSync(raiz, { recursive: true, force: true }));
+const root = mkdtempSync(join(tmpdir(), "soul-agents-skills-"));
+after(() => rmSync(root, { recursive: true, force: true }));
 
-/** Uma soulAgents com as skills dadas e a pasta de skills de um agente instalado (e a de um que não está). */
-function cenario(nome, skills) {
-  const base = join(raiz, nome);
-  const daAlma = join(base, "soul-agents", "skills");
+/** A soul-agents with the given skills, and the skills folder of an installed agent (and of one that is not installed). */
+function scenario(name, skills) {
+  const base = join(root, name);
+  const skillsFolder = join(base, "soul-agents", "skills");
   for (const skill of skills) {
-    mkdirSync(join(daAlma, skill), { recursive: true });
-    writeFileSync(join(daAlma, skill, "SKILL.md"), `# ${skill}\n`);
+    mkdirSync(join(skillsFolder, skill), { recursive: true });
+    writeFileSync(join(skillsFolder, skill, "SKILL.md"), `# ${skill}\n`);
   }
-  const instalado = join(base, "claude", "skills");
-  mkdirSync(instalado, { recursive: true });
-  return { daAlma, instalado, ausente: join(base, "codex", "skills") };
+  const installed = join(base, "claude", "skills");
+  mkdirSync(installed, { recursive: true });
+  return { daAlma: skillsFolder, instalado: installed, ausente: join(base, "codex", "skills") };
 }
 
-test("liga cada skill da soulAgents no agente instalado, ignora o que não está instalado e, da segunda vez, fica em silêncio", () => {
-  const { daAlma, instalado, ausente } = cenario("liga", ["review-screen", "frontend-feature"]);
-  const avisos = syncSkills({ daAlma, pastas: [instalado, ausente] });
-  assert.equal(avisos.length, 2);
+test("links each soul-agents skill into the installed agent, ignores the one that is not installed, and the second time stays silent", () => {
+  const { daAlma, instalado, ausente } = scenario("liga", ["review-screen", "frontend-feature"]);
+  const warnings = syncSkills({ daAlma, pastas: [instalado, ausente] });
+  assert.equal(warnings.length, 2);
   assert.equal(readFileSync(join(instalado, "review-screen", "SKILL.md"), "utf8"), "# review-screen\n");
   assert.ok(!existsSync(ausente));
   assert.deepEqual(syncSkills({ daAlma, pastas: [instalado, ausente] }), []);
 });
 
-test("agente instalado sem a pasta de skills: ela é criada e as skills ligadas", () => {
-  const { daAlma, ausente } = cenario("sem-pasta", ["review-screen"]);
+test("installed agent without the skills folder: it is created and the skills linked", () => {
+  const { daAlma, ausente } = scenario("sem-pasta", ["review-screen"]);
   mkdirSync(join(ausente, ".."), { recursive: true });
   syncSkills({ daAlma, pastas: [ausente] });
   assert.ok(lstatSync(join(ausente, "review-screen")).isSymbolicLink());
 });
 
-test("uma pasta de verdade com o nome de uma skill da soulAgents é da pessoa: fica, e vira aviso", () => {
-  const { daAlma, instalado } = cenario("pessoal", ["review-screen"]);
+test("a real folder with the name of a soul-agents skill is the person's: it stays, and becomes a warning", () => {
+  const { daAlma, instalado } = scenario("pessoal", ["review-screen"]);
   mkdirSync(join(instalado, "review-screen"));
   writeFileSync(join(instalado, "review-screen", "SKILL.md"), "minha\n");
-  const [aviso] = syncSkills({ daAlma, pastas: [instalado] });
-  assert.match(aviso, /é uma pasta sua/);
+  const [warning] = syncSkills({ daAlma, pastas: [instalado] });
+  assert.match(warning, /is a folder of yours/);
   assert.equal(lstatSync(join(instalado, "review-screen")).isSymbolicLink(), false);
   assert.equal(readFileSync(join(instalado, "review-screen", "SKILL.md"), "utf8"), "minha\n");
 });
 
-test("a skill que saiu da soulAgents é desligada; links para fora da soulAgents ficam", () => {
-  const { daAlma, instalado } = cenario("orfa", ["fica", "sai"]);
-  const deFora = join(raiz, "orfa", "outra-skill");
-  mkdirSync(deFora);
-  symlinkSync(deFora, join(instalado, "de-fora"), "junction");
+test("a skill that left soul-agents is unlinked; links pointing outside soul-agents stay", () => {
+  const { daAlma, instalado } = scenario("orfa", ["fica", "sai"]);
+  const outside = join(root, "orfa", "outra-skill");
+  mkdirSync(outside);
+  symlinkSync(outside, join(instalado, "de-fora"), "junction");
   syncSkills({ daAlma, pastas: [instalado] });
   rmSync(join(daAlma, "sai"), { recursive: true });
-  const avisos = syncSkills({ daAlma, pastas: [instalado] });
-  assert.deepEqual(avisos, [`Skills: ${join(instalado, "sai")} saiu da soulAgents e foi desligada`]);
+  const warnings = syncSkills({ daAlma, pastas: [instalado] });
+  assert.deepEqual(warnings, [`Skills: ${join(instalado, "sai")} left soul-agents and was unlinked`]);
   assert.ok(lstatSync(join(instalado, "fica")).isSymbolicLink());
   assert.ok(lstatSync(join(instalado, "de-fora")).isSymbolicLink());
 });
 
-test("sem a pasta de skills na soulAgents, não faz nada", () => {
-  const { instalado } = cenario("sem-skills", []);
-  assert.deepEqual(syncSkills({ daAlma: join(raiz, "nao-existe"), pastas: [instalado] }), []);
+test("without the skills folder in soul-agents, does nothing", () => {
+  const { instalado } = scenario("sem-skills", []);
+  assert.deepEqual(syncSkills({ daAlma: join(root, "nao-existe"), pastas: [instalado] }), []);
 });

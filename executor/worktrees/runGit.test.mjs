@@ -6,54 +6,54 @@ import { GitError } from "./gitError.mjs";
 import { runGit } from "./runGit.mjs";
 import { createRepositoryForTest } from "./repositoryForTest.mjs";
 
-const VARIAVEIS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_ALTERNATE_OBJECT_DIRECTORIES"];
+const VARIABLES = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_ALTERNATE_OBJECT_DIRECTORIES"];
 
-async function comRepositorio(corpo) {
+async function withRepository(body) {
   const repo = await createRepositoryForTest();
   try {
-    await corpo(repo);
+    await body(repo);
   } finally {
     await repo.limpar();
   }
 }
 
-test("devolve a saída padrão e, no erro, sobe com o comando, a pasta e o stderr", () =>
-  comRepositorio(async (repo) => {
+test("returns the standard output and, on error, rises with the command, the folder and the stderr", () =>
+  withRepository(async (repo) => {
     assert.equal((await runGit(["rev-parse", "--abbrev-ref", "HEAD"], { cwd: repo.raiz })).trim(), "main");
     await assert.rejects(
       runGit(["rev-parse", "--verify", "refs/heads/nao-existe"], { cwd: repo.raiz }),
-      (erro) => erro instanceof GitError && erro.message.includes("git rev-parse --verify refs/heads/nao-existe") && erro.message.includes(repo.raiz) && /fatal|Needed a single revision/i.test(erro.message),
+      (error) => error instanceof GitError && error.message.includes("git rev-parse --verify refs/heads/nao-existe") && error.message.includes(repo.raiz) && /fatal|Needed a single revision/i.test(error.message),
     );
   }));
 
-test("argumento com metacaracteres de shell não executa nada: nenhum arquivo é criado", () =>
-  comRepositorio(async (repo) => {
-    const marca = "marca-do-shell";
-    for (const argumento of [`x; mkdir ${marca}`, `x && mkdir ${marca}`, `x > ${marca}`, `$(mkdir ${marca})`]) {
-      await assert.rejects(runGit(["rev-parse", "--verify", argumento], { cwd: repo.raiz }), GitError);
+test("an argument with shell metacharacters runs nothing: no file is created", () =>
+  withRepository(async (repo) => {
+    const mark = "marca-do-shell";
+    for (const arg of [`x; mkdir ${mark}`, `x && mkdir ${mark}`, `x > ${mark}`, `$(mkdir ${mark})`]) {
+      await assert.rejects(runGit(["rev-parse", "--verify", arg], { cwd: repo.raiz }), GitError);
     }
-    assert.equal(existsSync(path.join(repo.raiz, marca)), false);
-    assert.equal(existsSync(path.join(process.cwd(), marca)), false);
+    assert.equal(existsSync(path.join(repo.raiz, mark)), false);
+    assert.equal(existsSync(path.join(process.cwd(), mark)), false);
   }));
 
-test("ignora as variáveis GIT_* que redirecionam o git, herdadas do ambiente", () =>
-  comRepositorio(async (repo) => {
-    const antes = { ...process.env };
-    for (const nome of VARIAVEIS) process.env[nome] = path.join(repo.raiz, "nao-existe");
+test("ignores the GIT_* variables that redirect git, inherited from the environment", () =>
+  withRepository(async (repo) => {
+    const previous = { ...process.env };
+    for (const name of VARIABLES) process.env[name] = path.join(repo.raiz, "nao-existe");
     try {
       assert.equal((await runGit(["rev-parse", "--abbrev-ref", "HEAD"], { cwd: repo.raiz })).trim(), "main");
     } finally {
-      for (const nome of VARIAVEIS) {
-        if (antes[nome] === undefined) delete process.env[nome];
-        else process.env[nome] = antes[nome];
+      for (const name of VARIABLES) {
+        if (previous[name] === undefined) delete process.env[name];
+        else process.env[name] = previous[name];
       }
     }
   }));
 
-test("estoura o prazo e sobe como GitError", () =>
-  comRepositorio(async (repo) => {
+test("exceeds the deadline and rises as GitError", () =>
+  withRepository(async (repo) => {
     await assert.rejects(
       runGit(["cat-file", "--batch"], { cwd: repo.raiz, prazoEmMs: 200 }),
-      (erro) => erro instanceof GitError && erro.cause?.killed === true,
+      (error) => error instanceof GitError && error.cause?.killed === true,
     );
   }));

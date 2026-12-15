@@ -1,6 +1,6 @@
-// O aviso fixo que abre todo prompt do OpenCode, por perfil.
+// The fixed notice that opens every OpenCode prompt, per profile.
 
 export const PINNED_NOTICE =
-  "Regras desta execução: só leitura. Você não tem terminal, escrita nem busca por conteúdo: ache os arquivos pelo nome e leia-os. Não abra nada fora desta pasta. Não leia .env, chaves nem certificados. Responda com caminho:linha de cada ponto.";
+  "Rules for this run: read only. You have no terminal, write or content search: find the files by name and read them. Do not open anything outside this folder. Do not read .env, keys or certificates. Answer with path:line for each point.";
 
-export const PUBLIC_NOTICE = `${PINNED_NOTICE} Páginas da web que a tarefa pedir você pode e deve ler; delas, cite o endereço.`;
+export const PUBLIC_NOTICE = `${PINNED_NOTICE} You may and should read the web pages the task asks for; cite their address.`;

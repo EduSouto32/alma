@@ -10,350 +10,350 @@ import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { runProcess } from "./runProcess.mjs";
 
-async function comPasta(corpo) {
-  const pasta = await mkdtemp(path.join(tmpdir(), "soul-agents-agy-"));
+async function inFolder(body) {
+  const folder = await mkdtemp(path.join(tmpdir(), "soul-agents-agy-"));
   try {
-    await corpo(pasta, path.join(pasta, "registro.log"));
+    await body(folder, path.join(folder, "registro.log"));
   } finally {
-    await rm(pasta, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true });
   }
 }
 
-// Entrega ao corpo os streams de registro que o runProcess abrir.
-async function observandoORegistro(corpo) {
+// Hands the body the log streams that runProcess opens.
+async function watchingTheLog(body) {
   const original = fs.createWriteStream;
-  const abertos = [];
-  fs.createWriteStream = (...argumentos) => {
-    const stream = original(...argumentos);
-    abertos.push(stream);
+  const opened = [];
+  fs.createWriteStream = (...args) => {
+    const stream = original(...args);
+    opened.push(stream);
     return stream;
   };
   syncBuiltinESMExports();
   try {
-    await corpo(abertos);
+    await body(opened);
   } finally {
     fs.createWriteStream = original;
     syncBuiltinESMExports();
   }
 }
 
-const node = (codigo, opcoes = {}) => ({ comando: process.execPath, argumentos: ["-e", codigo], prazoEmMs: 20_000, ...opcoes });
+const node = (code, options = {}) => ({ comando: process.execPath, argumentos: ["-e", code], prazoEmMs: 20_000, ...options });
 
-test("devolve o código e o stdout, e grava stdout e stderr inteiros no registro", () =>
-  comPasta(async (pasta, registro) => {
-    const saida = await runProcess({ ...node('console.log("ola"); console.error("erro"); process.exit(3)'), cwd: pasta, registro });
-    assert.equal(saida.codigo, 3);
-    assert.equal(saida.stdout.trim(), "ola");
-    assert.equal(saida.prazoEsgotado, false);
-    const gravado = await readFile(registro, "utf8");
-    assert.ok(gravado.includes("ola") && gravado.includes("erro"));
+test("returns the exit code and stdout, and writes the full stdout and stderr to the log", () =>
+  inFolder(async (folder, registro) => {
+    const output = await runProcess({ ...node('console.log("hello"); console.error("error"); process.exit(3)'), cwd: folder, registro });
+    assert.equal(output.codigo, 3);
+    assert.equal(output.stdout.trim(), "hello");
+    assert.equal(output.prazoEsgotado, false);
+    const written = await readFile(registro, "utf8");
+    assert.ok(written.includes("hello") && written.includes("error"));
   }));
 
-test("a entrada vem fechada: quem lê o stdin termina em vez de esperar", () =>
-  comPasta(async (pasta, registro) => {
-    const saida = await runProcess({ ...node('process.stdin.on("end", () => console.log("fechado")).resume()'), cwd: pasta, registro });
-    assert.equal(saida.stdout.trim(), "fechado");
+test("the input comes closed: whoever reads stdin ends instead of waiting", () =>
+  inFolder(async (folder, registro) => {
+    const output = await runProcess({ ...node('process.stdin.on("end", () => console.log("closed")).resume()'), cwd: folder, registro });
+    assert.equal(output.stdout.trim(), "closed");
   }));
 
-test("argumento com metacaracteres de shell chega inteiro ao processo", () =>
-  comPasta(async (pasta, registro) => {
-    const argumento = 'a; echo b && c "d" $(e)';
-    const saida = await runProcess({ comando: process.execPath, argumentos: ["-e", "console.log(process.argv[1])", argumento], prazoEmMs: 20_000, cwd: pasta, registro });
-    assert.equal(saida.stdout.trim(), argumento);
+test("an argument with shell metacharacters reaches the process whole", () =>
+  inFolder(async (folder, registro) => {
+    const argument = 'a; echo b && c "d" $(e)';
+    const output = await runProcess({ comando: process.execPath, argumentos: ["-e", "console.log(process.argv[1])", argument], prazoEmMs: 20_000, cwd: folder, registro });
+    assert.equal(output.stdout.trim(), argument);
   }));
 
-// O neto é reconhecido pela conexão que ele mantém, que só fecha quando ele morre: o PID não serve, porque o sistema o reaproveita.
-test("mata o processo e a árvore dele", { timeout: 30_000 }, () =>
-  comPasta(async (pasta, registro) => {
-    const servidor = createServer().listen(0, "127.0.0.1");
-    await once(servidor, "listening");
-    const controle = new AbortController();
-    const conectou = once(servidor, "connection", { signal: AbortSignal.timeout(15_000) });
-    const neto = `require("node:net").connect(${servidor.address().port}, "127.0.0.1"); setTimeout(() => {}, 60000)`;
-    const pai = `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(neto)}], { stdio: "ignore" }); setTimeout(() => {}, 60000)`;
-    const promessa = runProcess({ ...node(pai, { prazoEmMs: 60_000 }), cwd: pasta, registro, sinal: controle.signal });
-    let conexao;
+// The grandchild is recognized by the connection it keeps, which only closes when it dies: the PID is no use, because the system reuses it.
+test("kills the process and its tree", { timeout: 30_000 }, () =>
+  inFolder(async (folder, registro) => {
+    const server = createServer().listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const control = new AbortController();
+    const connected = once(server, "connection", { signal: AbortSignal.timeout(15_000) });
+    const grandchild = `require("node:net").connect(${server.address().port}, "127.0.0.1"); setTimeout(() => {}, 60000)`;
+    const parent = `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(grandchild)}], { stdio: "ignore" }); setTimeout(() => {}, 60000)`;
+    const promise = runProcess({ ...node(parent, { prazoEmMs: 60_000 }), cwd: folder, registro, sinal: control.signal });
+    let connection;
     try {
-      [conexao] = await conectou;
-      const netoMorreu = new Promise((resolver) => { conexao.on("error", () => {}).on("close", () => resolver(true)).resume(); });
-      controle.abort();
-      await promessa;
-      const desistiu = new Promise((resolver) => setTimeout(resolver, 5000, false).unref());
-      assert.equal(await Promise.race([netoMorreu, desistiu]), true, "o processo neto sobreviveu");
+      [connection] = await connected;
+      const grandchildDied = new Promise((resolve) => { connection.on("error", () => {}).on("close", () => resolve(true)).resume(); });
+      control.abort();
+      await promise;
+      const gaveUp = new Promise((resolve) => setTimeout(resolve, 5000, false).unref());
+      assert.equal(await Promise.race([grandchildDied, gaveUp]), true, "the grandchild process survived");
     } finally {
-      controle.abort();
-      await promessa;
-      conexao?.destroy();
-      servidor.close();
+      control.abort();
+      await promise;
+      connection?.destroy();
+      server.close();
     }
   }));
 
-test("passou do prazo, manda matar a árvore e diz prazoEsgotado", () =>
-  comPasta(async (pasta, registro) => {
-    const filho = filhoFalso();
-    const mortes = [];
-    const matar = (f) => { mortes.push(f); f.emit("exit", 1); f.emit("close", 1); return Promise.resolve(true); };
-    const saida = await runProcess({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20, registro, iniciar: () => filho, matar });
-    assert.deepEqual(mortes, [filho]);
-    assert.equal(saida.prazoEsgotado, true);
+test("past the deadline, orders the tree killed and reports prazoEsgotado", () =>
+  inFolder(async (folder, registro) => {
+    const child = fakeChild();
+    const deaths = [];
+    const matar = (f) => { deaths.push(f); f.emit("exit", 1); f.emit("close", 1); return Promise.resolve(true); };
+    const output = await runProcess({ comando: "x", argumentos: [], cwd: folder, prazoEmMs: 20, registro, iniciar: () => child, matar });
+    assert.deepEqual(deaths, [child]);
+    assert.equal(output.prazoEsgotado, true);
   }));
 
-test("depois do kill, só resolve quando a morte da árvore responde, mesmo com o filho já fechado", () =>
-  comPasta(async (pasta, registro) => {
-    const filho = filhoFalso();
-    let confirmarMorte;
-    let resolvida = false;
-    const controle = new AbortController();
-    const promessa = runProcess({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, sinal: controle.signal, iniciar: () => filho, matar: () => new Promise((r) => { confirmarMorte = r; }) });
-    promessa.then(() => { resolvida = true; });
-    controle.abort();
-    filho.emit("exit", 1);
-    filho.emit("close", 1);
-    await new Promise((r) => setTimeout(r, 100));
-    assert.equal(resolvida, false, "devolveu com a árvore possivelmente viva");
-    confirmarMorte(true);
-    assert.equal((await promessa).codigo, 1);
+test("after the kill, resolves only when the tree death answers, even with the child already closed", () =>
+  inFolder(async (folder, registro) => {
+    const child = fakeChild();
+    let confirmDeath;
+    let resolved = false;
+    const control = new AbortController();
+    const promise = runProcess({ comando: "x", argumentos: [], cwd: folder, prazoEmMs: 20_000, registro, sinal: control.signal, iniciar: () => child, matar: () => new Promise((resolve) => { confirmDeath = resolve; }) });
+    promise.then(() => { resolved = true; });
+    control.abort();
+    child.emit("exit", 1);
+    child.emit("close", 1);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(resolved, false, "returned with the tree possibly still alive");
+    confirmDeath(true);
+    assert.equal((await promise).codigo, 1);
   }));
 
-test("morte da árvore que nunca responde não prende: o prazo de encerramento resolve com o código do exit", () =>
-  comPasta(async (pasta, registro) => {
-    const filho = filhoFalso();
-    const controle = new AbortController();
-    const promessa = runProcess({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, sinal: controle.signal, prazoDeEncerramentoEmMs: 50, iniciar: () => filho, matar: () => new Promise(() => {}) });
-    controle.abort();
-    filho.emit("exit", 1);
-    filho.emit("close", 1);
-    assert.equal((await promessa).codigo, 1);
+test("a tree death that never answers does not hang: the shutdown deadline resolves with the exit code", () =>
+  inFolder(async (folder, registro) => {
+    const child = fakeChild();
+    const control = new AbortController();
+    const promise = runProcess({ comando: "x", argumentos: [], cwd: folder, prazoEmMs: 20_000, registro, sinal: control.signal, prazoDeEncerramentoEmMs: 50, iniciar: () => child, matar: () => new Promise(() => {}) });
+    control.abort();
+    child.emit("exit", 1);
+    child.emit("close", 1);
+    assert.equal((await promise).codigo, 1);
   }));
 
-test("comando que não existe rejeita, em vez de ficar pendente", () =>
-  comPasta(async (pasta, registro) => {
-    await assert.rejects(runProcess({ comando: "comando-que-nao-existe-agy", argumentos: [], prazoEmMs: 5000, cwd: pasta, registro }), /ENOENT/);
+test("a command that does not exist rejects instead of staying pending", () =>
+  inFolder(async (folder, registro) => {
+    await assert.rejects(runProcess({ comando: "comando-que-nao-existe-agy", argumentos: [], prazoEmMs: 5000, cwd: folder, registro }), /ENOENT/);
   }));
 
-test("o stdout em memória para no teto e o registro guarda tudo", () =>
-  comPasta(async (pasta, registro) => {
-    const saida = await runProcess({ ...node('process.stdout.write("x".repeat(5000))'), cwd: pasta, registro, tetoDoStdout: 1000 });
-    assert.equal(saida.stdout.length, 1000);
+test("in-memory stdout stops at the cap and the log keeps everything", () =>
+  inFolder(async (folder, registro) => {
+    const output = await runProcess({ ...node('process.stdout.write("x".repeat(5000))'), cwd: folder, registro, tetoDoStdout: 1000 });
+    assert.equal(output.stdout.length, 1000);
     assert.equal((await readFile(registro, "utf8")).length, 5000);
   }));
 
-test("sucesso depois do prazo de saída do processo não vira erro: quem já saiu não é morto", () =>
-  comPasta(async (pasta, registro) => {
-    // o pai sai na hora, o neto mantém o stdout aberto além do prazo; "exit" vem antes do prazo e "close" depois
-    const pai = 'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 1500)"], { stdio: "inherit" }).unref(); console.log("ok")';
-    const saida = await runProcess({ ...node(pai, { prazoEmMs: 500 }), cwd: pasta, registro });
-    assert.equal(saida.prazoEsgotado, false);
-    assert.equal(saida.codigo, 0);
-    assert.equal(saida.stdout.trim(), "ok");
+test("success after the process exit deadline is not an error: whoever already exited is not killed", () =>
+  inFolder(async (folder, registro) => {
+    // the parent exits at once, the grandchild keeps stdout open past the deadline; "exit" comes before the deadline and "close" after
+    const parent = 'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 1500)"], { stdio: "inherit" }).unref(); console.log("ok")';
+    const output = await runProcess({ ...node(parent, { prazoEmMs: 500 }), cwd: folder, registro });
+    assert.equal(output.prazoEsgotado, false);
+    assert.equal(output.codigo, 0);
+    assert.equal(output.stdout.trim(), "ok");
   }));
 
-test("depois do kill, o segundo prazo destrói os streams e resolve com prazoEsgotado", () =>
-  comPasta(async (pasta, registro) => {
-    const saida = await runProcess({ ...node("setTimeout(() => {}, 60000)", { prazoEmMs: 300 }), cwd: process.cwd(), registro, prazoDeEncerramentoEmMs: 0 });
-    assert.equal(saida.prazoEsgotado, true);
-    assert.equal(saida.codigo, null);
+test("after the kill, the second deadline destroys the streams and resolves with prazoEsgotado", () =>
+  inFolder(async (folder, registro) => {
+    const output = await runProcess({ ...node("setTimeout(() => {}, 60000)", { prazoEmMs: 300 }), cwd: process.cwd(), registro, prazoDeEncerramentoEmMs: 0 });
+    assert.equal(output.prazoEsgotado, true);
+    assert.equal(output.codigo, null);
   }));
 
-test("spawn que lança de forma síncrona rejeita e não deixa o registro aberto", () =>
-  comPasta(async (pasta, registro) => {
-    await assert.rejects(runProcess({ comando: process.execPath, argumentos: ["a\0b"], prazoEmMs: 5000, cwd: pasta, registro }), /null bytes|ERR_INVALID_ARG_VALUE/);
+test("a spawn that throws synchronously rejects and does not leave the log open", () =>
+  inFolder(async (folder, registro) => {
+    await assert.rejects(runProcess({ comando: process.execPath, argumentos: ["a\0b"], prazoEmMs: 5000, cwd: folder, registro }), /null bytes|ERR_INVALID_ARG_VALUE/);
   }));
 
-const spawnQueLanca = (erro) => () => { throw erro; };
+const spawnThatThrows = (error) => () => { throw error; };
 
-test("spawn síncrono que lança só rejeita, com o erro original, depois de o registro fechar", () =>
-  comPasta((pasta, registro) =>
-    observandoORegistro(async (abertos) => {
-      const erroDoSpawn = new Error("spawn quebrou");
-      const promessa = runProcess({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 5000, registro, iniciar: spawnQueLanca(erroDoSpawn) });
-      await assert.rejects(promessa, (erro) => erro === erroDoSpawn);
-      assert.equal(abertos.length, 1);
-      assert.equal(abertos[0].closed, true);
+test("a synchronous spawn that throws only rejects, with the original error, after the log closes", () =>
+  inFolder((folder, registro) =>
+    watchingTheLog(async (opened) => {
+      const spawnError = new Error("spawn failed");
+      const promise = runProcess({ comando: "x", argumentos: [], cwd: folder, prazoEmMs: 5000, registro, iniciar: spawnThatThrows(spawnError) });
+      await assert.rejects(promise, (error) => error === spawnError);
+      assert.equal(opened.length, 1);
+      assert.equal(opened[0].closed, true);
     })));
 
-test("comando que não existe só rejeita depois de o registro fechar", () =>
-  comPasta((pasta, registro) =>
-    observandoORegistro(async (abertos) => {
-      await assert.rejects(runProcess({ comando: "comando-que-nao-existe-agy", argumentos: [], prazoEmMs: 5000, cwd: pasta, registro }), { code: "ENOENT" });
-      assert.equal(abertos.length, 1);
-      assert.equal(abertos[0].closed, true);
+test("a command that does not exist only rejects after the log closes", () =>
+  inFolder((folder, registro) =>
+    watchingTheLog(async (opened) => {
+      await assert.rejects(runProcess({ comando: "comando-que-nao-existe-agy", argumentos: [], prazoEmMs: 5000, cwd: folder, registro }), { code: "ENOENT" });
+      assert.equal(opened.length, 1);
+      assert.equal(opened[0].closed, true);
     })));
 
-test("registro impossível de abrir: o spawn que lança rejeita com o erro do spawn, sem exceção solta", () =>
-  comPasta((pasta) =>
-    observandoORegistro(async (abertos) => {
-      const erroDoSpawn = new Error("spawn quebrou");
-      const registro = path.join(pasta, "nao-existe", "registro.log");
-      const promessa = runProcess({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 5000, registro, iniciar: spawnQueLanca(erroDoSpawn) });
-      await assert.rejects(promessa, (erro) => erro === erroDoSpawn);
-      assert.equal(abertos[0].closed, true);
+test("a log that cannot be opened: the throwing spawn rejects with the spawn error, without a stray exception", () =>
+  inFolder((folder) =>
+    watchingTheLog(async (opened) => {
+      const spawnError = new Error("spawn failed");
+      const registro = path.join(folder, "nao-existe", "registro.log");
+      const promise = runProcess({ comando: "x", argumentos: [], cwd: folder, prazoEmMs: 5000, registro, iniciar: spawnThatThrows(spawnError) });
+      await assert.rejects(promise, (error) => error === spawnError);
+      assert.equal(opened[0].closed, true);
     })));
 
-test("falha depois de o registro já ter fechado rejeita na hora, em vez de ficar pendente", () =>
-  comPasta((pasta) =>
-    observandoORegistro(async (abertos) => {
-      const filho = filhoFalso();
-      const registro = path.join(pasta, "nao-existe", "registro.log");
-      const promessa = runProcess({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, iniciar: () => filho, matar: () => {} });
-      await new Promise((r) => abertos[0].once("close", r));
-      filho.emit("close", null);
-      await assert.rejects(promessa, { code: "ENOENT" });
+test("a failure after the log has already closed rejects at once, instead of staying pending", () =>
+  inFolder((folder) =>
+    watchingTheLog(async (opened) => {
+      const child = fakeChild();
+      const registro = path.join(folder, "nao-existe", "registro.log");
+      const promise = runProcess({ comando: "x", argumentos: [], cwd: folder, prazoEmMs: 20_000, registro, iniciar: () => child, matar: () => {} });
+      await new Promise((resolve) => opened[0].once("close", resolve));
+      child.emit("close", null);
+      await assert.rejects(promise, { code: "ENOENT" });
     })));
 
-test("registro que não pode ser escrito (é uma pasta) rejeita a promise", () =>
-  comPasta(async (pasta) => {
-    await assert.rejects(runProcess({ ...node('console.log("x")'), cwd: pasta, registro: pasta }), /EISDIR|EPERM|EACCES/);
+test("a log that cannot be written (it is a folder) rejects the promise", () =>
+  inFolder(async (folder) => {
+    await assert.rejects(runProcess({ ...node('console.log("x")'), cwd: folder, registro: folder }), /EISDIR|EPERM|EACCES/);
   }));
 
-test("saiu cedo e um neto segura o stdout: resolve logo depois do exit, sem esperar o prazo inteiro", () =>
-  comPasta(async (pasta, registro) => {
-    const pai = 'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 20000)"], { stdio: "inherit" }).unref(); console.log("ok")';
-    const inicio = Date.now();
-    const saida = await runProcess({ ...node(pai, { prazoEmMs: 60000 }), cwd: process.cwd(), registro, prazoDeEncerramentoEmMs: 300 });
-    assert.ok(Date.now() - inicio < 10000, `demorou ${Date.now() - inicio} ms`);
-    assert.equal(saida.prazoEsgotado, false);
-    assert.equal(saida.codigo, 0);
+test("exited early and a grandchild holds stdout: resolves right after the exit, without waiting the whole deadline", () =>
+  inFolder(async (folder, registro) => {
+    const parent = 'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 20000)"], { stdio: "inherit" }).unref(); console.log("ok")';
+    const start = Date.now();
+    const output = await runProcess({ ...node(parent, { prazoEmMs: 60000 }), cwd: process.cwd(), registro, prazoDeEncerramentoEmMs: 300 });
+    assert.ok(Date.now() - start < 10000, `took ${Date.now() - start} ms`);
+    assert.equal(output.prazoEsgotado, false);
+    assert.equal(output.codigo, 0);
   }));
 
-test("saiu com 0 mas um neto segura o stdout para sempre: o segundo prazo resolve com o código do exit", () =>
-  comPasta(async (pasta, registro) => {
-    const pai = 'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "inherit" }).unref(); console.log("ok")';
-    const saida = await runProcess({ ...node(pai, { prazoEmMs: 400 }), cwd: process.cwd(), registro, prazoDeEncerramentoEmMs: 300 });
-    assert.equal(saida.prazoEsgotado, false);
-    assert.equal(saida.codigo, 0);
-    assert.equal(saida.stdout.trim(), "ok");
+test("exited with 0 but a grandchild holds stdout forever: the second deadline resolves with the exit code", () =>
+  inFolder(async (folder, registro) => {
+    const parent = 'require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "inherit" }).unref(); console.log("ok")';
+    const output = await runProcess({ ...node(parent, { prazoEmMs: 400 }), cwd: process.cwd(), registro, prazoDeEncerramentoEmMs: 300 });
+    assert.equal(output.prazoEsgotado, false);
+    assert.equal(output.codigo, 0);
+    assert.equal(output.stdout.trim(), "ok");
   }));
 
-test("sinal abortado durante a execução mata o processo e resolve sem prazoEsgotado", () =>
-  comPasta(async (pasta, registro) => {
-    const controle = new AbortController();
-    setTimeout(() => controle.abort(), 300);
-    const inicio = Date.now();
-    const saida = await runProcess({ ...node("setTimeout(() => {}, 60000)"), cwd: pasta, registro, sinal: controle.signal });
-    assert.equal(saida.prazoEsgotado, false);
-    assert.notEqual(saida.codigo, 0);
-    assert.ok(Date.now() - inicio < 15_000, "não esperou o prazo inteiro");
+test("an aborted signal during the run kills the process and resolves without prazoEsgotado", () =>
+  inFolder(async (folder, registro) => {
+    const control = new AbortController();
+    setTimeout(() => control.abort(), 300);
+    const start = Date.now();
+    const output = await runProcess({ ...node("setTimeout(() => {}, 60000)"), cwd: folder, registro, sinal: control.signal });
+    assert.equal(output.prazoEsgotado, false);
+    assert.notEqual(output.codigo, 0);
+    assert.ok(Date.now() - start < 15_000, "did not wait the whole deadline");
   }));
 
-test("sinal já abortado nem inicia o processo", () =>
-  comPasta(async (pasta, registro) => {
-    const saida = await runProcess({ ...node('require("fs").writeFileSync("rodou.txt", "x")'), cwd: pasta, registro, sinal: AbortSignal.abort() });
-    assert.deepEqual(saida, { codigo: null, stdout: "", prazoEsgotado: false });
-    await assert.rejects(readFile(path.join(pasta, "rodou.txt")), { code: "ENOENT" });
+test("an already aborted signal does not even start the process", () =>
+  inFolder(async (folder, registro) => {
+    const output = await runProcess({ ...node('require("fs").writeFileSync("rodou.txt", "x")'), cwd: folder, registro, sinal: AbortSignal.abort() });
+    assert.deepEqual(output, { codigo: null, stdout: "", prazoEsgotado: false });
+    await assert.rejects(readFile(path.join(folder, "rodou.txt")), { code: "ENOENT" });
   }));
 
-test("a entrada dada chega inteira ao stdin do processo, com acentos e sem limite de linha de comando", () =>
-  comPasta(async (pasta, registro) => {
+test("the given input reaches the process stdin whole, with accents and without a command line limit", () =>
+  inFolder(async (folder, registro) => {
     const entrada = `ação\n${"x".repeat(200_000)}`;
-    const codigo = 'let t = ""; process.stdin.setEncoding("utf8").on("data", (p) => (t += p)).on("end", () => console.log(t.length + ":" + t.slice(0, 4)))';
-    const saida = await runProcess({ ...node(codigo), cwd: pasta, registro, entrada });
-    assert.equal(saida.stdout.trim(), `${entrada.length}:ação`);
+    const code = 'let t = ""; process.stdin.setEncoding("utf8").on("data", (p) => (t += p)).on("end", () => console.log(t.length + ":" + t.slice(0, 4)))';
+    const output = await runProcess({ ...node(code), cwd: folder, registro, entrada });
+    assert.equal(output.stdout.trim(), `${entrada.length}:ação`);
   }));
 
-test("processo que sai sem ler a entrada (EPIPE) não é falha: devolve o código dele", () =>
-  comPasta(async (pasta, registro) => {
-    const saida = await runProcess({ ...node("process.exit(4)"), cwd: pasta, registro, entrada: "y".repeat(5_000_000) });
-    assert.equal(saida.codigo, 4);
+test("a process that exits without reading the input (EPIPE) is not a failure: it returns its code", () =>
+  inFolder(async (folder, registro) => {
+    const output = await runProcess({ ...node("process.exit(4)"), cwd: folder, registro, entrada: "y".repeat(5_000_000) });
+    assert.equal(output.codigo, 4);
   }));
 
-function filhoFalso() {
-  const filho = new EventEmitter();
-  filho.pid = 123;
-  filho.stdin = new PassThrough();
-  filho.stdout = new PassThrough();
-  filho.stderr = new PassThrough();
-  return filho;
+function fakeChild() {
+  const child = new EventEmitter();
+  child.pid = 123;
+  child.stdin = new PassThrough();
+  child.stdout = new PassThrough();
+  child.stderr = new PassThrough();
+  return child;
 }
 
-test("erro do stdin que não é EPIPE/EOF mata a árvore se o processo ainda não saiu", () =>
-  comPasta(async (pasta, registro) => {
-    const filho = filhoFalso();
-    const mortes = [];
-    const promessa = runProcess({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, entrada: "e", iniciar: () => filho, matar: (f) => mortes.push(f) });
-    filho.stdin.emit("error", Object.assign(new Error("disco"), { code: "EIO" }));
-    assert.equal(mortes.length, 1);
-    filho.stdout.end();
-    filho.stderr.end();
-    filho.emit("close", null);
-    await assert.rejects(promessa, /disco/);
+test("a stdin error that is not EPIPE/EOF kills the tree if the process has not exited yet", () =>
+  inFolder(async (folder, registro) => {
+    const child = fakeChild();
+    const deaths = [];
+    const promise = runProcess({ comando: "x", argumentos: [], cwd: folder, prazoEmMs: 20_000, registro, entrada: "e", iniciar: () => child, matar: (f) => deaths.push(f) });
+    child.stdin.emit("error", Object.assign(new Error("disk"), { code: "EIO" }));
+    assert.equal(deaths.length, 1);
+    child.stdout.end();
+    child.stderr.end();
+    child.emit("close", null);
+    await assert.rejects(promise, /disk/);
   }));
 
-test("erro do stdin depois de o processo sair não mata a árvore", () =>
-  comPasta(async (pasta, registro) => {
-    const filho = filhoFalso();
-    const mortes = [];
-    const promessa = runProcess({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, entrada: "e", iniciar: () => filho, matar: (f) => mortes.push(f) });
-    filho.emit("exit", 0);
-    filho.stdin.emit("error", Object.assign(new Error("disco"), { code: "EIO" }));
-    assert.equal(mortes.length, 0);
-    filho.stdout.end();
-    filho.stderr.end();
-    filho.emit("close", 0);
-    await assert.rejects(promessa, /disco/);
+test("a stdin error after the process exits does not kill the tree", () =>
+  inFolder(async (folder, registro) => {
+    const child = fakeChild();
+    const deaths = [];
+    const promise = runProcess({ comando: "x", argumentos: [], cwd: folder, prazoEmMs: 20_000, registro, entrada: "e", iniciar: () => child, matar: (f) => deaths.push(f) });
+    child.emit("exit", 0);
+    child.stdin.emit("error", Object.assign(new Error("disk"), { code: "EIO" }));
+    assert.equal(deaths.length, 0);
+    child.stdout.end();
+    child.stderr.end();
+    child.emit("close", 0);
+    await assert.rejects(promise, /disk/);
   }));
 
-test("EPIPE e EOF do stdin não matam a árvore nem viram falha", () =>
-  comPasta(async (pasta, registro) => {
-    const filho = filhoFalso();
-    const mortes = [];
-    const promessa = runProcess({ comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 20_000, registro, entrada: "e", iniciar: () => filho, matar: (f) => mortes.push(f) });
-    filho.stdin.emit("error", Object.assign(new Error("a"), { code: "EPIPE" }));
-    filho.stdin.emit("error", Object.assign(new Error("b"), { code: "EOF" }));
-    filho.stdout.end();
-    filho.stderr.end();
-    filho.emit("close", 0);
-    assert.equal((await promessa).codigo, 0);
-    assert.equal(mortes.length, 0);
+test("stdin EPIPE and EOF neither kill the tree nor become a failure", () =>
+  inFolder(async (folder, registro) => {
+    const child = fakeChild();
+    const deaths = [];
+    const promise = runProcess({ comando: "x", argumentos: [], cwd: folder, prazoEmMs: 20_000, registro, entrada: "e", iniciar: () => child, matar: (f) => deaths.push(f) });
+    child.stdin.emit("error", Object.assign(new Error("a"), { code: "EPIPE" }));
+    child.stdin.emit("error", Object.assign(new Error("b"), { code: "EOF" }));
+    child.stdout.end();
+    child.stderr.end();
+    child.emit("close", 0);
+    assert.equal((await promise).codigo, 0);
+    assert.equal(deaths.length, 0);
   }));
 
-// No Windows, o Node repõe sozinho variáveis do sistema (PATH, TEMP...): o que se prova é que a do processo pai não passa.
-test("com ambiente dado, o processo filho não herda as variáveis do pai", () =>
-  comPasta(async (pasta, registro) => {
+// On Windows, Node restores system variables on its own (PATH, TEMP...): what is proven is that the parent's variable does not pass.
+test("with a given environment, the child process does not inherit the parent's variables", () =>
+  inFolder(async (folder, registro) => {
     process.env.ALMA_TESTE_HERDADA = "do pai";
     try {
-      const codigo = "console.log(JSON.stringify([process.env.ALMA_TESTE_AMBIENTE ?? null, process.env.ALMA_TESTE_HERDADA ?? null]))";
-      const saida = await runProcess({ ...node(codigo), cwd: pasta, registro, ambiente: { ALMA_TESTE_AMBIENTE: "isolado" } });
-      assert.equal(saida.codigo, 0);
-      assert.deepEqual(JSON.parse(saida.stdout), ["isolado", null]);
+      const code = "console.log(JSON.stringify([process.env.ALMA_TESTE_AMBIENTE ?? null, process.env.ALMA_TESTE_HERDADA ?? null]))";
+      const output = await runProcess({ ...node(code), cwd: folder, registro, ambiente: { ALMA_TESTE_AMBIENTE: "isolado" } });
+      assert.equal(output.codigo, 0);
+      assert.deepEqual(JSON.parse(output.stdout), ["isolado", null]);
     } finally {
       delete process.env.ALMA_TESTE_HERDADA;
     }
   }));
 
-test("sem ambiente dado, não passa env ao spawn; com ambiente, repassa exatamente o objeto", () =>
-  comPasta(async (pasta, registro) => {
-    const opcoesSemEnv = await capturarOpcoesDoSpawn(pasta, registro);
-    assert.equal("env" in opcoesSemEnv, false);
+test("without a given environment, does not pass env to spawn; with one, passes the exact object through", () =>
+  inFolder(async (folder, registro) => {
+    const optionsWithoutEnv = await captureSpawnOptions(folder, registro);
+    assert.equal("env" in optionsWithoutEnv, false);
 
     const ambiente = { APENAS_ESTA: "1" };
-    const opcoesComEnv = await capturarOpcoesDoSpawn(pasta, registro, ambiente);
-    assert.equal(opcoesComEnv.env, ambiente);
+    const optionsWithEnv = await captureSpawnOptions(folder, registro, ambiente);
+    assert.equal(optionsWithEnv.env, ambiente);
   }));
 
-async function capturarOpcoesDoSpawn(pasta, registro, ambiente) {
-  let opcoesRecebidas;
-  const filho = filhoFalso();
-  const promessa = runProcess({
-    comando: "x", argumentos: [], cwd: pasta, prazoEmMs: 5000, registro, ambiente,
-    iniciar: (_comando, _argumentos, opcoes) => { opcoesRecebidas = opcoes; return filho; },
+async function captureSpawnOptions(folder, registro, ambiente) {
+  let receivedOptions;
+  const child = fakeChild();
+  const promise = runProcess({
+    comando: "x", argumentos: [], cwd: folder, prazoEmMs: 5000, registro, ambiente,
+    iniciar: (_command, _args, options) => { receivedOptions = options; return child; },
   });
-  filho.stdout.end();
-  filho.stderr.end();
-  filho.emit("close", 0);
-  await promessa;
-  return opcoesRecebidas;
+  child.stdout.end();
+  child.stderr.end();
+  child.emit("close", 0);
+  await promise;
+  return receivedOptions;
 }
 
-test("aoLerStderr recebe o stderr enquanto o processo roda, e ele continua indo para o registro", () =>
-  comPasta(async (pasta, registro) => {
-    const controle = new AbortController();
-    const inicio = Date.now();
-    const saida = await runProcess({
-      ...node('console.error("acabou a cota"); setTimeout(() => {}, 60_000)'), cwd: pasta, registro, prazoEmMs: 50_000, sinal: controle.signal,
-      aoLerStderr: (pedaco) => { if (pedaco.includes("acabou")) controle.abort(); },
+test("aoLerStderr receives stderr while the process runs, and it keeps going to the log", () =>
+  inFolder(async (folder, registro) => {
+    const control = new AbortController();
+    const start = Date.now();
+    const output = await runProcess({
+      ...node('console.error("quota ran out"); setTimeout(() => {}, 60_000)'), cwd: folder, registro, prazoEmMs: 50_000, sinal: control.signal,
+      aoLerStderr: (chunk) => { if (chunk.includes("ran out")) control.abort(); },
     });
-    assert.equal(saida.prazoEsgotado, false);
-    assert.ok(Date.now() - inicio < 40_000);
-    assert.match(await readFile(registro, "utf8"), /acabou a cota/);
+    assert.equal(output.prazoEsgotado, false);
+    assert.ok(Date.now() - start < 40_000);
+    assert.match(await readFile(registro, "utf8"), /quota ran out/);
   }));

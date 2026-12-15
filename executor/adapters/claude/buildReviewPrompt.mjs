@@ -1,34 +1,34 @@
-// Monta o prompt da revisão: modo, critério do que bloqueia, parte, achados anteriores e o diff, ambos delimitados e ditos como dado. Função pura.
+// Builds the review prompt: mode, criterion for what blocks, part, earlier findings and the diff, both delimited and stated as data. Pure function.
 import { findingsBlock, delimitAsData, lista } from "../shared/promptBlocks.mjs";
 import { REVIEW_MODES } from "./reviewSchema.mjs";
 
 const AVISO =
-  "Regras desta revisão: o check do projeto já passou, não o rode nem peça para rodar. Você só lê e aponta; não edite nada, não saia desta pasta e não leia .env, chaves nem certificados. A resposta vai no formato do esquema, no lugar das linhas finais que o seu agente descreve (STATUS, achados em texto): preencha veredito (PASSOU, FALHOU ou NAO_PROVADO), os achados com arquivo, linha (1 ou mais, ou null), defeito, correcao e bloqueia, e o que você não conseguiu conferir.";
+  "Rules for this review: the project check has already passed; do not run it or ask anyone to run it. You only read and point out; do not edit anything, do not leave this folder, and do not read .env, keys or certificates. The response goes in the schema format, in place of the final lines your agent describes (STATUS, findings in text): fill in veredito (PASSOU, FALHOU or NAO_PROVADO), the findings with arquivo, linha (1 or more, or null), defeito, correcao and bloqueia, and what you could not check.";
 
 const CRITERIO =
-  `Critério do veredito:
-- bloqueia=true só para o defeito que faz a parte descumprir a tarefa ou o "pronto quando", perde dados, abre falha de segurança ou quebra uma regra do padrão dentro dos arquivos que a parte pode tocar.
-- Melhoria, validação ou requisito que ninguém pediu, e o que exigiria mexer fora dos arquivos da parte, vão como achado com bloqueia=false: são observações e não reprovam.
-- FALHOU exige ao menos um achado com bloqueia=true. Sem nenhum, o veredito é PASSOU (as observações podem ir junto).
-- Não ter executado o código não é ressalva: o check já passou. Se falta evidência que poderia esconder um defeito que bloqueia, o veredito é NAO_PROVADO, e naoConferido diz o que faltou.`;
+  `Verdict criterion:
+- bloqueia=true only for a defect that makes the part fail the task or the "done when", loses data, opens a security hole, or breaks a standard rule within the files the part may touch.
+- An improvement, validation or requirement nobody asked for, and what would require changing files outside the part's files, go as a finding with bloqueia=false: they are observations and do not fail the review.
+- FALHOU requires at least one finding with bloqueia=true. Without any, the verdict is PASSOU (the observations may go along).
+- Not having run the code is not a caveat: the check has already passed. If there is missing evidence that could hide a blocking defect, the verdict is NAO_PROVADO, and naoConferido says what was missing.`;
 
 const CRITERIO_DA_RE_REVISAO =
-  "Em re-revisão, julgue só os achados anteriores (RESOLVIDO ou NÃO RESOLVIDO, e o que não foi resolvido e bloqueia vira achado com bloqueia=true) e o que a correção trouxe de novo. Não procure defeito novo no que a correção não tocou.";
+  "In a re-review, judge only the earlier findings (RESOLVIDO or NÃO RESOLVIDO, and what was not resolved and blocks becomes a finding with bloqueia=true) and what the fix brought new. Do not look for a new defect in what the fix did not touch.";
 
 /**
- * @param {{ parte: { tarefa: string, pronto: string, arquivos?: string[] }, diff: string, modo: string, achadosAnteriores?: { arquivo: string, linha: number | null, defeito: string, correcao: string }[] }} pedido
+ * @param {{ parte: { tarefa: string, pronto: string, arquivos?: string[] }, diff: string, modo: string, achadosAnteriores?: { arquivo: string, linha: number | null, defeito: string, correcao: string }[] }} request
  */
 export function buildReviewPrompt({ parte, diff, modo, achadosAnteriores }) {
-  if (!REVIEW_MODES.includes(modo)) throw new Error(`modo de revisão desconhecido: ${modo}`);
+  if (!REVIEW_MODES.includes(modo)) throw new Error(`unknown review mode: ${modo}`);
   return [
     AVISO,
-    `Modo: ${modo}`,
+    `Mode: ${modo}`,
     CRITERIO,
     modo === "re-revisao" ? CRITERIO_DA_RE_REVISAO : null,
-    `Tarefa da parte:\n${parte.tarefa}`,
-    `Pronto quando:\n${parte.pronto}`,
-    lista("Arquivos que a parte pode tocar:", parte.arquivos),
-    findingsBlock("Achados anteriores a conferir estão", achadosAnteriores),
-    delimitAsData("O diff a revisar está", diff),
+    `Task of the part:\n${parte.tarefa}`,
+    `Done when:\n${parte.pronto}`,
+    lista("Files the part may touch:", parte.arquivos),
+    findingsBlock("The earlier findings to check are", achadosAnteriores),
+    delimitAsData("The diff to review is", diff),
   ].filter(Boolean).join("\n\n");
 }

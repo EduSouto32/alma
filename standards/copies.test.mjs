@@ -6,77 +6,77 @@ import { after, test } from "node:test";
 import { buildCopy } from "./content.mjs";
 import { syncCopies } from "./copies.mjs";
 
-const raiz = mkdtempSync(join(tmpdir(), "soul-agents-copias-"));
-after(() => rmSync(raiz, { recursive: true, force: true }));
+const root = mkdtempSync(join(tmpdir(), "soul-agents-copias-"));
+after(() => rmSync(root, { recursive: true, force: true }));
 
-const FONTE = `# CLAUDE.md\n\n## Quem eu sou\n\n${"Padrão world-class em todas as camadas. ".repeat(10)}\n`;
-const AGORA = new Date("2026-12-09T15:30:12Z");
+const SOURCE = `# CLAUDE.md\n\n## Who I am\n\n${"Standard world-class in every layer. ".repeat(10)}\n`;
+const NOW = new Date("2026-12-09T15:30:12Z");
 
-function agente(nome, conteudo = null) {
-  const pasta = join(raiz, nome);
-  mkdirSync(pasta);
-  if (conteudo !== null) writeFileSync(join(pasta, "AGENTS.md"), conteudo);
-  return { agente: nome, pasta, arquivo: "AGENTS.md" };
+function agent(name, content = null) {
+  const folder = join(root, name);
+  mkdirSync(folder);
+  if (content !== null) writeFileSync(join(folder, "AGENTS.md"), content);
+  return { agente: name, pasta: folder, arquivo: "AGENTS.md" };
 }
 
-const ler = ({ pasta, arquivo }) => readFileSync(join(pasta, arquivo), "utf8");
-const backups = ({ pasta }) => readdirSync(pasta).filter((nome) => nome.includes(".antes-da-alma-"));
+const read = ({ pasta, arquivo }) => readFileSync(join(pasta, arquivo), "utf8");
+const backups = ({ pasta }) => readdirSync(pasta).filter((name) => name.includes(".before-soul-agents-"));
 
-test("agente instalado sem arquivo recebe a cópia; agente não instalado é ignorado", () => {
-  const instalado = agente("instalado");
-  const ausente = { agente: "ausente", pasta: join(raiz, "nao-existe"), arquivo: "AGENTS.md" };
-  const avisos = syncCopies([instalado, ausente], FONTE, AGORA);
-  assert.equal(ler(instalado), buildCopy(FONTE, "instalado"));
-  assert.equal(avisos.length, 1);
-  assert.ok(!existsSync(ausente.pasta));
+test("an installed agent without a file receives the copy; a non-installed agent is ignored", () => {
+  const installed = agent("instalado");
+  const missing = { agente: "ausente", pasta: join(root, "nao-existe"), arquivo: "AGENTS.md" };
+  const warnings = syncCopies([installed, missing], SOURCE, NOW);
+  assert.equal(read(installed), buildCopy(SOURCE, "instalado"));
+  assert.equal(warnings.length, 1);
+  assert.ok(!existsSync(missing.pasta));
 });
 
-test("uma cópia gerada é atualizada sem backup, e da segunda vez nada muda", () => {
-  const gerado = agente("gerado", buildCopy("versão antiga", "gerado"));
-  syncCopies([gerado], FONTE, AGORA);
-  assert.equal(ler(gerado), buildCopy(FONTE, "gerado"));
-  assert.deepEqual(backups(gerado), []);
-  assert.deepEqual(syncCopies([gerado], FONTE, AGORA), []);
+test("a generated copy is updated without a backup, and the second time nothing changes", () => {
+  const generated = agent("gerado", buildCopy("versão antiga", "gerado"));
+  syncCopies([generated], SOURCE, NOW);
+  assert.equal(read(generated), buildCopy(SOURCE, "gerado"));
+  assert.deepEqual(backups(generated), []);
+  assert.deepEqual(syncCopies([generated], SOURCE, NOW), []);
 });
 
-test("uma cópia manual antiga com um trecho acrescentado é atualizada, e o original fica num backup", () => {
-  const original = `${FONTE}\n## Só do Codex\n\nRegra que só existe aqui.\n`;
-  const manual = agente("manual", original);
-  const [aviso] = syncCopies([manual], FONTE, AGORA);
-  assert.equal(ler(manual), buildCopy(FONTE, "manual"));
-  assert.deepEqual(backups(manual), ["AGENTS.md.antes-da-alma-2026-12-09-153012"]);
+test("an old manual copy with an added passage is updated, and the original stays in a backup", () => {
+  const original = `${SOURCE}\n## Only in Codex\n\nRule that exists only here.\n`;
+  const manual = agent("manual", original);
+  const [warning] = syncCopies([manual], SOURCE, NOW);
+  assert.equal(read(manual), buildCopy(SOURCE, "manual"));
+  assert.deepEqual(backups(manual), ["AGENTS.md.before-soul-agents-2026-12-09-153012"]);
   assert.equal(readFileSync(join(manual.pasta, backups(manual)[0]), "utf8"), original);
-  assert.ok(aviso.includes("antes-da-alma"), "o aviso diz onde ficou o backup");
+  assert.ok(warning.includes("before-soul-agents"), "the warning says where the backup went");
 });
 
-test("um arquivo escrito à mão com outro conteúdo fica intacto", () => {
-  const pessoal = agente("pessoal", "# Minhas regras\n\nUse tabs.\n");
-  const [aviso] = syncCopies([pessoal], FONTE, AGORA);
-  assert.equal(ler(pessoal), "# Minhas regras\n\nUse tabs.\n");
-  assert.ok(aviso.includes("escrito à mão"));
+test("a file written by hand with other content stays intact", () => {
+  const personal = agent("pessoal", "# Minhas regras\n\nUse tabs.\n");
+  const [warning] = syncCopies([personal], SOURCE, NOW);
+  assert.equal(read(personal), "# Minhas regras\n\nUse tabs.\n");
+  assert.ok(warning.includes("written by hand"));
 });
 
-test("a falha num agente vira aviso e não impede os seguintes", () => {
-  const quebrado = agente("quebrado");
-  mkdirSync(join(quebrado.pasta, "AGENTS.md")); // uma pasta no lugar do arquivo: a leitura falha
-  const seguinte = agente("seguinte");
-  const avisos = syncCopies([quebrado, seguinte], FONTE, AGORA);
-  assert.ok(avisos[0].startsWith("quebrado: falhou"));
-  assert.equal(ler(seguinte), buildCopy(FONTE, "seguinte"));
+test("a failure in one agent becomes a warning and does not stop the next ones", () => {
+  const broken = agent("quebrado");
+  mkdirSync(join(broken.pasta, "AGENTS.md")); // a folder in the place of the file: the read fails
+  const next = agent("seguinte");
+  const warnings = syncCopies([broken, next], SOURCE, NOW);
+  assert.ok(warnings[0].startsWith("quebrado: failed"));
+  assert.equal(read(next), buildCopy(SOURCE, "seguinte"));
 });
 
-test("uma cópia gerada que alguém editou depois é atualizada, mas a edição vai para um backup e o aviso diz isso", () => {
-  const editada = `${buildCopy("versão antiga", "editada")}\n## Regra que alguém escreveu na cópia\n`;
-  const destino = agente("editada", editada);
-  const [aviso] = syncCopies([destino], FONTE, AGORA);
-  assert.equal(ler(destino), buildCopy(FONTE, "editada"));
-  assert.equal(readFileSync(join(destino.pasta, backups(destino)[0]), "utf8"), editada);
-  assert.match(aviso, /editada à mão/);
+test("a generated copy that someone edited afterwards is updated, but the edit goes to a backup and the warning says so", () => {
+  const edited = `${buildCopy("versão antiga", "editada")}\n## Rule someone wrote in the copy\n`;
+  const target = agent("editada", edited);
+  const [warning] = syncCopies([target], SOURCE, NOW);
+  assert.equal(read(target), buildCopy(SOURCE, "editada"));
+  assert.equal(readFileSync(join(target.pasta, backups(target)[0]), "utf8"), edited);
+  assert.match(warning, /edited by hand/);
 });
 
-test("uma cópia de uma versão antiga da soulAgents (marca sem assinatura) é atualizada sem backup", () => {
-  const antiga = agente("marca-antiga", "<!-- padroes:gerado -->\nconteúdo antigo\n");
-  syncCopies([antiga], FONTE, AGORA);
-  assert.equal(ler(antiga), buildCopy(FONTE, "marca-antiga"));
-  assert.deepEqual(backups(antiga), []);
+test("a copy of an old version of soul-agents (legacy marker without a signature) is updated without a backup", () => {
+  const old = agent("marca-antiga", "<!-- padroes:gerado -->\nconteúdo antigo\n");
+  syncCopies([old], SOURCE, NOW);
+  assert.equal(read(old), buildCopy(SOURCE, "marca-antiga"));
+  assert.deepEqual(backups(old), []);
 });

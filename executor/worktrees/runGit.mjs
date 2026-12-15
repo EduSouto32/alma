@@ -1,37 +1,37 @@
-// Executa o git com execFile e argumentos em lista (nunca por shell), sem herdar GIT_DIR e afins, sem prompt e com prazo.
+// Runs git with execFile and arguments as a list (never through a shell), without inheriting GIT_DIR and the like, without prompts and with a deadline.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { GitError } from "./gitError.mjs";
 
-const executar = promisify(execFile);
+const execute = promisify(execFile);
 export const SHORT_TIMEOUT_MS = 60_000;
 export const LONG_TIMEOUT_MS = 600_000;
-const VARIAVEIS_QUE_REDIRECIONAM_O_GIT = [
+const GIT_REDIRECTING_VARIABLES = [
   "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
   "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
 ];
-// a identidade herdada passaria por cima do `-c user.name` dos commits da soulAgents
-const VARIAVEIS_DE_IDENTIDADE = [
+// an inherited identity would override the `-c user.name` of the soulAgents commits
+const IDENTITY_VARIABLES = [
   "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE",
   "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_COMMITTER_DATE",
 ];
 
-/** `comIdentidadeDoDono` mantém GIT_AUTHOR_* e GIT_COMMITTER_*: o commit na árvore do dono usa a identidade dele. */
+/** `comIdentidadeDoDono` keeps GIT_AUTHOR_* and GIT_COMMITTER_*: the commit in the owner's tree uses the owner's identity. */
 export function gitEnvironment({ comIdentidadeDoDono = false } = {}) {
-  const ambiente = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
-  for (const nome of VARIAVEIS_QUE_REDIRECIONAM_O_GIT) delete ambiente[nome];
-  if (!comIdentidadeDoDono) for (const nome of VARIAVEIS_DE_IDENTIDADE) delete ambiente[nome];
-  return ambiente;
+  const environment = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+  for (const name of GIT_REDIRECTING_VARIABLES) delete environment[name];
+  if (!comIdentidadeDoDono) for (const name of IDENTITY_VARIABLES) delete environment[name];
+  return environment;
 }
 
 /**
- * @param {string[]} argumentos
+ * @param {string[]} args
  * @param {{ cwd: string, prazoEmMs?: number }} opcoes
- * @returns {Promise<string>} a saída padrão
+ * @returns {Promise<string>} the standard output
  */
-export async function runGit(argumentos, { cwd, prazoEmMs = SHORT_TIMEOUT_MS }) {
+export async function runGit(args, { cwd, prazoEmMs = SHORT_TIMEOUT_MS }) {
   try {
-    const { stdout } = await executar("git", argumentos, {
+    const { stdout } = await execute("git", args, {
       cwd,
       env: gitEnvironment(),
       timeout: prazoEmMs,
@@ -39,8 +39,8 @@ export async function runGit(argumentos, { cwd, prazoEmMs = SHORT_TIMEOUT_MS }) 
       maxBuffer: 16 * 1024 * 1024,
     });
     return stdout;
-  } catch (erro) {
-    const detalhe = (erro.stderr ?? "").trim() || erro.message;
-    throw new GitError(`git ${argumentos.join(" ")} falhou em ${cwd}: ${detalhe}`, { cause: erro });
+  } catch (error) {
+    const detail = (error.stderr ?? "").trim() || error.message;
+    throw new GitError(`git ${args.join(" ")} failed in ${cwd}: ${detail}`, { cause: error });
   }
 }

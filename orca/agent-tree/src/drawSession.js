@@ -1,5 +1,5 @@
 /**
- * Desenho do bloco de uma sessão (cabeçalho, barra de proporção e lista de agentes).
+ * Draws a session block (header, ratio bar and agent list).
  */
 
 import { aiProportion, stateLabel } from "./treeDrawing.js";
@@ -12,43 +12,43 @@ import { sessionLabels, sessionCountText } from "./panelTexts.js";
 import { createAgentNode } from "./drawAgent.js";
 
 /**
- * Cria a barra de 2 px com a proporção Gemini/Claude de uma sessão.
+ * Creates the 2 px bar with a session's Gemini/Claude ratio.
  *
- * @param {Array<object>} agentes
+ * @param {Array<object>} agents
  * @returns {HTMLElement}
  */
-function criarBarraDeProporcao(agentes) {
-  const { gemini, claude } = aiProportion(agentes);
-  const porcentagemGemini = Math.max(0, Math.min(100, gemini * 100));
-  const porcentagemClaude = Math.max(0, Math.min(100, claude * 100));
+function createShareBar(agents) {
+  const { gemini, claude } = aiProportion(agents);
+  const geminiPercent = Math.max(0, Math.min(100, gemini * 100));
+  const claudePercent = Math.max(0, Math.min(100, claude * 100));
 
-  const barra = document.createElement("div");
-  barra.className = "sessao-proporcao";
-  barra.setAttribute("role", "img");
-  barra.setAttribute(
+  const bar = document.createElement("div");
+  bar.className = "sessao-proporcao";
+  bar.setAttribute("role", "img");
+  bar.setAttribute(
     "aria-label",
-    `Proporção de IAs: ${Math.round(porcentagemGemini)}% Gemini, ${Math.round(porcentagemClaude)}% Claude`
+    `AI share: ${Math.round(geminiPercent)}% Gemini, ${Math.round(claudePercent)}% Claude`
   );
 
-  if (porcentagemGemini > 0) {
-    const segmentoGemini = document.createElement("span");
-    segmentoGemini.className = "sessao-proporcao-gemini";
-    segmentoGemini.style.width = `${porcentagemGemini.toFixed(2)}%`;
-    barra.append(segmentoGemini);
+  if (geminiPercent > 0) {
+    const geminiSegment = document.createElement("span");
+    geminiSegment.className = "sessao-proporcao-gemini";
+    geminiSegment.style.width = `${geminiPercent.toFixed(2)}%`;
+    bar.append(geminiSegment);
   }
 
-  if (porcentagemClaude > 0) {
-    const segmentoClaude = document.createElement("span");
-    segmentoClaude.className = "sessao-proporcao-claude";
-    segmentoClaude.style.width = `${porcentagemClaude.toFixed(2)}%`;
-    barra.append(segmentoClaude);
+  if (claudePercent > 0) {
+    const claudeSegment = document.createElement("span");
+    claudeSegment.className = "sessao-proporcao-claude";
+    claudeSegment.style.width = `${claudePercent.toFixed(2)}%`;
+    bar.append(claudeSegment);
   }
 
-  return barra;
+  return bar;
 }
 
 /**
- * Cria o bloco completo de uma sessão na árvore.
+ * Creates the full block of a session in the tree.
  *
  * @param {{
  *   sessao: object,
@@ -74,91 +74,91 @@ export function createSessionElement({
 }) {
   const sessaoId = safeText(sessao?.id);
   const { principal, secundario, dica } = sessionLabels(sessao);
-  const agentes = getSessionAgents(sessao);
-  const listaId = `sessao-agentes-${encodeURIComponent(sessaoId)}`;
+  const agents = getSessionAgents(sessao);
+  const listId = `sessao-agentes-${encodeURIComponent(sessaoId)}`;
 
-  const artigo = document.createElement("article");
-  artigo.className =
+  const article = document.createElement("article");
+  article.className =
     sessao?.estado === "parada" ? "sessao sessao--parada" : "sessao";
 
-  const cabecalho = document.createElement("button");
-  cabecalho.type = "button";
-  cabecalho.className = "sessao-cabecalho";
-  cabecalho.dataset.focoId = `sessao:${sessaoId}`;
-  cabecalho.title = dica;
-  cabecalho.setAttribute("aria-expanded", recolhida ? "false" : "true");
-  if (!recolhida && agentes.length > 0) {
-    cabecalho.setAttribute("aria-controls", listaId);
+  const header = document.createElement("button");
+  header.type = "button";
+  header.className = "sessao-cabecalho";
+  header.dataset.focoId = `sessao:${sessaoId}`;
+  header.title = dica;
+  header.setAttribute("aria-expanded", recolhida ? "false" : "true");
+  if (!recolhida && agents.length > 0) {
+    header.setAttribute("aria-controls", listId);
   }
 
-  const contagemTexto = sessionCountText(
+  const countText = sessionCountText(
     sessao,
-    agentes,
+    agents,
     recolhida,
     agoraMs
   );
-  const partesRotulo = [principal];
+  const labelParts = [principal];
   if (secundario) {
-    partesRotulo.push(secundario);
+    labelParts.push(secundario);
   }
-  partesRotulo.push(stateLabel(sessao?.estado), contagemTexto);
-  cabecalho.setAttribute("aria-label", partesRotulo.join(", "));
+  labelParts.push(stateLabel(sessao?.estado), countText);
+  header.setAttribute("aria-label", labelParts.join(", "));
 
-  const identificacao = document.createElement("span");
-  identificacao.className = "sessao-identificacao";
+  const identity = document.createElement("span");
+  identity.className = "sessao-identificacao";
 
-  const spanNome = document.createElement("span");
-  spanNome.className = "sessao-nome";
-  spanNome.textContent = principal;
-  identificacao.append(spanNome);
+  const nameSpan = document.createElement("span");
+  nameSpan.className = "sessao-nome";
+  nameSpan.textContent = principal;
+  identity.append(nameSpan);
 
   if (secundario) {
-    const spanProjeto = document.createElement("span");
-    spanProjeto.className = "sessao-projeto";
-    spanProjeto.textContent = secundario;
-    identificacao.append(spanProjeto);
+    const projectSpan = document.createElement("span");
+    projectSpan.className = "sessao-projeto";
+    projectSpan.textContent = secundario;
+    identity.append(projectSpan);
   }
 
-  const spanContagem = document.createElement("span");
-  spanContagem.className = "sessao-contagem";
-  spanContagem.textContent = contagemTexto;
+  const countSpan = document.createElement("span");
+  countSpan.className = "sessao-contagem";
+  countSpan.textContent = countText;
 
-  cabecalho.append(identificacao, spanContagem);
-  cabecalho.addEventListener("click", () => {
+  header.append(identity, countSpan);
+  header.addEventListener("click", () => {
     aoAlternarExpansao(sessaoId, recolhida);
   });
 
-  artigo.append(cabecalho);
+  article.append(header);
 
   if (recolhida) {
-    return artigo;
+    return article;
   }
 
-  artigo.append(criarBarraDeProporcao(agentes));
+  article.append(createShareBar(agents));
 
-  if (agentes.length === 0) {
-    return artigo;
+  if (agents.length === 0) {
+    return article;
   }
 
-  const lista = document.createElement("ul");
-  lista.id = listaId;
-  lista.className = "arvore-agentes";
+  const list = document.createElement("ul");
+  list.id = listId;
+  list.className = "arvore-agentes";
 
-  for (const agente of agentes) {
-    const chave = agentKey(sessaoId, safeText(agente?.id));
-    lista.append(
+  for (const agente of agents) {
+    const key = agentKey(sessaoId, safeText(agente?.id));
+    list.append(
       createAgentNode({
         sessaoId,
         agente,
         agoraMs,
         geradoEm,
-        selecionado: agenteEstaSelecionado(chave),
-        animarEntrada: novosAgentes.has(chave),
+        selecionado: agenteEstaSelecionado(key),
+        animarEntrada: novosAgentes.has(key),
         aoAlternarSelecao: aoAlternarSelecaoDoAgente,
       })
     );
   }
 
-  artigo.append(lista);
-  return artigo;
+  article.append(list);
+  return article;
 }

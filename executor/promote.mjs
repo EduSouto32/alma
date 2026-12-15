@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// node executor/promote.mjs <execucao> <branch> [--mensagem <arquivo>]
-// Leva a integração de uma execução concluída para a <branch> (a que está em checkout), num commit só, com os hooks do dono.
-// Não faz push. Saída: 0 promovida ou nada a promover, 1 check, hook ou infraestrutura, 2 uso errado ou recusa.
+// node executor/promote.mjs <execucao> <branch> [--mensagem <file>]
+// Moves the integration of a finished execution onto <branch> (the one checked out), in a single commit, through the owner's hooks.
+// Does not push. Exit: 0 promoted or nothing to promote, 1 check, hook or infrastructure, 2 wrong usage or refusal.
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { openRepository } from "./openRepository.mjs";
@@ -13,60 +13,60 @@ import { PromotionFailure } from "./promotion/promotionFailure.mjs";
 import { promoteExecution } from "./promotion/promoteExecution.mjs";
 import { PromotionRejection } from "./promotion/promotionRejection.mjs";
 
-const CODIGO_DE_FALHA = 1;
-const CODIGO_DE_RECUSA = 2;
-const USO = "Uso: node executor/promote.mjs <execucao> <branch> [--mensagem <arquivo>]";
+const FAILURE_CODE = 1;
+const REFUSAL_CODE = 2;
+const USAGE = "Usage: node executor/promote.mjs <execution> <branch> [--mensagem <file>]";
 
-function recusar(mensagem) {
-  console.error(mensagem);
-  process.exitCode = CODIGO_DE_RECUSA;
+function refuse(message) {
+  console.error(message);
+  process.exitCode = REFUSAL_CODE;
 }
 
-async function lerMensagem(caminho) {
-  if (caminho === undefined) return undefined;
+async function readMessage(filePath) {
+  if (filePath === undefined) return undefined;
   try {
-    return await readFile(caminho, "utf8");
-  } catch (erro) {
-    throw new PromotionRejection(`${caminho}: não deu para ler a mensagem (${erro.code ?? erro.message})`, { cause: erro });
+    return await readFile(filePath, "utf8");
+  } catch (error) {
+    throw new PromotionRejection(`${filePath}: could not read the message (${error.code ?? error.message})`, { cause: error });
   }
 }
 
-async function principal() {
-  let argumentos;
+async function main() {
+  let args;
   try {
-    argumentos = parseArgs({ allowPositionals: true, options: { mensagem: { type: "string" } } });
-  } catch (erro) {
-    return recusar(`${erro.message}\n${USO}`);
+    args = parseArgs({ allowPositionals: true, options: { mensagem: { type: "string" } } });
+  } catch (error) {
+    return refuse(`${error.message}\n${USAGE}`);
   }
-  const [execucao, branch, ...sobra] = argumentos.positionals;
-  if (!execucao || !branch || sobra.length > 0) return recusar(USO);
+  const [execucao, branch, ...extra] = args.positionals;
+  if (!execucao || !branch || extra.length > 0) return refuse(USAGE);
 
-  const controle = new AbortController();
-  const desligar = linkInterruption(controle);
+  const controller = new AbortController();
+  const detach = linkInterruption(controller);
   try {
     const { raizDoRepo, pastaTemporaria } = await openRepository();
-    const resultado = await promoteExecution({
+    const result = await promoteExecution({
       raizDoRepo, pastaTemporaria, executionsFolder: executionsFolder(raizDoRepo), execucao, branch,
-      mensagem: await lerMensagem(argumentos.values.mensagem),
-      avisar: (linha) => console.log(linha),
-      sinal: controle.signal,
+      mensagem: await readMessage(args.values.mensagem),
+      avisar: (line) => console.log(line),
+      sinal: controller.signal,
     });
-    if (resultado.resultado === "nada-a-promover") {
-      console.log(`Nada a promover: ${branch} já tem tudo o que a execução ${execucao} entregou.`);
+    if (result.resultado === "nada-a-promover") {
+      console.log(`Nothing to promote: ${branch} already has everything that execution ${execucao} delivered.`);
       return;
     }
-    if (resultado.nota) console.log(`Atenção, ${resultado.nota}`);
-    console.log(`Promovida: ${branch} foi de ${resultado.de} para ${resultado.sha}. Sem push.`);
-  } catch (erro) {
-    if (erro instanceof PromotionRejection || erro instanceof ExecutionError || erro instanceof RepositoryError) {
-      return recusar(`${erro.name}: ${erro.message}`);
+    if (result.nota) console.log(`Attention, ${result.nota}`);
+    console.log(`Promoted: ${branch} moved from ${result.de} to ${result.sha}. No push.`);
+  } catch (error) {
+    if (error instanceof PromotionRejection || error instanceof ExecutionError || error instanceof RepositoryError) {
+      return refuse(`${error.name}: ${error.message}`);
     }
-    console.error(`${erro.name}: ${erro.message}`);
-    if (erro instanceof PromotionFailure && erro.stash) console.error(`Estado guardado no stash ${erro.stash}.`);
-    process.exitCode = CODIGO_DE_FALHA;
+    console.error(`${error.name}: ${error.message}`);
+    if (error instanceof PromotionFailure && error.stash) console.error(`State saved in stash ${error.stash}.`);
+    process.exitCode = FAILURE_CODE;
   } finally {
-    desligar();
+    detach();
   }
 }
 
-await principal();
+await main();

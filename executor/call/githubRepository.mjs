@@ -1,9 +1,9 @@
-// O dono e o repositório de um remoto do github.com, em https ou ssh. Qualquer outro endereço devolve null. Função pura.
-const FORMATO = /^(?:https:\/\/(?:[^@/\s]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/;
+// The owner and the repository of a github.com remote, over https or ssh. Any other address returns null. Pure function.
+const FORMAT = /^(?:https:\/\/(?:[^@/\s]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/;
 
 /** @param {string} url @returns {{ dono: string, repositorio: string } | null} */
 export function githubRepository(url) {
-  const casado = FORMATO.exec(url.trim());
-  if (!casado || /^\.{1,2}$/.test(casado[2])) return null;
-  return { dono: casado[1], repositorio: casado[2] };
+  const match = FORMAT.exec(url.trim());
+  if (!match || /^\.{1,2}$/.test(match[2])) return null;
+  return { dono: match[1], repositorio: match[2] };
 }

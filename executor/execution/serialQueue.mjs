@@ -1,13 +1,13 @@
-// Fila de uma tarefa por vez: quem pede espera as anteriores terminarem. Serve às operações que mexem no repositório
-// e ao registro da execução, que têm um escritor só.
+// A queue that runs one task at a time: whoever asks waits for the previous ones to finish. It serves the operations that touch the repository
+// and the execution record, which have a single writer.
 
-/** @returns {<T>(tarefa: () => Promise<T> | T) => Promise<T>} */
+/** @returns {<T>(task: () => Promise<T> | T) => Promise<T>} */
 export function createSerialQueue() {
-  let anterior = Promise.resolve();
-  return (tarefa) => {
-    const execucao = anterior.then(tarefa);
-    // A falha é de quem pediu a tarefa (a promessa devolvida a ele rejeita); a fila só segue para a próxima.
-    anterior = execucao.then(() => {}, () => {});
-    return execucao;
+  let previous = Promise.resolve();
+  return (task) => {
+    const execution = previous.then(task);
+    // The failure belongs to whoever asked for the task (the promise returned to them rejects); the queue only moves on to the next one.
+    previous = execution.then(() => {}, () => {});
+    return execution;
   };
 }

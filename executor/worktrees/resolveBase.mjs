@@ -1,14 +1,14 @@
-// Resolve a base (branch, tag ou commit) para o SHA do commit; uma base como "--detach" nunca chega ao git como opção.
+// Resolves the base (branch, tag or commit) to the commit's SHA; a base such as "--detach" never reaches git as an option.
 import { WorktreeError } from "./worktreeError.mjs";
 import { GitError } from "./gitError.mjs";
 import { runGit } from "./runGit.mjs";
 
 export async function resolveBase({ raizDoRepo, base, git = runGit }) {
-  if (typeof base !== "string" || base.trim() === "") throw new WorktreeError("informe a base (ex.: main)");
+  if (typeof base !== "string" || base.trim() === "") throw new WorktreeError("provide the base (e.g.: main)");
   try {
     return (await git(["rev-parse", "--verify", "--end-of-options", `${base}^{commit}`], { cwd: raizDoRepo })).trim();
-  } catch (erro) {
-    if (!(erro instanceof GitError)) throw erro;
-    throw new WorktreeError(`a base ${JSON.stringify(base)} não é um commit do repositório (${erro.message})`);
+  } catch (error) {
+    if (!(error instanceof GitError)) throw error;
+    throw new WorktreeError(`the base ${JSON.stringify(base)} is not a commit of the repository (${error.message})`);
   }
 }

@@ -1,53 +1,53 @@
 /**
- * Controla o temporizador que atualiza a cada segundo a duração dos agentes rodando.
+ * Controls the timer that updates the duration of running agents every second.
  */
 
 import { duracao } from "./treeDrawing.js";
 
 /**
- * Cria um controlador de relógio vinculado ao contêiner da lista de sessões.
+ * Creates a clock controller bound to the session list container.
  *
- * @param {ParentNode} conteiner
+ * @param {ParentNode} container
  */
-export function createClock(conteiner) {
-  let temporizadorId = null;
+export function createClock(container) {
+  let timerId = null;
 
   function parar() {
-    if (temporizadorId !== null) {
-      window.clearInterval(temporizadorId);
-      temporizadorId = null;
+    if (timerId !== null) {
+      window.clearInterval(timerId);
+      timerId = null;
     }
   }
 
   /**
-   * Atualiza a cada 1 s apenas o texto de duração dos agentes em execução.
+   * Updates only the duration text of running agents, every 1 s.
    */
-  function atualizarTemposEmExecucao() {
-    const marcadores = conteiner.querySelectorAll("[data-tempo-rodando]");
+  function updateRunningDurations() {
+    const markers = container.querySelectorAll("[data-tempo-rodando]");
 
-    if (marcadores.length === 0) {
+    if (markers.length === 0) {
       parar();
       return;
     }
 
-    const agoraMs = Date.now();
-    for (const marcador of marcadores) {
-      const inicioMs = Number(marcador.dataset.tempoRodando);
-      if (Number.isFinite(inicioMs)) {
-        marcador.textContent = duracao(Math.max(0, agoraMs - inicioMs));
+    const nowMs = Date.now();
+    for (const marker of markers) {
+      const startMs = Number(marker.dataset.tempoRodando);
+      if (Number.isFinite(startMs)) {
+        marker.textContent = duracao(Math.max(0, nowMs - startMs));
       }
     }
   }
 
   /**
-   * Liga o temporizador quando há agentes rodando e desliga quando não há.
+   * Starts the timer when there are running agents and stops it when there are none.
    */
   function sincronizar() {
-    const temRodando = conteiner.querySelector("[data-tempo-rodando]") !== null;
+    const hasRunning = container.querySelector("[data-tempo-rodando]") !== null;
 
-    if (temRodando && temporizadorId === null) {
-      temporizadorId = window.setInterval(atualizarTemposEmExecucao, 1000);
-    } else if (!temRodando) {
+    if (hasRunning && timerId === null) {
+      timerId = window.setInterval(updateRunningDurations, 1000);
+    } else if (!hasRunning) {
       parar();
     }
   }

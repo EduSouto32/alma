@@ -1,4 +1,4 @@
-// O plano.json que a execução guardou, validado e conferido com o registro (ids, papéis, objetivo e check).
+// The plan.json the execution stored, validated and checked against the record (ids, roles, objective and check).
 import { access } from "node:fs/promises";
 import path from "node:path";
 import { readPlan } from "../plan/readPlan.mjs";
@@ -6,36 +6,36 @@ import { ExecutionError } from "./executionError.mjs";
 import { PLAN_FILE } from "./writePlan.mjs";
 
 /**
- * @param {string} pastaDaExecucao
+ * @param {string} executionFolder
  * @param {import("./executionRecord.mjs").RegistroDaExecucao} registro
  * @returns {Promise<{ plano: import("../plan/validatePlan.mjs").Plano, ondas: string[][] }>}
- * @throws {ExecutionError} sem plano.json, plano inválido ou que não bate com o registro
+ * @throws {ExecutionError} no plan.json, an invalid plan, or one that does not match the record
  */
-export async function readStoredPlan(pastaDaExecucao, registro) {
-  const caminho = path.join(pastaDaExecucao, PLAN_FILE);
+export async function readStoredPlan(executionFolder, registro) {
+  const filePath = path.join(executionFolder, PLAN_FILE);
   try {
-    await access(caminho);
-  } catch (erro) {
-    throw new ExecutionError(`a execução ${registro.id} não tem ${PLAN_FILE} (${caminho}): sem o plano que ela rodou, não dá para retomar`, { cause: erro });
+    await access(filePath);
+  } catch (error) {
+    throw new ExecutionError(`execution ${registro.id} has no ${PLAN_FILE} (${filePath}): without the plan it ran, it cannot be resumed`, { cause: error });
   }
-  const { plano, valido, erros, ondas } = await readPlan(caminho);
-  if (!valido) throw new ExecutionError(`o plano guardado da execução ${registro.id} é inválido: ${erros.join("; ")}`);
-  const diferencas = diferencasComORegistro(plano, registro);
-  if (diferencas.length > 0) throw new ExecutionError(`o plano guardado não bate com o registro da execução ${registro.id}: ${diferencas.join("; ")}`);
+  const { plano, valido, erros, ondas } = await readPlan(filePath);
+  if (!valido) throw new ExecutionError(`the stored plan of execution ${registro.id} is invalid: ${erros.join("; ")}`);
+  const differences = differencesFromRecord(plano, registro);
+  if (differences.length > 0) throw new ExecutionError(`the stored plan does not match the record of execution ${registro.id}: ${differences.join("; ")}`);
   return { plano, ondas };
 }
 
-function diferencasComORegistro(plano, registro) {
-  const papeisDoRegistro = new Map(registro.partes.map((parte) => [parte.id, parte.papel]));
-  const diferencas = [];
-  if (plano.objetivo !== registro.objetivo) diferencas.push("o objetivo é outro");
-  if (plano.check !== registro.check) diferencas.push("o check é outro");
+function differencesFromRecord(plano, registro) {
+  const recordRoles = new Map(registro.partes.map((parte) => [parte.id, parte.papel]));
+  const differences = [];
+  if (plano.objetivo !== registro.objetivo) differences.push("the objective is different");
+  if (plano.check !== registro.check) differences.push("the check is different");
   for (const parte of plano.partes) {
-    if (!papeisDoRegistro.has(parte.id)) diferencas.push(`${parte.id} só está no plano`);
-    else if (papeisDoRegistro.get(parte.id) !== parte.papel) diferencas.push(`${parte.id} tem o papel ${parte.papel} no plano e ${papeisDoRegistro.get(parte.id)} no registro`);
+    if (!recordRoles.has(parte.id)) differences.push(`${parte.id} is only in the plan`);
+    else if (recordRoles.get(parte.id) !== parte.papel) differences.push(`${parte.id} has role ${parte.papel} in the plan and ${recordRoles.get(parte.id)} in the record`);
   }
   for (const parte of registro.partes) {
-    if (!plano.partes.some((item) => item.id === parte.id)) diferencas.push(`${parte.id} só está no registro`);
+    if (!plano.partes.some((item) => item.id === parte.id)) differences.push(`${parte.id} is only in the record`);
   }
-  return diferencas;
+  return differences;
 }

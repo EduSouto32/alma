@@ -1,12 +1,12 @@
-# Alternar: toggle e switch
+# Toggle: switch
 
-## Quando usar
+## When to use
 
-Para um estado ligado/desligado que persiste: configuração, preferência, uma opção que fica valendo depois do clique. É um controle, não uma ação momentânea, e por isso o polegar permanece na nova posição. Não use switch para disparar uma ação única ("enviar", "sincronizar agora"); isso é botão. Se a mudança só faz efeito depois de um "Salvar" separado, deixe isso explícito no rótulo ou na tela.
+For an on/off state that persists: a setting, a preference, an option that stays in effect after the click. It is a control, not a momentary action, so the thumb stays in its new position. Do not use a switch to trigger a single action ("send", "sync now"); that is a button. If the change only takes effect after a separate "Save", make that explicit in the label or on the screen.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-O controle é um `<button>` com `role="switch"` e `aria-checked="true|false"`, ligado ao rótulo por `aria-labelledby` ou dentro de um `<label>`. Espaço e Enter alternam; o estado mora só no `aria-checked`, a fonte da verdade para o leitor de tela e para o CSS. O polegar é um elemento interno posicionado; o trilho é o fundo do botão.
+The control is a `<button>` with `role="switch"` and `aria-checked="true|false"`, tied to its label by `aria-labelledby` or wrapped in a `<label>`. Space and Enter toggle; the state lives only in `aria-checked`, the source of truth for screen readers and CSS. The thumb is an inner positioned element; the track is the button's background.
 
 ```html
 <label class="linha">
@@ -17,9 +17,9 @@ O controle é um `<button>` com `role="switch"` e `aria-checked="true|false"`, l
 </label>
 ```
 
-## Como (com os tokens)
+## How (with the tokens)
 
-O polegar viaja com `transform: translateX(...)` — nunca com `left` — em `--mov-duracao-rapida` e `--mov-ease-mola`, e a cor do trilho acompanha no mesmo tempo e curva, para os dois moverem juntos. Em produto sóbrio, troque a mola por `--mov-ease-padrao` e o movimento fica puro deslocamento, sem overshoot. A mola vale nos dois sentidos porque o polegar é um objeto que vai e volta, não uma superfície que fecha. O overshoot, quando usado, é discreto: o suficiente para o polegar parecer físico, não para balançar. A distância do `translateX` é a largura do trilho menos o polegar menos as folgas, calculada uma vez e guardada.
+The thumb travels with `transform: translateX(...)` — never with `left` — in `--mov-duracao-rapida` and `--mov-ease-mola`, and the track color follows over the same time and curve, so the two move together. In a sober product, swap the spring for `--mov-ease-padrao` and the motion becomes pure displacement, with no overshoot. The spring works in both directions because the thumb is an object that goes and comes back, not a surface that closes. Overshoot, when used, is discreet: enough for the thumb to feel physical, not to wobble. The `translateX` distance is the track width minus the thumb minus the gaps, calculated once and stored.
 
 ```css
 .chave {
@@ -44,17 +44,17 @@ O polegar viaja com `transform: translateX(...)` — nunca com `left` — em `--
 .chave[aria-checked="true"] .polegar { transform: translateX(20px); }
 ```
 
-## Não faça
+## Don't
 
-- Animar `left`, `margin` ou a largura do polegar; isso provoca reflow e trava em listas longas. Use `transform`.
-- Overshoot exagerado que faz o controle parecer brinquedo; mola sutil ou nenhuma.
-- Comunicar o estado só pela cor; o polegar precisa mudar de lado, para quem não distingue as cores.
-- Trocar o texto do rótulo a cada clique ("Ativar"/"Desativar") mudando a largura do controle e empurrando o layout; o rótulo descreve a opção, o estado mora no switch.
-- Fazer o switch parecer um botão de ação momentânea; polegar que volta sozinho confunde o que é estado.
+- Animate `left`, `margin` or the thumb's width; that causes reflow and stutters in long lists. Use `transform`.
+- Exaggerated overshoot that makes the control look like a toy; a subtle spring or none.
+- Communicate the state by color alone; the thumb must change sides, for people who cannot tell the colors apart.
+- Change the label text on every click ("Enable"/"Disable") altering the control's width and pushing the layout; the label describes the option, the state lives on the switch.
+- Make the switch look like a momentary action button; a thumb that returns by itself confuses what is state.
 
-## Acessibilidade
+## Accessibility
 
-`role="switch"` com `aria-checked` correto é o que garante a leitura do estado; sem ele, o leitor de tela não sabe se está ligado. Operável por teclado (Tab alcança, Espaço/Enter alternam) e com foco visível, sem remover o outline sem substituto. Garanta contraste do polegar contra o trilho e do trilho contra o fundo, nos dois estados. Sob `prefers-reduced-motion: reduce`, mantenha o deslocamento essencial, curto, para o polegar ainda mudar de lado, e remova a mola: `--mov-ease-saida`, sem overshoot.
+`role="switch"` with a correct `aria-checked` is what makes the state readable; without it, the screen reader does not know whether it is on. Keyboard-operable (Tab reaches it, Space/Enter toggle) with visible focus, never removing the outline without a substitute. Ensure the thumb's contrast against the track, and the track's against the background, in both states. Under `prefers-reduced-motion: reduce`, keep the essential displacement, short, so the thumb still changes sides, and remove the spring: `--mov-ease-saida`, no overshoot.
 
 ```css
 @media (prefers-reduced-motion: reduce) {

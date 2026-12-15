@@ -3,87 +3,87 @@ import { test } from "node:test";
 import { AdapterTimeoutError, AdapterResponseError, AdapterOutputError } from "../shared/adapterErrors.mjs";
 import { parseOutput } from "./parseOutput.mjs";
 
-const contexto = { registro: "r.log", prazoEmMs: 1000 };
-const linhaDeTexto = (text) => JSON.stringify({ type: "text", part: { text } });
-const saidaDeEventos = (eventos, mudancas = {}) => ({
+const context = { registro: "r.log", prazoEmMs: 1000 };
+const textLine = (text) => JSON.stringify({ type: "text", part: { text } });
+const outputOfEvents = (events, changes = {}) => ({
   codigo: 0,
   prazoEsgotado: false,
-  stdout: eventos.map((e) => (typeof e === "string" ? e : JSON.stringify(e))).join("\n"),
-  ...mudancas,
+  stdout: events.map((e) => (typeof e === "string" ? e : JSON.stringify(e))).join("\n"),
+  ...changes,
 });
 
-test("lê o part.text do último evento type text, ignorando eventos anteriores e posteriores de outros tipos", () => {
-  const resposta = { status: "PRONTO", resumo: "encontrado em src/a.mjs:10", pendente: "" };
-  const saida = saidaDeEventos([
+test("reads the part.text of the last type text event, ignoring earlier and later events of other types", () => {
+  const response = { status: "PRONTO", resumo: "found in src/a.mjs:10", pendente: "" };
+  const output = outputOfEvents([
     { type: "step_start", part: {} },
-    { type: "text", part: { text: "vou verificar os arquivos primeiro" } },
+    { type: "text", part: { text: "I will check the files first" } },
     { type: "tool_use", part: { tool: "read" } },
-    { type: "text", part: { text: JSON.stringify(resposta) } },
+    { type: "text", part: { text: JSON.stringify(response) } },
     { type: "step_finish", part: { reason: "stop" } },
   ]);
-  assert.deepEqual(parseOutput(saida, contexto), resposta);
+  assert.deepEqual(parseOutput(output, context), response);
 });
 
-test("aceita os três status do esquema", () => {
+test("accepts the three statuses of the schema", () => {
   for (const status of ["PRONTO", "BLOQUEADO", "FALTA_CONTEXTO"]) {
-    const saida = saidaDeEventos([linhaDeTexto(JSON.stringify({ status, resumo: "r", pendente: "p" }))]);
-    assert.equal(parseOutput(saida, contexto).status, status);
+    const output = outputOfEvents([textLine(JSON.stringify({ status, resumo: "r", pendente: "p" }))]);
+    assert.equal(parseOutput(output, context).status, status);
   }
 });
 
-test("aceita o JSON dentro de cerca de código (com json, sem linguagem, CRLF e crases dentro do resumo)", () => {
-  const resposta = { status: "PRONTO", resumo: "veja ```trecho``` em a.mjs:1", pendente: "" };
-  const textoJson = JSON.stringify(resposta, null, 2);
-  const cercados = [
-    `\`\`\`json\n${textoJson}\n\`\`\``,
-    `\`\`\`\n${textoJson}\n\`\`\``,
-    `  \`\`\`JSON  \r\n${textoJson}\r\n\`\`\`  `,
+test("accepts JSON inside a code fence (with json, no language, CRLF and backticks inside the summary)", () => {
+  const response = { status: "PRONTO", resumo: "see ```snippet``` in a.mjs:1", pendente: "" };
+  const jsonText = JSON.stringify(response, null, 2);
+  const fenced = [
+    `\`\`\`json\n${jsonText}\n\`\`\``,
+    `\`\`\`\n${jsonText}\n\`\`\``,
+    `  \`\`\`JSON  \r\n${jsonText}\r\n\`\`\`  `,
   ];
-  for (const text of cercados) {
-    assert.deepEqual(parseOutput(saidaDeEventos([linhaDeTexto(text)]), contexto), resposta);
+  for (const text of fenced) {
+    assert.deepEqual(parseOutput(outputOfEvents([textLine(text)]), context), response);
   }
 });
 
-test("prazo esgotado vira AdapterTimeoutError, mesmo com código e stdout", () => {
-  const saida = saidaDeEventos([linhaDeTexto('{"status":"PRONTO","resumo":"a","pendente":""}')], { prazoEsgotado: true, codigo: null });
+test("an exhausted deadline becomes an AdapterTimeoutError, even with a code and stdout", () => {
+  const output = outputOfEvents([textLine('{"status":"PRONTO","resumo":"a","pendente":""}')], { prazoEsgotado: true, codigo: null });
   assert.throws(
-    () => parseOutput(saida, contexto),
-    (erro) => erro instanceof AdapterTimeoutError && erro.cli === "opencode" && erro.prazoEmMs === 1000 && erro.registro === "r.log",
+    () => parseOutput(output, context),
+    (error) => error instanceof AdapterTimeoutError && error.cli === "opencode" && error.prazoEmMs === 1000 && error.registro === "r.log",
   );
 });
 
-test("código diferente de zero vira AdapterOutputError com o código", () => {
+test("a non-zero exit code becomes an AdapterOutputError with the code", () => {
   assert.throws(
-    () => parseOutput({ codigo: 3, stdout: "", prazoEsgotado: false }, contexto),
-    (erro) => erro instanceof AdapterOutputError && erro.cli === "opencode" && erro.codigo === 3 && erro.registro === "r.log",
+    () => parseOutput({ codigo: 3, stdout: "", prazoEsgotado: false }, context),
+    (error) => error instanceof AdapterOutputError && error.cli === "opencode" && error.codigo === 3 && error.registro === "r.log",
   );
-  assert.throws(() => parseOutput({ codigo: null, stdout: "", prazoEsgotado: false }, contexto), AdapterOutputError);
+  assert.throws(() => parseOutput({ codigo: null, stdout: "", prazoEsgotado: false }, context), AdapterOutputError);
 });
 
-test("saída vazia ou sem evento type text (ou com texto vazio) vira AdapterResponseError", () => {
-  const casos = [
+test("empty output, or output without a type text event (or with empty text), becomes an AdapterResponseError", () => {
+  const cases = [
     "",
     "\n  \n",
     JSON.stringify({ type: "step_start" }),
     JSON.stringify({ type: "text", part: { text: "   " } }),
     JSON.stringify({ type: "text", part: {} }),
-    [linhaDeTexto('{"status":"PRONTO","resumo":"r","pendente":""}'), JSON.stringify({ type: "text", part: { text: "" } })].join("\n"),
+    [textLine('{"status":"PRONTO","resumo":"r","pendente":""}'), JSON.stringify({ type: "text", part: { text: "" } })].join("\n"),
   ];
-  for (const stdout of casos) {
-    assert.throws(() => parseOutput({ codigo: 0, stdout, prazoEsgotado: false }, contexto), AdapterResponseError);
+  for (const stdout of cases) {
+    assert.throws(() => parseOutput({ codigo: 0, stdout, prazoEsgotado: false }, context), AdapterResponseError);
   }
 });
 
-test("linha não-JSON ou truncada no stdout vira AdapterResponseError", () => {
-  for (const stdout of ["lixo", '{"type":"text","part":{"text":"{', `${linhaDeTexto('{"status":"PRONTO","resumo":"r","pendente":""}')}\n{"type":"text","part":`]) {
-    assert.throws(() => parseOutput({ codigo: 0, stdout, prazoEsgotado: false }, contexto), AdapterResponseError);
+test("a non-JSON or truncated line in stdout becomes an AdapterResponseError", () => {
+  for (const stdout of ["junk", '{"type":"text","part":{"text":"{', `${textLine('{"status":"PRONTO","resumo":"r","pendente":""}')}\n{"type":"text","part":`]) {
+    assert.throws(() => parseOutput({ codigo: 0, stdout, prazoEsgotado: false }, context), AdapterResponseError);
   }
 });
 
-test("texto que não é JSON ou JSON fora do esquema vira AdapterResponseError", () => {
-  const textosInvalidos = [
-    "resposta em texto puro",
-    'Aqui está:\n```json\n{"status":"PRONTO","resumo":"r","pendente":""}\n```',
+test("text that is not JSON, or JSON outside the schema, becomes an AdapterResponseError", () => {
+  const invalidTexts = [
+    "response in plain text",
+    'Here it is:\n```json\n{"status":"PRONTO","resumo":"r","pendente":""}\n```',
     "null",
     "[]",
     "{}",
@@ -91,10 +91,10 @@ test("texto que não é JSON ou JSON fora do esquema vira AdapterResponseError",
     JSON.stringify({ status: "PRONTO", resumo: 1, pendente: "" }),
     JSON.stringify({ status: "PRONTO", resumo: "r" }),
   ];
-  for (const text of textosInvalidos) {
+  for (const text of invalidTexts) {
     assert.throws(
-      () => parseOutput(saidaDeEventos([linhaDeTexto(text)]), contexto),
-      (erro) => erro instanceof AdapterResponseError && erro.cli === "opencode" && erro.registro === "r.log",
+      () => parseOutput(outputOfEvents([textLine(text)]), context),
+      (error) => error instanceof AdapterResponseError && error.cli === "opencode" && error.registro === "r.log",
     );
   }
 });

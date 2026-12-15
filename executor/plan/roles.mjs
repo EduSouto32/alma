@@ -1,9 +1,9 @@
-// Os papéis de uma parte do plano e quem executa cada um, como na tabela "Quem faz o quê" do CLAUDE.md.
-// Uma mudança na tabela muda aqui junto.
+// The roles of a plan part and who executes each one, as in the "Quem faz o quê" (who does what) table of CLAUDE.md.
+// A change in the table changes here too.
 
 /**
- * revisaoObrigatoria: "um erro perde dados": o diff passa pelo reviewer, sem opção.
- * divideComReserva: as partes do papel se alternam entre o executor e a reserva, mesmo com folga na cota.
+ * revisaoObrigatoria: "an error loses data": the diff goes through the reviewer, no option.
+ * divideComReserva: the role's parts alternate between the executor and the backup, even with quota to spare.
  * @typedef {{ executor: string, reserva: string | null, divideComReserva: boolean, escreve: boolean, revisaoObrigatoria: boolean, descricao: string }} Papel
  * @type {Readonly<Record<string, Papel>>}
  */
@@ -14,7 +14,7 @@ export const ROLES = Object.freeze({
     divideComReserva: true,
     escreve: false,
     revisaoObrigatoria: false,
-    descricao: "explorar o código, só leitura",
+    descricao: "explore the code, read-only",
   },
   front: {
     executor: "gemini",
@@ -22,7 +22,7 @@ export const ROLES = Object.freeze({
     divideComReserva: false,
     escreve: true,
     revisaoObrigatoria: false,
-    descricao: "tela, componente, estado de tela",
+    descricao: "screen, component, screen state",
   },
   mecanico: {
     executor: "gemini",
@@ -30,7 +30,7 @@ export const ROLES = Object.freeze({
     divideComReserva: false,
     escreve: true,
     revisaoObrigatoria: false,
-    descricao: "CRUD, endpoint simples, testes comuns, documentação, refatoração mecânica",
+    descricao: "CRUD, simple endpoint, common tests, documentation, mechanical refactoring",
   },
   regra: {
     executor: "implementer",
@@ -38,7 +38,7 @@ export const ROLES = Object.freeze({
     divideComReserva: false,
     escreve: true,
     revisaoObrigatoria: true,
-    descricao: "back com regra de negócio, dados, fiscal, concorrência, integração ou arquitetura",
+    descricao: "back end with business rules, data, tax (fiscal), concurrency, integration or architecture",
   },
   "testes-de-dados": {
     executor: "tester",
@@ -46,11 +46,11 @@ export const ROLES = Object.freeze({
     divideComReserva: false,
     escreve: true,
     revisaoObrigatoria: true,
-    descricao: "testes de código em que um erro perde dados",
+    descricao: "code tests where an error loses data",
   },
 });
 
-/** @param {string} nome */
-export function roleExists(nome) {
-  return Object.hasOwn(ROLES, nome);
+/** @param {string} name */
+export function roleExists(name) {
+  return Object.hasOwn(ROLES, name);
 }

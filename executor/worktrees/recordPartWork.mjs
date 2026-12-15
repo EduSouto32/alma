@@ -1,14 +1,14 @@
-// Registra no worktree da parte o que ela fez: confere escopo, segredos e modos de tudo o que mudou desde a base
-// (o que o agente já commitou e o que ficou solto). Depois grava a árvore do índice num único commit da soulAgents, filho
-// direto da base, e move a branch da parte para ele: os commits do agente nunca entram na integração, então um
-// segredo commitado e apagado depois não chega ao histórico dela.
+// Records what the part did in its worktree: checks scope, secrets and modes of everything that changed since the base
+// (what the agent already committed and what was left loose). Then writes the index tree as a single soul-agents commit, a
+// direct child of the base, and moves the part's branch to it: the agent's commits never enter the integration, so a
+// secret committed and deleted later does not reach its history.
 //
-// Escopo: a comparação com `arquivos` ignora caixa ("A.ts" e "a.ts" são o mesmo arquivo), como no plano,
-// porque o dono trabalha em Windows.
+// Scope: the comparison with `arquivos` ignores case ("A.ts" and "a.ts" are the same file), as in the plan,
+// because the owner works on Windows.
 //
-// Hooks: o commit sai por commit-tree, que não executa hooks. É um commit intermediário do executor, numa branch
-// temporária (soul-agents/<execucao>/<parte>); os hooks e o check completo rodam quando a integração é promovida para a
-// branch real.
+// Hooks: the commit goes through commit-tree, which does not run hooks. It is an intermediate executor commit, on a
+// temporary branch (soul-agents/<execucao>/<parte>); the hooks and the full check run when the integration is promoted to the
+// real branch.
 import { looksLikeSecretFile } from "../plan/secretFile.mjs";
 import { pathCovers, normalizePath } from "../plan/partPath.mjs";
 import { PartOutOfScopeError } from "./partOutOfScopeError.mjs";
@@ -17,62 +17,62 @@ import { runGit, LONG_TIMEOUT_MS } from "./runGit.mjs";
 import { SOUL_AGENTS_EMAIL, SOUL_AGENTS_IDENTITY } from "./soulAgentsIdentity.mjs";
 import { readDiffChanges } from "./readDiffChanges.mjs";
 
-const MODO_DE_SYMLINK = "120000";
-const MODO_DE_REPOSITORIO_ANINHADO = "160000";
+const SYMLINK_MODE = "120000";
+const NESTED_REPOSITORY_MODE = "160000";
 
-function conferir(mudancas, arquivos) {
-  const caminhos = [...new Set(mudancas.map((mudanca) => mudanca.caminho))];
+function checkScope(changes, files) {
+  const paths = [...new Set(changes.map((change) => change.caminho))];
   return {
-    foraDoEscopo: caminhos.filter((caminho) => !arquivos.some((item) => pathCovers(item, caminho))),
-    segredos: caminhos.filter((caminho) => looksLikeSecretFile(normalizePath(caminho))),
-    modosProibidos: mudancas
-      .filter(({ modoNovo }) => modoNovo === MODO_DE_SYMLINK || modoNovo === MODO_DE_REPOSITORIO_ANINHADO)
+    foraDoEscopo: paths.filter((filePath) => !files.some((item) => pathCovers(item, filePath))),
+    segredos: paths.filter((filePath) => looksLikeSecretFile(normalizePath(filePath))),
+    modosProibidos: changes
+      .filter(({ modoNovo }) => modoNovo === SYMLINK_MODE || modoNovo === NESTED_REPOSITORY_MODE)
       .map(({ caminho }) => caminho),
   };
 }
 
-/** Move a branch do worktree (HEAD) para o commit, só se ela ainda estiver onde foi lida. */
-const moverBranch = (git, pasta, novo, antigo, motivo) => git(["update-ref", "-m", motivo, "HEAD", novo, antigo], { cwd: pasta });
+/** Moves the worktree branch (HEAD) to the commit, only if it is still where it was read. */
+const moveBranch = (git, folder, newSha, oldSha, reason) => git(["update-ref", "-m", reason, "HEAD", newSha, oldSha], { cwd: folder });
 
 /**
  * @param {{ pasta: string, base: string, arquivos: string[], mensagem: string, git?: typeof runGit }} dados
- *   base: o SHA de onde a parte saiu; tudo o que mudou desde ele é conferido
+ *   base: the SHA the part left from; everything that changed since then is checked
  * @returns {Promise<{ commitou: false, jaRegistrado: boolean, sha: string } | { commitou: true, sha: string, caminhos: string[] }>}
- *   sem commit novo, `sha` é onde a parte está: a base (nada mudou desde ela) ou o commit que já estava registrado (`jaRegistrado`)
+ *   with no new commit, `sha` is where the part is: the base (nothing changed since it) or the commit that was already recorded (`jaRegistrado`)
  * @throws {PartOutOfScopeError}
  */
 export async function recordPartWork({ pasta, base, arquivos, mensagem, git = runGit }) {
-  if (typeof mensagem !== "string" || mensagem.trim() === "") throw new WorktreeError("informe a mensagem do commit");
-  if (typeof base !== "string" || base.trim() === "") throw new WorktreeError("informe a base da parte (SHA)");
+  if (typeof mensagem !== "string" || mensagem.trim() === "") throw new WorktreeError("provide the commit message");
+  if (typeof base !== "string" || base.trim() === "") throw new WorktreeError("provide the part base (SHA)");
 
-  // O índice recebe tudo (commitado, solto e não rastreado), então um diff contra a base vê o conjunto.
+  // The index receives everything (committed, loose and untracked), so a diff against the base sees the whole set.
   await git(["add", "--all"], { cwd: pasta, prazoEmMs: LONG_TIMEOUT_MS });
-  const desdeABase = readDiffChanges(await git(["diff", "--cached", "--raw", "-z", "--no-renames", base], { cwd: pasta }));
-  const problemas = conferir(desdeABase, arquivos);
-  if (Object.values(problemas).some((lista) => lista.length > 0)) {
-    await git(["reset", "--quiet"], { cwd: pasta }); // não deixa o que foi recusado no índice
-    throw new PartOutOfScopeError(problemas);
+  const sinceBase = readDiffChanges(await git(["diff", "--cached", "--raw", "-z", "--no-renames", base], { cwd: pasta }));
+  const problems = checkScope(sinceBase, arquivos);
+  if (Object.values(problems).some((list) => list.length > 0)) {
+    await git(["reset", "--quiet"], { cwd: pasta }); // does not leave what was refused in the index
+    throw new PartOutOfScopeError(problems);
   }
 
-  const arvore = (await git(["write-tree"], { cwd: pasta })).trim();
-  const [arvoreDaBase, arvoreDoHead, linhaDoHead] = await Promise.all([
+  const tree = (await git(["write-tree"], { cwd: pasta })).trim();
+  const [baseTree, headTree, headLine] = await Promise.all([
     git(["rev-parse", `${base}^{tree}`], { cwd: pasta }),
     git(["rev-parse", "HEAD^{tree}"], { cwd: pasta }),
     git(["log", "-1", "--format=%ae %P", "HEAD"], { cwd: pasta }),
-  ]).then((saidas) => saidas.map((saida) => saida.trim()));
-  const headAntigo = (await git(["rev-parse", "HEAD"], { cwd: pasta })).trim();
-  const baseResolvida = (await git(["rev-parse", "--verify", `${base}^{commit}`], { cwd: pasta })).trim();
+  ]).then((outputs) => outputs.map((output) => output.trim()));
+  const oldHead = (await git(["rev-parse", "HEAD"], { cwd: pasta })).trim();
+  const resolvedBase = (await git(["rev-parse", "--verify", `${base}^{commit}`], { cwd: pasta })).trim();
 
-  if (arvore === arvoreDaBase) {
-    if (headAntigo !== baseResolvida) await moverBranch(git, pasta, baseResolvida, headAntigo, "soul-agents: parte sem mudança, volta para a base");
-    return { commitou: false, jaRegistrado: false, sha: baseResolvida };
+  if (tree === baseTree) {
+    if (oldHead !== resolvedBase) await moveBranch(git, pasta, resolvedBase, oldHead, "soul-agents: part without changes, back to the base");
+    return { commitou: false, jaRegistrado: false, sha: resolvedBase };
   }
-  const [autorDoHead, ...paisDoHead] = linhaDoHead.split(" ");
-  if (arvore === arvoreDoHead && autorDoHead === SOUL_AGENTS_EMAIL && paisDoHead.join() === baseResolvida) {
-    return { commitou: false, jaRegistrado: true, sha: headAntigo };
+  const [headAuthor, ...headParents] = headLine.split(" ");
+  if (tree === headTree && headAuthor === SOUL_AGENTS_EMAIL && headParents.join() === resolvedBase) {
+    return { commitou: false, jaRegistrado: true, sha: oldHead };
   }
 
-  const sha = (await git([...SOUL_AGENTS_IDENTITY, "commit-tree", arvore, "-p", baseResolvida, "-m", mensagem], { cwd: pasta })).trim();
-  await moverBranch(git, pasta, sha, headAntigo, mensagem);
-  return { commitou: true, sha, caminhos: desdeABase.map(({ caminho }) => caminho) };
+  const sha = (await git([...SOUL_AGENTS_IDENTITY, "commit-tree", tree, "-p", resolvedBase, "-m", mensagem], { cwd: pasta })).trim();
+  await moveBranch(git, pasta, sha, oldHead, mensagem);
+  return { commitou: true, sha, caminhos: sinceBase.map(({ caminho }) => caminho) };
 }

@@ -1,21 +1,21 @@
-// Quais partes da onda não podem rodar porque alguma parte de que dependem falhou ou ficou bloqueada (não pronta e não pendente).
-// Dependência que só está pendente (parou pela cota) não bloqueia: a parte espera, ver partsDeferredByDependency. Função pura.
+// Which parts of the wave cannot run because a part they depend on failed or got blocked (not ready and not pending).
+// A dependency that is only pending (stopped by quota) does not block: the part waits, see partsDeferredByDependency. Pure function.
 
 /**
- * @param {string[]} onda ids das partes da onda
- * @param {{ id: string, dependeDe?: string[] }[]} partesDoPlano
- * @param {Map<string, string>} estados estado atual de cada parte
+ * @param {string[]} wave ids of the wave's parts
+ * @param {{ id: string, dependeDe?: string[] }[]} planParts
+ * @param {Map<string, string>} states current state of each part
  * @returns {{ id: string, motivo: string }[]}
  */
-export function partsBlockedByDependency(onda, partesDoPlano, estados) {
-  const porId = new Map(partesDoPlano.map((parte) => [parte.id, parte]));
-  const bloqueadas = [];
-  for (const id of onda) {
-    const naoProntas = (porId.get(id).dependeDe ?? []).filter((dependencia) => !["pronta", "pendente"].includes(estados.get(dependencia)));
-    if (naoProntas.length > 0) {
-      const lista = naoProntas.map((dependencia) => `"${dependencia}" (${estados.get(dependencia)})`).join(", ");
-      bloqueadas.push({ id, motivo: `depende de ${lista}, que não ficou pronta` });
+export function partsBlockedByDependency(wave, planParts, states) {
+  const byId = new Map(planParts.map((parte) => [parte.id, parte]));
+  const blocked = [];
+  for (const id of wave) {
+    const notReady = (byId.get(id).dependeDe ?? []).filter((dependency) => !["pronta", "pendente"].includes(states.get(dependency)));
+    if (notReady.length > 0) {
+      const list = notReady.map((dependency) => `"${dependency}" (${states.get(dependency)})`).join(", ");
+      blocked.push({ id, motivo: `depends on ${list}, which did not become ready` });
     }
   }
-  return bloqueadas;
+  return blocked;
 }

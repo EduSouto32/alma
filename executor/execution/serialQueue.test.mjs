@@ -2,22 +2,22 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createSerialQueue } from "./serialQueue.mjs";
 
-test("roda uma tarefa por vez, na ordem em que foram pedidas", async () => {
-  const fila = createSerialQueue();
-  const eventos = [];
-  const tarefa = (nome, espera) => fila(async () => {
-    eventos.push(`inicio ${nome}`);
-    await new Promise((resolve) => setTimeout(resolve, espera));
-    eventos.push(`fim ${nome}`);
+test("runs one task at a time, in the order they were requested", async () => {
+  const queue = createSerialQueue();
+  const events = [];
+  const task = (name, wait) => queue(async () => {
+    events.push(`start ${name}`);
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    events.push(`end ${name}`);
   });
-  await Promise.all([tarefa("a", 30), tarefa("b", 1)]);
-  assert.deepEqual(eventos, ["inicio a", "fim a", "inicio b", "fim b"]);
+  await Promise.all([task("a", 30), task("b", 1)]);
+  assert.deepEqual(events, ["start a", "end a", "start b", "end b"]);
 });
 
-test("a falha de uma tarefa rejeita só quem a pediu e a fila segue", async () => {
-  const fila = createSerialQueue();
-  const falha = fila(async () => { throw new Error("quebrou"); });
-  const seguinte = fila(async () => "ok");
-  await assert.rejects(falha, /quebrou/);
-  assert.equal(await seguinte, "ok");
+test("a task's failure rejects only whoever asked for it, and the queue goes on", async () => {
+  const queue = createSerialQueue();
+  const failure = queue(async () => { throw new Error("quebrou"); });
+  const next = queue(async () => "ok");
+  await assert.rejects(failure, /quebrou/);
+  assert.equal(await next, "ok");
 });

@@ -1,12 +1,12 @@
-// Onde ficam os logs e a mensagem da promoção: ao lado do registro da execução. Função pura.
+// Where the promotion's logs and message live: next to the execution's record. Pure function.
 import path from "node:path";
 import { LOGS_FOLDER } from "../execution/logPaths.mjs";
 
 export function promotionPaths(pastaDaExecucao) {
-  const pasta = path.join(pastaDaExecucao, LOGS_FOLDER);
+  const folder = path.join(pastaDaExecucao, LOGS_FOLDER);
   return {
-    check: path.join(pasta, "check-promocao.log"),
-    commit: path.join(pasta, "promocao-commit.log"),
-    mensagem: path.join(pasta, "promocao-mensagem.txt"),
+    check: path.join(folder, "check-promocao.log"),
+    commit: path.join(folder, "promocao-commit.log"),
+    mensagem: path.join(folder, "promocao-mensagem.txt"),
   };
 }

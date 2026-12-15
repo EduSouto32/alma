@@ -2,39 +2,39 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { withConflictLine, mergeIndex } from "./memoryIndex.mjs";
 
-test("acrescenta no fim as linhas que faltam, na ordem, sem duplicar", () => {
-  const atual = "# Memória\n- [A](a.md) — um\n";
-  const chegou = "# Memória\n- [B](b.md) — dois\n- [A](a.md) — um\n- [C](c.md) — três\n";
-  assert.equal(mergeIndex(atual, chegou), "# Memória\n- [A](a.md) — um\n- [B](b.md) — dois\n- [C](c.md) — três\n");
+test("appends the missing lines at the end, in order, without duplicating", () => {
+  const current = "# Memory\n- [A](a.md) — one\n";
+  const arrived = "# Memory\n- [B](b.md) — two\n- [A](a.md) — one\n- [C](c.md) — three\n";
+  assert.equal(mergeIndex(current, arrived), "# Memory\n- [A](a.md) — one\n- [B](b.md) — two\n- [C](c.md) — three\n");
 });
 
-test("índices iguais não mudam nada", () => {
-  const texto = "- [A](a.md)\n";
-  assert.equal(mergeIndex(texto, texto), texto);
+test("equal indexes change nothing", () => {
+  const text = "- [A](a.md)\n";
+  assert.equal(mergeIndex(text, text), text);
 });
 
-test("o que chegou numa pasta vazia vira o índice", () => {
+test("what arrives in an empty folder becomes the index", () => {
   assert.equal(mergeIndex("", "- [A](a.md)\n"), "- [A](a.md)\n");
 });
 
-test("ignora linhas em branco e diferenças de fim de linha ou espaço", () => {
+test("ignores blank lines and differences in line endings or spaces", () => {
   assert.equal(mergeIndex("- [A](a.md)\n", "\n  - [A](a.md)  \r\n\n"), "- [A](a.md)\n");
 });
 
-test("acrescenta a quebra de linha quando o índice atual termina sem ela", () => {
+test("adds the line break when the current index ends without one", () => {
   assert.equal(mergeIndex("- [A](a.md)", "- [B](b.md)"), "- [A](a.md)\n- [B](b.md)\n");
 });
 
-test("conflito: reaproveita a descrição da linha do original, com o link trocado e (conflito) no fim", () => {
-  const indice = "- [Fato](fato.md) — o que ele diz\n";
+test("conflict: reuses the description of the original's line, with the link replaced and (conflito) at the end", () => {
+  const index = "- [Fato](fato.md) — o que ele diz\n";
   assert.equal(
-    withConflictLine(indice, "fato.md", "fato.conflito-1.md"),
+    withConflictLine(index, "fato.md", "fato.conflito-1.md"),
     "- [Fato](fato.md) — o que ele diz\n- [Fato](fato.conflito-1.md) — o que ele diz (conflito)\n",
   );
 });
 
-test("conflito sem linha do original no índice: linha simples; repetir não duplica", () => {
-  const uma = withConflictLine("", "fato.md", "fato.conflito-1.md");
-  assert.equal(uma, "- [fato.conflito-1.md](fato.conflito-1.md) (conflito)\n");
-  assert.equal(withConflictLine(uma, "fato.md", "fato.conflito-1.md"), uma);
+test("conflict without the original's line in the index: a simple line; repeating does not duplicate", () => {
+  const once = withConflictLine("", "fato.md", "fato.conflito-1.md");
+  assert.equal(once, "- [fato.conflito-1.md](fato.conflito-1.md) (conflito)\n");
+  assert.equal(withConflictLine(once, "fato.md", "fato.conflito-1.md"), once);
 });

@@ -1,16 +1,16 @@
-// Liga SIGINT e SIGTERM a um AbortController: o primeiro sinal aborta a execução (os filhos morrem e o registro é fechado).
-// Devolve a função que remove os handlers; o segundo Ctrl+C, sem handler, encerra o processo de vez.
+// Links SIGINT and SIGTERM to an AbortController: the first signal aborts the execution (the children die and the record is closed).
+// Returns the function that removes the handlers; a second Ctrl+C, with no handler, ends the process for good.
 
 /**
- * @param {AbortController} controle
- * @param {Pick<NodeJS.Process, "once" | "off">} [processo]
- * @returns {() => void} desligar
+ * @param {AbortController} controller
+ * @param {Pick<NodeJS.Process, "once" | "off">} [proc]
+ * @returns {() => void} detach
  */
-export function linkInterruption(controle, processo = process) {
-  const sinais = ["SIGINT", "SIGTERM"];
-  const aoInterromper = () => controle.abort();
-  for (const sinal of sinais) processo.once(sinal, aoInterromper);
+export function linkInterruption(controller, proc = process) {
+  const signals = ["SIGINT", "SIGTERM"];
+  const onInterrupt = () => controller.abort();
+  for (const signal of signals) proc.once(signal, onInterrupt);
   return () => {
-    for (const sinal of sinais) processo.off(sinal, aoInterromper);
+    for (const signal of signals) proc.off(signal, onInterrupt);
   };
 }

@@ -1,22 +1,22 @@
-# Modal (diálogo central)
+# Modal (central dialog)
 
-Superfície centralizada sobre um overlay que escurece o resto. Não tem âncora: nasce do centro e captura o foco. O movimento aqui é sobre chegada — a tela troca de modo e o olho vai para o diálogo sem ambiguidade.
+A centered surface over an overlay that darkens the rest. It has no anchor: it appears from the center and captures focus. Motion here is about arrival — the screen changes mode and the eye goes to the dialog without ambiguity.
 
-## Quando usar
+## When to use
 
-- Precisa de uma decisão ou de um formulário antes de seguir: confirmação destrutiva, edição pontual, aviso que bloqueia o fluxo.
-- O conteúdo é maior que um menu ou exige foco sustentado; não dá para fazer em popover ancorado.
-- O contexto de fundo continua relevante, mas subordinado — daí o overlay animado junto.
-- Se o conteúdo é apenas informativo e não exige decisão, prefira uma faixa ou toast: modal para tudo cansa.
+- A decision or a form is needed before proceeding: destructive confirmation, a focused edit, a notice that blocks the flow.
+- The content is larger than a menu or needs sustained focus; it cannot be done in an anchored popover.
+- The background context still matters but is secondary — hence the overlay animates along with it.
+- If the content is only informational and needs no decision, prefer a banner or toast: too many modals wear people out.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-- `role="dialog"` e `aria-modal="true"` no container do diálogo.
-- `aria-labelledby` apontando para o título obrigatório; `aria-describedby` para o texto de apoio quando houver.
-- `data-open="true|false"` no contêiner `.modal` é a fonte de verdade do aberto; overlay e diálogo, filhos dele, leem o mesmo estado.
-- Overlay com clique-para-fechar apenas quando fechar for seguro; em ação destrutiva, o clique fora pode ser ignorado.
-- Focus trap ativo enquanto aberto: `Tab` circula só dentro do diálogo. O foco inicial vai para o primeiro campo ou o botão principal.
-- Ao fechar (`Esc`, cancelar, confirmar), o estado vira `false` e o foco volta ao elemento que abriu.
+- `role="dialog"` and `aria-modal="true"` on the dialog container.
+- `aria-labelledby` pointing to the required title; `aria-describedby` for supporting text when present.
+- `data-open="true|false"` on the `.modal` container is the source of truth for open; the overlay and the dialog, its children, read the same state.
+- Overlay click-to-close only when closing is safe; for a destructive action, the outside click may be ignored.
+- Focus trap active while open: `Tab` cycles only inside the dialog. Initial focus goes to the first field or the primary button.
+- On close (`Esc`, cancel, confirm), the state becomes `false` and focus returns to the element that opened it.
 
 ```html
 <div class="modal" data-open="false">
@@ -30,14 +30,14 @@ Superfície centralizada sobre um overlay que escurece o resto. Não tem âncora
 </div>
 ```
 
-## Como (com os tokens)
+## How (with the tokens)
 
-- Abrir em `--mov-duracao-base` com `--mov-ease-suave`: escala de `--mov-escala-abertura` (`0.96`) até `1`, e opacidade de `0` a `1` no mesmo tempo.
-- Fechar mais rápido, em `--mov-duracao-rapida` com `--mov-ease-padrao`, porque a saída já foi decidida e a resposta precisa ser imediata.
-- O overlay anima junto, só opacidade, de transparente ao tom de fundo, na mesma janela do diálogo. Overlay instantâneo com diálogo animado parece bug.
-- Trave o scroll do fundo ao abrir (`overflow: hidden` no `html`/`body` ou no container raiz) e destrave ao fechar; nunca no meio da animação, para não reflowar a tela sob o diálogo.
-- Centralize com o layout (grid/flex), não com `translate` de posição, para que a escala parta do centro real.
-- Mantenha o nó montado enquanto fecha e só aplique `visibility: hidden` ao fim, no contêiner: overlay e diálogo herdam, e nada fechado recebe foco nem clique.
+- Open in `--mov-duracao-base` with `--mov-ease-suave`: scale from `--mov-escala-abertura` (`0.96`) up to `1`, and opacity from `0` to `1` over the same time.
+- Close faster, in `--mov-duracao-rapida` with `--mov-ease-padrao`, because the exit is already decided and the response must be immediate.
+- The overlay animates along, opacity only, from transparent to the background tone, in the same window as the dialog. An instant overlay with an animated dialog looks like a bug.
+- Lock background scroll on open (`overflow: hidden` on `html`/`body` or the root container) and unlock on close; never mid-animation, so the screen does not reflow under the dialog.
+- Center with layout (grid/flex), not with a position `translate`, so the scale starts from the true center.
+- Keep the node mounted while closing and apply `visibility: hidden` only at the end, on the container: the overlay and dialog inherit it, and nothing closed receives focus or clicks.
 
 ```css
 .modal {
@@ -88,20 +88,20 @@ Superfície centralizada sobre um overlay que escurece o resto. Não tem âncora
 }
 ```
 
-## Não faça
+## Don't
 
-- Fazer o modal "pular" de um canto ou deslizar da borda: sem âncora, ele pertence ao centro. Qualquer trajetória lateral sugere origem que não existe.
-- Bounce decorativo, escala acima de `1` ou elástico: diálogo é decisão, não brinquedo. O movimento termina onde o conteúdo fica.
-- Esquecer o overlay animado: fundo que aparece seco enquanto o diálogo cresce denuncia duas velocidades.
-- Fechar sem devolver o foco ao gatilho: o usuário de teclado se perde no documento.
-- Destravar o scroll antes do fim da saída, reflowando a página sob o overlay ainda visível.
-- Empilhar dois modais com animações concorrentes. Se há diálogo sobre diálogo, o segundo é um caso raro e merece tratamento próprio.
+- Make the modal "jump" from a corner or slide in from an edge: with no anchor, it belongs to the center. Any lateral path suggests an origin that does not exist.
+- Add decorative bounce, scale above `1`, or elastic motion: a dialog is a decision, not a toy. The motion ends where the content stays.
+- Forget the animated overlay: a background that appears dry while the dialog grows reveals two speeds.
+- Close without returning focus to the trigger: keyboard users get lost in the document.
+- Unlock scroll before the exit ends, reflowing the page under the still-visible overlay.
+- Stack two modals with competing animations. If a dialog sits on a dialog, the second is a rare case and deserves its own handling.
 
-## Acessibilidade
+## Accessibility
 
-- `aria-modal="true"` e `role="dialog"`, com `aria-labelledby` sempre preenchido por um título visível.
-- Focus trap real: `Tab` e `Shift+Tab` não escapam do diálogo; itens fora ficam inalcançáveis enquanto aberto.
-- Foco inicial dentro do diálogo (primeiro campo ou ação primária). `Esc` fecha e o foco retorna ao trigger que abriu.
-- Clique fora fecha apenas quando isso não perde dados; caso contrário, ofereça um cancelar explícito.
-- Com `prefers-reduced-motion: reduce`, sem escala: só fade de `--mov-duracao-micro`. A mudança de modo permanece legível sem o movimento.
-- O overlay escurece o fundo o suficiente para o contraste do diálogo, independentemente da animação.
+- `aria-modal="true"` and `role="dialog"`, with `aria-labelledby` always filled by a visible title.
+- Real focus trap: `Tab` and `Shift+Tab` do not escape the dialog; items outside are unreachable while open.
+- Initial focus inside the dialog (first field or primary action). `Esc` closes and focus returns to the trigger that opened it.
+- Outside click closes only when that does not lose data; otherwise, offer an explicit cancel.
+- With `prefers-reduced-motion: reduce`, no scale: only a fade of `--mov-duracao-micro`. The mode change stays readable without the motion.
+- The overlay darkens the background enough for the dialog's contrast, regardless of the animation.

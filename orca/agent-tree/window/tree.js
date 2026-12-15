@@ -10,167 +10,167 @@ import {
 } from "./format.js";
 
 export function createTreeRenderer({ camadaCurvas, camadaCartoes, aoSelecionarAgente }) {
-  const curvas = createCurveLayer(camadaCurvas);
-  const mapaCartoes = new Map();
-  let cartaoSessao = null;
+  const curveLayer = createCurveLayer(camadaCurvas);
+  const cardMap = new Map();
+  let sessionCard = null;
 
-  function garantirCartaoSessao() {
-    if (cartaoSessao) return cartaoSessao;
-    const raiz = document.createElement("div");
-    raiz.className = "cartao-sessao";
+  function ensureSessionCard() {
+    if (sessionCard) return sessionCard;
+    const root = document.createElement("div");
+    root.className = "cartao-sessao";
 
-    const topo = document.createElement("div");
-    topo.className = "cartao-sessao-topo";
+    const topBar = document.createElement("div");
+    topBar.className = "cartao-sessao-topo";
 
-    const ponto = document.createElement("span");
-    ponto.className = "ponto";
-    ponto.setAttribute("aria-hidden", "true");
+    const dot = document.createElement("span");
+    dot.className = "ponto";
+    dot.setAttribute("aria-hidden", "true");
 
-    const titulo = document.createElement("span");
-    titulo.className = "cartao-sessao-titulo";
+    const title = document.createElement("span");
+    title.className = "cartao-sessao-titulo";
 
-    topo.append(ponto, titulo);
+    topBar.append(dot, title);
 
-    const projeto = document.createElement("div");
-    projeto.className = "cartao-sessao-projeto";
+    const project = document.createElement("div");
+    project.className = "cartao-sessao-projeto";
 
     const meta = document.createElement("div");
     meta.className = "cartao-sessao-meta";
 
-    raiz.append(topo, projeto, meta);
-    camadaCartoes.append(raiz);
-    cartaoSessao = { raiz, ponto, titulo, projeto, meta };
-    return cartaoSessao;
+    root.append(topBar, project, meta);
+    camadaCartoes.append(root);
+    sessionCard = { raiz: root, ponto: dot, titulo: title, projeto: project, meta };
+    return sessionCard;
   }
 
-  function atualizarCartaoSessao(blocoSessao) {
-    const registro = garantirCartaoSessao();
-    const { dados, x, y } = blocoSessao;
-    const trabalhando = dados.estado === "trabalhando";
-    const agentes = Array.isArray(dados.agentes) ? dados.agentes : [];
-    const rodando = agentes.filter((a) => a.estado === "rodando").length;
+  function updateSessionCard(sessionBlock) {
+    const record = ensureSessionCard();
+    const { dados, x, y } = sessionBlock;
+    const working = dados.estado === "trabalhando";
+    const agents = Array.isArray(dados.agentes) ? dados.agentes : [];
+    const running = agents.filter((a) => a.estado === "rodando").length;
     const { principal, secundario } = sessionLabelParts(dados);
 
-    registro.raiz.style.left = `${x}px`;
-    registro.raiz.style.top = `${y}px`;
-    registro.raiz.title = secundario ? `${principal} · ${secundario}` : principal;
-    registro.ponto.classList.toggle("ponto-trabalhando", trabalhando);
-    registro.titulo.textContent = principal;
-    registro.projeto.hidden = secundario === "";
-    registro.projeto.textContent = secundario;
+    record.raiz.style.left = `${x}px`;
+    record.raiz.style.top = `${y}px`;
+    record.raiz.title = secundario ? `${principal} · ${secundario}` : principal;
+    record.ponto.classList.toggle("ponto-trabalhando", working);
+    record.titulo.textContent = principal;
+    record.projeto.hidden = secundario === "";
+    record.projeto.textContent = secundario;
 
-    const totalTexto = `${agentes.length} ${agentes.length === 1 ? "agente" : "agentes"}`;
-    const partes = [trabalhando ? "trabalhando" : "parada"];
-    if (rodando > 0) partes.push(`${rodando} rodando`);
-    partes.push(totalTexto);
-    registro.meta.textContent = partes.join(" · ");
+    const totalText = `${agents.length} ${agents.length === 1 ? "agent" : "agents"}`;
+    const parts = [working ? "working" : "idle"];
+    if (running > 0) parts.push(`${running} running`);
+    parts.push(totalText);
+    record.meta.textContent = parts.join(" · ");
   }
 
-  function criarCartaoAgente(agenteId) {
-    const botao = document.createElement("button");
-    botao.type = "button";
-    botao.className = "cartao-agente";
-    botao.dataset.agenteId = agenteId;
+  function createAgentCard(agentId) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cartao-agente";
+    button.dataset.agenteId = agentId;
 
-    const cabecalho = document.createElement("div");
-    cabecalho.className = "agente-cabecalho";
+    const header = document.createElement("div");
+    header.className = "agente-cabecalho";
 
-    const ponto = document.createElement("span");
-    ponto.setAttribute("aria-hidden", "true");
+    const dot = document.createElement("span");
+    dot.setAttribute("aria-hidden", "true");
 
-    const tipo = document.createElement("span");
-    tipo.className = "agente-tipo";
+    const type = document.createElement("span");
+    type.className = "agente-tipo";
 
-    const tempo = document.createElement("span");
-    tempo.className = "agente-tempo";
+    const time = document.createElement("span");
+    time.className = "agente-tempo";
 
-    cabecalho.append(ponto, tipo, tempo);
+    header.append(dot, type, time);
 
-    const descricao = document.createElement("p");
-    descricao.className = "agente-descricao";
+    const description = document.createElement("p");
+    description.className = "agente-descricao";
 
-    const acoes = document.createElement("ul");
-    acoes.className = "agente-acoes";
+    const actions = document.createElement("ul");
+    actions.className = "agente-acoes";
 
-    botao.append(cabecalho, descricao, acoes);
-    botao.addEventListener("click", () => aoSelecionarAgente(agenteId, botao));
+    button.append(header, description, actions);
+    button.addEventListener("click", () => aoSelecionarAgente(agentId, button));
 
-    return { botao, ponto, tipo, tempo, descricao, acoes };
+    return { botao: button, ponto: dot, tipo: type, tempo: time, descricao: description, acoes: actions };
   }
 
-  function atualizarCartaoAgente(registro, no, selecionado, agoraMs) {
-    const { agente, x, y } = no;
-    const ia = normalizeAi(agente.ia);
-    const rodando = agente.estado === "rodando";
+  function updateAgentCard(record, node, selected, nowMs) {
+    const { agente, x, y } = node;
+    const ai = normalizeAi(agente.ia);
+    const running = agente.estado === "rodando";
 
-    registro.botao.style.left = `${x}px`;
-    registro.botao.style.top = `${y}px`;
-    registro.botao.classList.toggle("estado-erro", isErrorState(agente.estado));
-    registro.botao.classList.toggle("estado-concluido", isCompletedState(agente.estado));
-    registro.botao.classList.toggle("selecionado", selecionado);
-    registro.botao.setAttribute("aria-pressed", String(selecionado));
-    registro.botao.setAttribute("aria-label", `${agente.tipo || "Agente"}, ${stateLabelText(agente.estado)}, ${agente.descricao || "sem descrição"}`);
+    record.botao.style.left = `${x}px`;
+    record.botao.style.top = `${y}px`;
+    record.botao.classList.toggle("estado-erro", isErrorState(agente.estado));
+    record.botao.classList.toggle("estado-concluido", isCompletedState(agente.estado));
+    record.botao.classList.toggle("selecionado", selected);
+    record.botao.setAttribute("aria-pressed", String(selected));
+    record.botao.setAttribute("aria-label", `${agente.tipo || "Agent"}, ${stateLabelText(agente.estado)}, ${agente.descricao || "no description"}`);
 
-    registro.ponto.className = `ponto ponto-${ia}`;
-    registro.tipo.textContent = agente.tipo || "Agente";
-    registro.tempo.textContent = formatDuration(agente.inicio, rodando ? null : agente.fim, agoraMs);
-    registro.descricao.textContent = agente.descricao || "Sem descrição";
+    record.ponto.className = `ponto ponto-${ai}`;
+    record.tipo.textContent = agente.tipo || "Agent";
+    record.tempo.textContent = formatDuration(agente.inicio, running ? null : agente.fim, nowMs);
+    record.descricao.textContent = agente.descricao || "No description";
 
-    const ultimas = Array.isArray(agente.acoes) ? agente.acoes.slice(-3) : [];
-    const itens = [];
-    for (const acao of ultimas) {
-      const texto = formatAction(acao);
-      if (!texto) continue;
+    const latest = Array.isArray(agente.acoes) ? agente.acoes.slice(-3) : [];
+    const items = [];
+    for (const action of latest) {
+      const text = formatAction(action);
+      if (!text) continue;
       const li = document.createElement("li");
       li.className = "agente-acao";
-      li.textContent = texto;
-      itens.push(li);
+      li.textContent = text;
+      items.push(li);
     }
-    registro.acoes.replaceChildren(...itens);
+    record.acoes.replaceChildren(...items);
   }
 
   return {
-    renderizar(layout, agenteSelecionadoId, agoraMs) {
-      curvas.renderizar(layout);
-      atualizarCartaoSessao(layout.sessao);
+    renderizar(layout, selectedAgentId, nowMs) {
+      curveLayer.renderizar(layout);
+      updateSessionCard(layout.sessao);
 
-      const idsAtuais = new Set(layout.nos.map((n) => n.agente.id));
-      for (const [id, registro] of mapaCartoes.entries()) {
-        if (!idsAtuais.has(id)) {
-          registro.botao.remove();
-          mapaCartoes.delete(id);
+      const currentIds = new Set(layout.nos.map((n) => n.agente.id));
+      for (const [id, record] of cardMap.entries()) {
+        if (!currentIds.has(id)) {
+          record.botao.remove();
+          cardMap.delete(id);
         }
       }
 
-      let cursor = cartaoSessao.raiz.nextElementSibling;
-      for (const no of layout.nos) {
-        let registro = mapaCartoes.get(no.agente.id);
-        if (!registro) {
-          registro = criarCartaoAgente(no.agente.id);
-          mapaCartoes.set(no.agente.id, registro);
+      let cursor = sessionCard.raiz.nextElementSibling;
+      for (const node of layout.nos) {
+        let record = cardMap.get(node.agente.id);
+        if (!record) {
+          record = createAgentCard(node.agente.id);
+          cardMap.set(node.agente.id, record);
         }
-        atualizarCartaoAgente(registro, no, no.agente.id === agenteSelecionadoId, agoraMs);
+        updateAgentCard(record, node, node.agente.id === selectedAgentId, nowMs);
 
-        if (registro.botao !== cursor) {
-          camadaCartoes.insertBefore(registro.botao, cursor);
+        if (record.botao !== cursor) {
+          camadaCartoes.insertBefore(record.botao, cursor);
         } else {
           cursor = cursor.nextElementSibling;
         }
       }
     },
-    atualizarTempos(agentes, agoraMs) {
-      for (const agente of agentes) {
+    atualizarTempos(agents, nowMs) {
+      for (const agente of agents) {
         if (agente.estado !== "rodando") continue;
-        const registro = mapaCartoes.get(agente.id);
-        if (registro) {
-          registro.tempo.textContent = formatDuration(agente.inicio, null, agoraMs);
+        const record = cardMap.get(agente.id);
+        if (record) {
+          record.tempo.textContent = formatDuration(agente.inicio, null, nowMs);
         }
       }
     },
     limpar() {
-      curvas.limpar();
-      mapaCartoes.clear();
-      cartaoSessao = null;
+      curveLayer.limpar();
+      cardMap.clear();
+      sessionCard = null;
       camadaCartoes.replaceChildren();
     },
   };

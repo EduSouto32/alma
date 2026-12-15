@@ -1,6 +1,6 @@
 /**
- * Ponto de entrada do painel: inicializa e conecta estado, telas, renderização,
- * relógio e comunicação com o worker do plugin Orca.
+ * Panel entry point: initializes and connects state, screens, rendering,
+ * the clock and communication with the Orca plugin worker.
  */
 
 import { createSessionElement } from "./drawSession.js";
@@ -9,11 +9,11 @@ import { createClock } from "./clock.js";
 import { createScreenController } from "./screens.js";
 
 /**
- * Obtém o canal do plugin no ambiente do Orca.
+ * Gets the plugin channel in the Orca environment.
  *
  * @returns {{ request: Function, on: Function } | null}
  */
-function obterPluginOrca() {
+function getOrcaPlugin() {
   const plugin = globalThis.orca?.plugin;
   if (
     plugin &&
@@ -26,121 +26,121 @@ function obterPluginOrca() {
   return null;
 }
 
-function inicializar() {
-  const telas = createScreenController();
-  const estado = createPanelState();
-  const relogio = createClock(telas.conteinerDaLista);
-  let cancelarAssinatura = null;
+function initialize() {
+  const screens = createScreenController();
+  const state = createPanelState();
+  const clock = createClock(screens.conteinerDaLista);
+  let cancelSubscription = null;
 
   function aoAlternarExpansao(sessaoId, estavaRecolhida) {
-    estado.alternarExpansaoDaSessao(sessaoId, estavaRecolhida);
-    renderizarArvore(new Set());
+    state.alternarExpansaoDaSessao(sessaoId, estavaRecolhida);
+    renderTree(new Set());
   }
 
   function aoAlternarSelecaoDoAgente(chave) {
-    estado.alternarSelecaoDoAgente(chave);
-    renderizarArvore(new Set());
+    state.alternarSelecaoDoAgente(chave);
+    renderTree(new Set());
   }
 
   /**
-   * Renderiza o conjunto atual de sessões preservando foco e rolagem dos detalhes.
+   * Renders the current set of sessions while preserving the focus and scroll of the details.
    *
    * @param {Set<string>} novosAgentes
    */
-  function renderizarArvore(novosAgentes) {
-    const sessoes = estado.obterSessoes();
-    telas.atualizarResumo(sessoes);
+  function renderTree(novosAgentes) {
+    const sessions = state.obterSessoes();
+    screens.atualizarResumo(sessions);
 
-    if (sessoes.length === 0) {
-      relogio.parar();
-      telas.mostrarVazio();
+    if (sessions.length === 0) {
+      clock.parar();
+      screens.mostrarVazio();
       return;
     }
 
     const agoraMs = Date.now();
-    const geradoEm = estado.obterGeradoEm();
-    const fragmento = document.createDocumentFragment();
+    const geradoEm = state.obterGeradoEm();
+    const fragment = document.createDocumentFragment();
 
-    for (const sessao of sessoes) {
-      fragmento.append(
+    for (const sessao of sessions) {
+      fragment.append(
         createSessionElement({
           sessao,
           agoraMs,
           geradoEm,
-          recolhida: estado.sessaoEstaRecolhida(sessao),
+          recolhida: state.sessaoEstaRecolhida(sessao),
           novosAgentes,
-          agenteEstaSelecionado: estado.agenteEstaSelecionado,
+          agenteEstaSelecionado: state.agenteEstaSelecionado,
           aoAlternarExpansao,
           aoAlternarSelecaoDoAgente,
         })
       );
     }
 
-    telas.mostrarSucesso(fragmento);
-    relogio.sincronizar();
+    screens.mostrarSucesso(fragment);
+    clock.sincronizar();
   }
 
-  function aplicarDados(dados) {
-    const novosAgentes = estado.aplicarDados(dados);
-    renderizarArvore(novosAgentes);
+  function aplicarDados(data) {
+    const novosAgentes = state.aplicarDados(data);
+    renderTree(novosAgentes);
   }
 
-  function exibirErro(erro) {
-    relogio.parar();
-    telas.mostrarErro(erro);
+  function showError(error) {
+    clock.parar();
+    screens.mostrarErro(error);
   }
 
   /**
-   * Garante a assinatura única do evento de atualização do plugin.
+   * Ensures a single subscription to the plugin's update event.
    *
    * @param {{ on: Function }} plugin
    */
-  function garantirAssinatura(plugin) {
-    if (cancelarAssinatura !== null) {
+  function ensureSubscription(plugin) {
+    if (cancelSubscription !== null) {
       return;
     }
 
-    const retorno = plugin.on("arvore.mudou", (dados) => {
-      aplicarDados(dados);
+    const result = plugin.on("arvore.mudou", (data) => {
+      aplicarDados(data);
     });
 
-    cancelarAssinatura = typeof retorno === "function" ? retorno : () => {};
+    cancelSubscription = typeof result === "function" ? result : () => {};
   }
 
   /**
-   * Solicita o estado inicial da árvore ao worker do plugin.
+   * Requests the initial state of the tree from the plugin worker.
    */
-  async function carregarArvore() {
-    telas.mostrarCarregando();
+  async function loadTree() {
+    screens.mostrarCarregando();
 
-    const plugin = obterPluginOrca();
+    const plugin = getOrcaPlugin();
     if (!plugin) {
-      exibirErro("API do plugin Orca indisponível neste contexto.");
+      showError("Orca plugin API is unavailable in this context.");
       return;
     }
 
-    garantirAssinatura(plugin);
+    ensureSubscription(plugin);
 
     try {
-      const dados = await plugin.request("arvore.get");
-      aplicarDados(dados);
-    } catch (erro) {
-      exibirErro(erro);
+      const data = await plugin.request("arvore.get");
+      aplicarDados(data);
+    } catch (error) {
+      showError(error);
     }
   }
 
-  telas.aoTentarNovamente(() => {
-    void carregarArvore();
+  screens.aoTentarNovamente(() => {
+    void loadTree();
   });
 
   window.addEventListener("beforeunload", () => {
-    relogio.parar();
-    if (typeof cancelarAssinatura === "function") {
-      cancelarAssinatura();
+    clock.parar();
+    if (typeof cancelSubscription === "function") {
+      cancelSubscription();
     }
   });
 
-  void carregarArvore();
+  void loadTree();
 }
 
-inicializar();
+initialize();

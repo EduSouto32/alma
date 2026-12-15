@@ -1,23 +1,23 @@
-// Localiza o executável do OpenCode no PATH sem depender de shell.
-// No Windows o npm instala opencode.cmd, que o Node não inicia com shell: false: procura opencode.exe e,
-// ao lado do opencode.cmd, node_modules/opencode-ai/bin/opencode.exe. Nos outros sistemas, procura opencode executável.
+// Finds the OpenCode executable on PATH without depending on a shell.
+// On Windows npm installs opencode.cmd, which Node does not start with shell: false: it looks for opencode.exe and,
+// next to opencode.cmd, node_modules/opencode-ai/bin/opencode.exe. On other systems, it looks for an executable opencode.
 import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 
-function ehExecutavelNoDisco(caminho, ehWindows) {
+function isExecutableOnDisk(filePath, isWindows) {
   try {
-    if (!statSync(caminho).isFile()) return false;
-    if (!ehWindows) accessSync(caminho, constants.X_OK);
+    if (!statSync(filePath).isFile()) return false;
+    if (!isWindows) accessSync(filePath, constants.X_OK);
     return true;
   } catch {
     return false;
   }
 }
 
-function lerPath(ambiente) {
-  if (typeof ambiente.PATH === "string") return ambiente.PATH;
-  const chave = Object.keys(ambiente).find((nome) => nome.toLowerCase() === "path");
-  return chave && typeof ambiente[chave] === "string" ? ambiente[chave] : "";
+function readPath(environment) {
+  if (typeof environment.PATH === "string") return environment.PATH;
+  const key = Object.keys(environment).find((name) => name.toLowerCase() === "path");
+  return key && typeof environment[key] === "string" ? environment[key] : "";
 }
 
 /**
@@ -25,8 +25,8 @@ function lerPath(ambiente) {
  *   pathEnv?: string,
  *   ambiente?: NodeJS.ProcessEnv,
  *   plataforma?: string,
- *   ehExecutavel?: (caminho: string) => boolean,
- * }} [opcoes]
+ *   ehExecutavel?: (filePath: string) => boolean,
+ * }} [options]
  * @returns {string | null}
  */
 export function findOpencode({
@@ -35,30 +35,30 @@ export function findOpencode({
   plataforma = process.platform,
   ehExecutavel,
 } = {}) {
-  const ehWindows = plataforma === "win32";
-  const valorDoPath = pathEnv ?? lerPath(ambiente);
-  if (!valorDoPath) return null;
+  const isWindows = plataforma === "win32";
+  const pathValue = pathEnv ?? readPath(ambiente);
+  if (!pathValue) return null;
 
-  const verificar = ehExecutavel ?? ((caminho) => ehExecutavelNoDisco(caminho, ehWindows));
-  const caminhoDoSistema = ehWindows ? path.win32 : path.posix;
-  const separador = ehWindows ? ";" : ":";
+  const verify = ehExecutavel ?? ((filePath) => isExecutableOnDisk(filePath, isWindows));
+  const systemPath = isWindows ? path.win32 : path.posix;
+  const separator = isWindows ? ";" : ":";
 
-  for (const entrada of valorDoPath.split(separador)) {
-    const pasta = ehWindows ? entrada.trim().replace(/^"+|"+$/g, "") : entrada;
-    if (!pasta) continue;
+  for (const entry of pathValue.split(separator)) {
+    const folder = isWindows ? entry.trim().replace(/^"+|"+$/g, "") : entry;
+    if (!folder) continue;
 
-    if (ehWindows) {
-      const direto = caminhoDoSistema.join(pasta, "opencode.exe");
-      if (verificar(direto)) return direto;
+    if (isWindows) {
+      const direct = systemPath.join(folder, "opencode.exe");
+      if (verify(direct)) return direct;
 
-      const shim = caminhoDoSistema.join(pasta, "opencode.cmd");
-      if (verificar(shim)) {
-        const doNpm = caminhoDoSistema.join(pasta, "node_modules", "opencode-ai", "bin", "opencode.exe");
-        if (verificar(doNpm)) return doNpm;
+      const shim = systemPath.join(folder, "opencode.cmd");
+      if (verify(shim)) {
+        const fromNpm = systemPath.join(folder, "node_modules", "opencode-ai", "bin", "opencode.exe");
+        if (verify(fromNpm)) return fromNpm;
       }
     } else {
-      const executavel = caminhoDoSistema.join(pasta, "opencode");
-      if (verificar(executavel)) return executavel;
+      const executable = systemPath.join(folder, "opencode");
+      if (verify(executable)) return executable;
     }
   }
   return null;

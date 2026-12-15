@@ -1,19 +1,19 @@
 {
   "formato": 1,
-  "objetivo": "Cancelamento de pedido pelo cliente, com estorno, no back e na tela do pedido.",
+  "objetivo": "Customer order cancellation, with refund, in the back end and on the order screen.",
   "check": "npm test",
   "partes": [
     {
       "id": "onde-fica-o-pedido",
       "papel": "explorar",
-      "tarefa": "Onde o pedido muda de estado hoje, e quem chama o estorno do pagamento? Devolva os arquivos e as funções.",
-      "pronto": "A lista dos arquivos e das funções, com uma linha sobre o papel de cada uma."
+      "tarefa": "Where does the order change state today, and who calls the payment refund? Return the files and the functions.",
+      "pronto": "The list of files and functions, with one line on the role of each."
     },
     {
       "id": "cancelar-pedido",
       "papel": "regra",
-      "tarefa": "Caso de uso CancelarPedido: só o dono do pedido cancela, só antes do envio, e o estorno sai uma vez só.",
-      "pronto": "Command, handler e validator com testes do limite (enviado, já cancelado, outro cliente); check verde.",
+      "tarefa": "Use case CancelarPedido: only the order owner cancels, only before shipping, and the refund goes out only once.",
+      "pronto": "Command, handler and validator with boundary tests (shipped, already cancelled, another customer); check green.",
       "arquivos": ["src/Pedidos/Commands/CancelarPedido/", "tests/Pedidos/CancelarPedido/"],
       "partida": ["src/Pedidos/Commands/ConfirmarPedido/"],
       "dependeDe": ["onde-fica-o-pedido"],
@@ -22,8 +22,8 @@
     {
       "id": "botao-cancelar",
       "papel": "front",
-      "tarefa": "Botão Cancelar na tela do pedido, chamando POST /pedidos/{id}/cancelar, com os estados carregando, erro e sucesso.",
-      "pronto": "Componente e hook com testes; check verde.",
+      "tarefa": "Cancel button on the order screen, calling POST /pedidos/{id}/cancelar, with loading, error and success states.",
+      "pronto": "Component and hook with tests; check green.",
       "arquivos": ["web/src/features/pedidos/components/BotaoCancelar.tsx", "web/src/features/pedidos/hooks/useCancelarPedido.ts", "web/src/features/pedidos/__tests__/"],
       "dependeDe": ["onde-fica-o-pedido"],
       "revisar": true

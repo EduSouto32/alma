@@ -1,4 +1,4 @@
-// O aviso fixo que abre todo prompt do Gemini.
+// The fixed notice that opens every Gemini prompt.
 
 export const PINNED_NOTICE =
-  "Regras desta execução: para listar e buscar, use o terminal (rg, Get-ChildItem, Select-String); git não funciona aqui. Em modo leitura, não crie nem altere arquivo. Não rode build, testes, instalação de pacotes nem nada que apague arquivos: quem roda o check é quem te chamou. Não abra nada fora desta pasta. Não leia .env, chaves nem certificados.";
+  "Rules for this run: to list and search, use the terminal (rg, Get-ChildItem, Select-String); git does not work here. In read mode, do not create or change any file. Do not run build, tests, package installs or anything that deletes files: whoever called you runs the check. Do not open anything outside this folder. Do not read .env, keys or certificates.";

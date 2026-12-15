@@ -1,26 +1,26 @@
-// O tamanho que o Windows mede na linha de comando montada a partir dos argumentos, com as aspas e barras escapadas
-// como o libuv (Node) faz no spawn: aspas viram \", barras antes de aspas dobram, e o argumento com espaço, tab ou aspas vai entre aspas. Função pura.
+// The size Windows measures on the command line built from the arguments, with quotes and backslashes escaped
+// as libuv (Node) does at spawn: quotes become \", backslashes before quotes double, and an argument with a space, tab or quote goes between quotes. Pure function.
 
-function tamanhoDoArgumento(argumento) {
-  if (argumento === "") return 2;
-  if (!/[ \t"]/.test(argumento)) return argumento.length;
-  let tamanho = 2; // as aspas que cercam
-  let barras = 0;
-  for (const caractere of argumento) {
-    if (caractere === "\\") {
-      barras += 1;
-    } else if (caractere === '"') {
-      tamanho += barras * 2 + 2; // barras dobradas, mais \"
-      barras = 0;
+function sizeOfArgument(argument) {
+  if (argument === "") return 2;
+  if (!/[ \t"]/.test(argument)) return argument.length;
+  let size = 2; // the surrounding quotes
+  let backslashes = 0;
+  for (const character of argument) {
+    if (character === "\\") {
+      backslashes += 1;
+    } else if (character === '"') {
+      size += backslashes * 2 + 2; // doubled backslashes, plus \"
+      backslashes = 0;
     } else {
-      tamanho += barras + 1;
-      barras = 0;
+      size += backslashes + 1;
+      backslashes = 0;
     }
   }
-  return tamanho + barras * 2; // barras do fim dobram, para não escaparem as aspas de fechar
+  return size + backslashes * 2; // trailing backslashes double, so they do not escape the closing quote
 }
 
-/** @param {string[]} argumentos sem o nome do comando @returns {number} contando um espaço antes de cada argumento */
-export function commandLineSize(argumentos) {
-  return argumentos.reduce((soma, argumento) => soma + 1 + tamanhoDoArgumento(argumento), 0);
+/** @param {string[]} args without the command name @returns {number} counting one space before each argument */
+export function commandLineSize(args) {
+  return args.reduce((sum, argument) => sum + 1 + sizeOfArgument(argument), 0);
 }

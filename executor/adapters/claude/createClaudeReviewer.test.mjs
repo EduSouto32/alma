@@ -7,64 +7,64 @@ import { createClaudeReviewer } from "./createClaudeReviewer.mjs";
 import { REVIEW_SCHEMA } from "./reviewSchema.mjs";
 import { ClaudeFailureError } from "./claudeErrors.mjs";
 
-const raiz = path.resolve("raiz");
-const opcoes = { pasta: path.join(raiz, "parte"), registro: path.join(raiz, "r.log") };
-const pedido = { parte: { tarefa: "T", pronto: "P", arquivos: ["a/"] }, diff: "+x", modo: "normal" };
-const achado = { arquivo: "a.js", linha: 2, defeito: "d", correcao: "c", bloqueia: true };
-const saidaCom = (structured_output) => ({ codigo: 0, prazoEsgotado: false, stdout: JSON.stringify({ structured_output }) });
+const root = path.resolve("raiz");
+const options = { pasta: path.join(root, "parte"), registro: path.join(root, "r.log") };
+const request = { parte: { tarefa: "T", pronto: "P", arquivos: ["a/"] }, diff: "+x", modo: "normal" };
+const finding = { arquivo: "a.js", linha: 2, defeito: "d", correcao: "c", bloqueia: true };
+const outputWith = (structured_output) => ({ codigo: 0, prazoEsgotado: false, stdout: JSON.stringify({ structured_output }) });
 
-function executorFalso(saida) {
+function fakeExecutor(output) {
   const chamadas = [];
-  return { chamadas, executar: async (p) => { chamadas.push(p); return saida; } };
+  return { chamadas, executar: async (p) => { chamadas.push(p); return output; } };
 }
 const reviewer = () => createClaudeReviewer({ agente: readOnly(), caminhoDoPadrao: "C:/soul-agents/CLAUDE.md" });
 
-test("devolve o veredito, os achados e o não conferido; o prompt vai pelo stdin e o esquema é o da revisão", async () => {
-  const resposta = { veredito: "FALHOU", achados: [achado], naoConferido: "performance" };
-  const { executar, chamadas } = executorFalso(saidaCom(resposta));
-  const resultado = await reviewer()(pedido, { ...opcoes, executarProcesso: executar });
-  assert.deepEqual(resultado, resposta);
-  assert.match(chamadas[0].entrada, /Modo: normal/);
+test("returns the verdict, the findings and the unchecked part; the prompt goes through stdin and the schema is the review one", async () => {
+  const response = { veredito: "FALHOU", achados: [finding], naoConferido: "performance" };
+  const { executar, chamadas } = fakeExecutor(outputWith(response));
+  const result = await reviewer()(request, { ...options, executarProcesso: executar });
+  assert.deepEqual(result, response);
+  assert.match(chamadas[0].entrada, /Mode: normal/);
   const args = chamadas[0].argumentos;
   assert.deepEqual(JSON.parse(args[args.indexOf("--json-schema") + 1]), REVIEW_SCHEMA);
-  assert.ok(!args.some((a) => /^Bash/.test(a)), "o reviewer não tem terminal");
+  assert.ok(!args.some((a) => /^Bash/.test(a)), "the reviewer has no terminal");
 });
 
-test("PASSOU com observações é aceito; PASSOU com achado que bloqueia, FALHOU sem nenhum que bloqueia e a linha 0 são erro tipado", async () => {
-  const observacao = { ...achado, bloqueia: false };
-  const { executar } = executorFalso(saidaCom({ veredito: "PASSOU", achados: [observacao], naoConferido: "" }));
-  assert.equal((await reviewer()(pedido, { ...opcoes, executarProcesso: executar })).veredito, "PASSOU");
-  for (const resposta of [
-    { veredito: "PASSOU", achados: [achado], naoConferido: "" },
-    { veredito: "FALHOU", achados: [observacao], naoConferido: "" },
-    { veredito: "FALHOU", achados: [{ ...achado, linha: 0 }], naoConferido: "" },
+test("PASSOU with observations is accepted; PASSOU with a blocking finding, FALHOU without any blocking one and line 0 are typed errors", async () => {
+  const observation = { ...finding, bloqueia: false };
+  const { executar } = fakeExecutor(outputWith({ veredito: "PASSOU", achados: [observation], naoConferido: "" }));
+  assert.equal((await reviewer()(request, { ...options, executarProcesso: executar })).veredito, "PASSOU");
+  for (const response of [
+    { veredito: "PASSOU", achados: [finding], naoConferido: "" },
+    { veredito: "FALHOU", achados: [observation], naoConferido: "" },
+    { veredito: "FALHOU", achados: [{ ...finding, linha: 0 }], naoConferido: "" },
   ]) {
-    await assert.rejects(reviewer()(pedido, { ...opcoes, executarProcesso: executorFalso(saidaCom(resposta)).executar }), AdapterResponseError);
+    await assert.rejects(reviewer()(request, { ...options, executarProcesso: fakeExecutor(outputWith(response)).executar }), AdapterResponseError);
   }
 });
 
-test("textos longos e com quebras de linha saem normalizados", async () => {
-  const resposta = { veredito: "FALHOU", achados: [{ ...achado, defeito: "a\nb", correcao: "c".repeat(5_000) }], naoConferido: "" };
-  const { executar } = executorFalso(saidaCom(resposta));
-  const { achados } = await reviewer()(pedido, { ...opcoes, executarProcesso: executar });
+test("long texts and texts with line breaks come out normalized", async () => {
+  const response = { veredito: "FALHOU", achados: [{ ...finding, defeito: "a\nb", correcao: "c".repeat(5_000) }], naoConferido: "" };
+  const { executar } = fakeExecutor(outputWith(response));
+  const { achados } = await reviewer()(request, { ...options, executarProcesso: executar });
   assert.equal(achados[0].defeito, "a b");
   assert.equal(achados[0].correcao.length, 1_000);
 });
 
-test("FALHOU sem achado e resposta fora do formato são AdapterResponseError", async () => {
-  for (const resposta of [{ veredito: "FALHOU", achados: [], naoConferido: "" }, { veredito: "TALVEZ", achados: [], naoConferido: "" }, {}]) {
-    const { executar } = executorFalso(saidaCom(resposta));
-    await assert.rejects(reviewer()(pedido, { ...opcoes, executarProcesso: executar }), (e) => e instanceof AdapterResponseError && e.cli === "claude");
+test("FALHOU without a finding and a response outside the format are AdapterResponseError", async () => {
+  for (const response of [{ veredito: "FALHOU", achados: [], naoConferido: "" }, { veredito: "TALVEZ", achados: [], naoConferido: "" }, {}]) {
+    const { executar } = fakeExecutor(outputWith(response));
+    await assert.rejects(reviewer()(request, { ...options, executarProcesso: executar }), (e) => e instanceof AdapterResponseError && e.cli === "claude");
   }
 });
 
-test("is_error sobe tipado", async () => {
-  const { executar } = executorFalso({ codigo: 1, prazoEsgotado: false, stdout: '{"is_error":true,"subtype":"error_max_turns"}' });
-  await assert.rejects(reviewer()(pedido, { ...opcoes, executarProcesso: executar }), ClaudeFailureError);
+test("is_error surfaces typed", async () => {
+  const { executar } = fakeExecutor({ codigo: 1, prazoEsgotado: false, stdout: '{"is_error":true,"subtype":"error_max_turns"}' });
+  await assert.rejects(reviewer()(request, { ...options, executarProcesso: executar }), ClaudeFailureError);
 });
 
-test("modo desconhecido é erro antes de rodar o processo", async () => {
-  const { executar, chamadas } = executorFalso(saidaCom({}));
-  await assert.rejects(reviewer()({ ...pedido, modo: "x" }, { ...opcoes, executarProcesso: executar }), /modo de revisão/);
+test("an unknown mode is an error before running the process", async () => {
+  const { executar, chamadas } = fakeExecutor(outputWith({}));
+  await assert.rejects(reviewer()({ ...request, modo: "x" }, { ...options, executarProcesso: executar }), /unknown review mode/);
   assert.equal(chamadas.length, 0);
 });

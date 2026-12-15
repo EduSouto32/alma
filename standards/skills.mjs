@@ -1,46 +1,46 @@
-// Cada skill da soulAgents (uma pasta em <soulAgents>/skills) fica ligada na pasta de skills de cada agente instalado que lê skills.
+// Each skill of soul-agents (a folder in <soul-agents>/skills) is linked into the skills folder of each installed agent that reads skills.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, unlinkSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { linkFolder } from "./linkFolder.mjs";
 
 /**
- * Liga as skills da soulAgents e desliga as que saíram dela. Uma pasta de verdade com o mesmo nome é da pessoa: fica, e vira
- * aviso. Uma falha numa pasta de agente vira aviso e não impede as outras.
- * @param {{ daAlma: string, pastas: string[] }} skills a pasta das skills na soulAgents e a pasta de skills de cada agente; o
- *   agente está instalado quando a pasta dele (a de cima) existe, e a de skills é criada se faltar
- * @returns {string[]} o que mudou ou precisa de atenção, uma frase por item
+ * Links the soul-agents skills and unlinks the ones that left it. A real folder with the same name is the person's: it stays, and becomes
+ * a warning. A failure in one agent folder becomes a warning and does not stop the others.
+ * @param {{ daAlma: string, pastas: string[] }} skills the skills folder in soul-agents and the skills folder of each agent; the
+ *   agent is installed when its folder (the one above) exists, and the skills folder is created if missing
+ * @returns {string[]} what changed or needs attention, one sentence per item
  */
 export function syncSkills({ daAlma, pastas }) {
-  const nomes = existsSync(daAlma)
+  const names = existsSync(daAlma)
     ? readdirSync(daAlma, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
     : [];
-  const avisos = [];
-  for (const pasta of pastas.filter((p) => existsSync(dirname(p)))) {
+  const warnings = [];
+  for (const folder of pastas.filter((p) => existsSync(dirname(p)))) {
     try {
-      if (nomes.length > 0) mkdirSync(pasta, { recursive: true });
-      if (!existsSync(pasta)) continue;
-      for (const nome of nomes) {
-        const link = join(pasta, nome);
-        const feito = linkFolder(link, join(daAlma, nome));
-        if (feito) avisos.push(`Skills: ${feito}`);
-        else if (!lstatSync(link).isSymbolicLink()) avisos.push(`Skills: ${link} é uma pasta sua; a skill ${nome} da soulAgents não foi ligada ali`);
+      if (names.length > 0) mkdirSync(folder, { recursive: true });
+      if (!existsSync(folder)) continue;
+      for (const name of names) {
+        const link = join(folder, name);
+        const done = linkFolder(link, join(daAlma, name));
+        if (done) warnings.push(`Skills: ${done}`);
+        else if (!lstatSync(link).isSymbolicLink()) warnings.push(`Skills: ${link} is a folder of yours; the soul-agents skill ${name} was not linked there`);
       }
-      for (const orfa of ligacoesOrfas(pasta, daAlma, nomes)) {
-        unlinkSync(orfa);
-        avisos.push(`Skills: ${orfa} saiu da soulAgents e foi desligada`);
+      for (const orphan of orphanLinks(folder, daAlma, names)) {
+        unlinkSync(orphan);
+        warnings.push(`Skills: ${orphan} left soul-agents and was unlinked`);
       }
-    } catch (erro) {
-      avisos.push(`Skills: falhou em ${pasta}: ${erro.message}`);
+    } catch (error) {
+      warnings.push(`Skills: failed in ${folder}: ${error.message}`);
     }
   }
-  return avisos;
+  return warnings;
 }
 
-/** Os links da pasta que apontam para dentro das skills da soulAgents, para uma skill que não existe mais. */
-function ligacoesOrfas(pasta, daAlma, nomes) {
-  const dentroDaAlma = `${resolve(daAlma).toLowerCase()}${sep}`;
-  return readdirSync(pasta, { withFileTypes: true })
-    .filter((d) => d.isSymbolicLink() && !nomes.includes(d.name))
-    .map((d) => join(pasta, d.name))
-    .filter((link) => `${resolve(readlinkSync(link)).toLowerCase()}${sep}`.startsWith(dentroDaAlma));
+/** The links in the folder that point inside the soul-agents skills, for a skill that no longer exists. */
+function orphanLinks(folder, skillsFolder, names) {
+  const insideSoulAgents = `${resolve(skillsFolder).toLowerCase()}${sep}`;
+  return readdirSync(folder, { withFileTypes: true })
+    .filter((d) => d.isSymbolicLink() && !names.includes(d.name))
+    .map((d) => join(folder, d.name))
+    .filter((link) => `${resolve(readlinkSync(link)).toLowerCase()}${sep}`.startsWith(insideSoulAgents));
 }

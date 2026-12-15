@@ -1,17 +1,17 @@
-# Selo de notificação: badge sobre ícone
+# Notification badge: a badge over an icon
 
-## Quando usar
+## When to use
 
-Um indicador pequeno pousa sobre um trigger para dizer que há algo novo ali: contagem de não lidas, item pendente, status. É informação **acessória** sobre o botão; o botão continua sendo o que se clica, e o selo só qualifica. Se o selo carrega a informação principal, ele não é selo — é o conteúdo, e vai para outro lugar.
+A small indicator lands on a trigger to say there is something new there: an unread count, a pending item, a status. It is **secondary** information about the button; the button is still what gets clicked, and the badge only qualifies it. If the badge carries the main information, it is not a badge — it is the content, and it goes somewhere else.
 
-O selo aparece quando passa de zero para um (ou de um estado para outro) e some quando zera. Não é enfeite permanente: sem valor, não há selo.
+The badge appears when the count goes from zero to one (or from one state to another) and disappears when it reaches zero. It is not a permanent decoration: with no value, there is no badge.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-- A contagem ou o estado vai no **rótulo acessível do trigger**: `aria-label="Mensagens, 3 não lidas"`. O selo visual é `aria-hidden="true"`, porque repetir o número em dois lugares confunde o leitor de tela.
-- `data-badge="entrando|visivel|vazio"` no selo dirige a entrada, o repouso e a saída. `entrando` é o ponto de partida: force o primeiro quadro (`void selo.offsetWidth`) e passe a `visivel`. No primeiro render com contagem, o selo já nasce `visivel`, parado.
-- A mudança de contagem com o selo já visível é a troca de dígito do caso frequente de `11-number.md`, com o HTML e o CSS de lá dentro do selo; não é uma nova entrada.
-- Use `font-variant-numeric: tabular-nums` para o selo não mudar de largura quando a contagem cresce.
+- The count or state goes in the **trigger's accessible label**: `aria-label="Mensagens, 3 não lidas"`. The visual badge is `aria-hidden="true"`, because repeating the number in two places confuses screen readers.
+- `data-badge="entrando|visivel|vazio"` (entering|visible|empty) on the badge drives entry, rest and exit. `entrando` is the starting point: force the first frame (`void selo.offsetWidth`) and switch to `visivel`. On the first render with a count, the badge is born `visivel`, still.
+- A change of count while the badge is already visible is the frequent-case digit swap from `11-number.md`, with that file's HTML and CSS inside the badge; it is not a new entry.
+- Use `font-variant-numeric: tabular-nums` so the badge does not change width when the count grows.
 
 ```html
 <button class="icone-notificacao" type="button" aria-label="Mensagens, 3 não lidas">
@@ -24,11 +24,11 @@ O selo aparece quando passa de zero para um (ou de um estado para outro) e some 
 </button>
 ```
 
-## Como (com os tokens)
+## How (with the tokens)
 
-O selo entra deslizando na diagonal de fora do canto e dá um pop contido: começa deslocado em `--mov-distancia-curta` nos dois eixos e em escala menor, e chega ao repouso com `--mov-ease-mola` em `--mov-duracao-enfase`. A mola é curta; é um pouso, não um salto.
+The badge slides in diagonally from outside the corner and gives a contained pop: it starts displaced by `--mov-distancia-curta` on both axes and at a smaller scale, and reaches rest with `--mov-ease-mola` over `--mov-duracao-enfase`. The spring is short; it is a landing, not a jump.
 
-Quando a contagem muda com o selo já presente, só o número se move, sem repetir o pop. Ao zerar, o selo encolhe e some com `--mov-duracao-rapida` e `--mov-ease-suave`, sem mola.
+When the count changes with the badge already present, only the number moves, without repeating the pop. When it reaches zero, the badge shrinks and disappears with `--mov-duracao-rapida` and `--mov-ease-suave`, no spring.
 
 ```css
 .icone-notificacao { position: relative; }
@@ -63,22 +63,22 @@ Quando a contagem muda com o selo já presente, só o número se move, sem repet
 .selo[data-badge="vazio"]   { opacity: 0; transform: scale(0.6); }
 ```
 
-A contagem acima de 99 vira "99+" em texto, para o selo não crescer sem limite.
+Counts above 99 become "99+" as text, so the badge does not grow without limit.
 
-## Não faça
+## Don't
 
-- Badge pulsando em loop; movimento perpétuo distrai do que importa.
-- Reanimar a entrada a cada revalidação de dado, mesmo com a contagem igual.
-- Selo decorativo sem significado, que não corresponde a nenhum estado do sistema.
-- Número com contraste fraco sobre o fundo do selo; ele precisa ser lido, não só visto.
-- Repetir a contagem no `aria-label` do botão e no conteúdo acessível do selo ao mesmo tempo.
+- A badge pulsing in a loop; perpetual motion distracts from what matters.
+- Re-animating the entry on every data revalidation, even when the count is unchanged.
+- A decorative badge with no meaning, matching no system state.
+- A number with weak contrast on the badge's background; it must be read, not just seen.
+- Repeating the count in the button's `aria-label` and in the badge's accessible content at the same time.
 
-## Acessibilidade
+## Accessibility
 
-- A contagem e o estado vivem no texto acessível do botão, não só no selo visual; o selo é `aria-hidden="true"`.
-- Atualize o `aria-label` quando a contagem mudar, mas sem transformar o botão em região viva que anuncia cada mudança.
-- "3 não lidas" é melhor que "3": o rótulo diz o que o número significa.
-- Com `prefers-reduced-motion`, o selo entra com fade, sem slide nem pop:
+- The count and state live in the button's accessible text, not only in the visual badge; the badge is `aria-hidden="true"`.
+- Update the `aria-label` when the count changes, but without turning the button into a live region that announces every change.
+- "3 unread" is better than "3": the label says what the number means.
+- With `prefers-reduced-motion`, the badge enters with a fade, no slide or pop:
 
 ```css
 @media (prefers-reduced-motion: reduce) {

@@ -3,20 +3,20 @@ import { EventEmitter } from "node:events";
 import { test } from "node:test";
 import { linkInterruption } from "./linkInterruption.mjs";
 
-for (const sinal of ["SIGINT", "SIGTERM"]) {
-  test(`${sinal} aborta o controle`, () => {
-    const processo = new EventEmitter();
-    const controle = new AbortController();
-    linkInterruption(controle, processo);
-    processo.emit(sinal);
-    assert.equal(controle.signal.aborted, true);
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  test(`${signal} aborts the controller`, () => {
+    const proc = new EventEmitter();
+    const controller = new AbortController();
+    linkInterruption(controller, proc);
+    proc.emit(signal);
+    assert.equal(controller.signal.aborted, true);
   });
 }
 
-test("desligar remove os handlers dos dois sinais", () => {
-  const processo = new EventEmitter();
-  const desligar = linkInterruption(new AbortController(), processo);
-  assert.equal(processo.listenerCount("SIGINT") + processo.listenerCount("SIGTERM"), 2);
-  desligar();
-  assert.equal(processo.listenerCount("SIGINT") + processo.listenerCount("SIGTERM"), 0);
+test("detaching removes the handlers of both signals", () => {
+  const proc = new EventEmitter();
+  const detach = linkInterruption(new AbortController(), proc);
+  assert.equal(proc.listenerCount("SIGINT") + proc.listenerCount("SIGTERM"), 2);
+  detach();
+  assert.equal(proc.listenerCount("SIGINT") + proc.listenerCount("SIGTERM"), 0);
 });

@@ -1,28 +1,28 @@
-// Deriva um nome curto e legível para a sessão a partir do diretório de trabalho. Função pura.
+// Derives a short, readable name for the session from its working directory. Pure function.
 
-const NOME_PADRAO = "sessão";
+const DEFAULT_NAME = "session";
 
 /**
- * Gera o rótulo curto da sessão a partir do `cwd`.
- * Em caminhos com o segmento `workspaces`, combina os dois segmentos seguintes com ` · `.
+ * Builds the short session label from the `cwd`.
+ * On paths with the `workspaces` segment, joins the two following segments with ` · `.
  *
  * @param {string | null | undefined} cwd
  * @returns {string}
  */
 export function sessionName(cwd) {
-  if (typeof cwd !== "string") return NOME_PADRAO;
+  if (typeof cwd !== "string") return DEFAULT_NAME;
 
-  const segmentos = cwd
+  const segments = cwd
     .trim()
     .split(/[/\\]+/)
     .filter(Boolean);
 
-  if (segmentos.length === 0) return NOME_PADRAO;
+  if (segments.length === 0) return DEFAULT_NAME;
 
-  const indiceWorkspaces = segmentos.indexOf("workspaces");
-  if (indiceWorkspaces !== -1 && indiceWorkspaces + 2 < segmentos.length) {
-    return `${segmentos[indiceWorkspaces + 1]} · ${segmentos[indiceWorkspaces + 2]}`;
+  const workspacesIndex = segments.indexOf("workspaces");
+  if (workspacesIndex !== -1 && workspacesIndex + 2 < segments.length) {
+    return `${segments[workspacesIndex + 1]} · ${segments[workspacesIndex + 2]}`;
   }
 
-  return segmentos[segmentos.length - 1];
+  return segments[segments.length - 1];
 }

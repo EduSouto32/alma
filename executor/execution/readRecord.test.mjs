@@ -9,115 +9,115 @@ import { writeRecord } from "./writeRecord.mjs";
 import { readRecord } from "./readRecord.mjs";
 import { RECORD_FILE, updatePartState, createExecutionRecord } from "./executionRecord.mjs";
 
-let raiz;
+let root;
 before(async () => {
-  raiz = await mkdtemp(path.join(tmpdir(), "soul-agents-ler-registro-"));
+  root = await mkdtemp(path.join(tmpdir(), "soul-agents-read-record-"));
 });
-after(() => rm(raiz, { recursive: true, force: true, maxRetries: 3 }));
+after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
 
-const registroBase = createExecutionRecord({
+const baseRecord = createExecutionRecord({
   id: "20260105-030409-a1b2",
   plano: planForTest(),
   base: "main",
   inicio: "2026-01-05T03:04:09Z",
 });
 
-test("lê exatamente o registro gravado (inclusive depois de substituído)", async () => {
-  const pasta = path.join(raiz, "ida-e-volta");
-  await writeRecord(pasta, registroBase);
-  assert.deepEqual(await readRecord(pasta), registroBase);
+test("reads exactly the record written (including after it is replaced)", async () => {
+  const folder = path.join(root, "round-trip");
+  await writeRecord(folder, baseRecord);
+  assert.deepEqual(await readRecord(folder), baseRecord);
 
-  const atualizado = updatePartState(registroBase, {
+  const updated = updatePartState(baseRecord, {
     parte: "a",
     estado: "rodando",
     instante: "2026-01-05T03:05:00Z",
     log: "logs/a.log",
   });
-  await writeRecord(pasta, atualizado);
-  assert.deepEqual(await readRecord(pasta), atualizado);
+  await writeRecord(folder, updated);
+  assert.deepEqual(await readRecord(folder), updated);
 });
 
-test("aceita execucao.json gravado com BOM UTF-8", async () => {
-  const pasta = path.join(raiz, "com-bom");
-  await mkdir(pasta, { recursive: true });
-  await writeFile(path.join(pasta, RECORD_FILE), `\uFEFF${JSON.stringify(registroBase)}`, "utf8");
-  assert.deepEqual(await readRecord(pasta), registroBase);
+test("accepts execucao.json written with a UTF-8 BOM", async () => {
+  const folder = path.join(root, "com-bom");
+  await mkdir(folder, { recursive: true });
+  await writeFile(path.join(folder, RECORD_FILE), `﻿${JSON.stringify(baseRecord)}`, "utf8");
+  assert.deepEqual(await readRecord(folder), baseRecord);
 });
 
-test("pasta sem execucao.json lança ExecutionError com o caminho e ENOENT", async () => {
-  const pasta = path.join(raiz, "ausente");
+test("a folder without execucao.json throws ExecutionError with the path and ENOENT", async () => {
+  const folder = path.join(root, "ausente");
   await assert.rejects(
-    readRecord(pasta),
-    (erro) => erro instanceof ExecutionError && erro.message.includes(RECORD_FILE) && erro.message.includes("ENOENT"),
+    readRecord(folder),
+    (error) => error instanceof ExecutionError && error.message.includes(RECORD_FILE) && error.message.includes("ENOENT"),
   );
 });
 
-test("JSON quebrado lança ExecutionError com o caminho", async () => {
-  const pasta = path.join(raiz, "quebrado");
-  await mkdir(pasta, { recursive: true });
-  await writeFile(path.join(pasta, RECORD_FILE), "{ id: ", "utf8");
+test("broken JSON throws ExecutionError with the path", async () => {
+  const folder = path.join(root, "quebrado");
+  await mkdir(folder, { recursive: true });
+  await writeFile(path.join(folder, RECORD_FILE), "{ id: ", "utf8");
   await assert.rejects(
-    readRecord(pasta),
-    (erro) => erro instanceof ExecutionError && erro.message.includes(RECORD_FILE) && /JSON inválido/.test(erro.message),
+    readRecord(folder),
+    (error) => error instanceof ExecutionError && error.message.includes(RECORD_FILE) && /invalid JSON/.test(error.message),
   );
 });
 
-test("JSON válido fora da forma de registro lança ExecutionError com o caminho", async () => {
-  for (const [nome, conteudo] of [
+test("valid JSON outside the record shape throws ExecutionError with the path", async () => {
+  for (const [name, content] of [
     ["nulo", "null"],
     ["lista", "[]"],
     ["vazio", "{}"],
     ["id-vazio", JSON.stringify({ id: "   ", partes: [] })],
   ]) {
-    const pasta = path.join(raiz, `forma-${nome}`);
-    await mkdir(pasta, { recursive: true });
-    await writeFile(path.join(pasta, RECORD_FILE), conteudo, "utf8");
+    const folder = path.join(root, `forma-${name}`);
+    await mkdir(folder, { recursive: true });
+    await writeFile(path.join(folder, RECORD_FILE), content, "utf8");
     await assert.rejects(
-      readRecord(pasta),
-      (erro) => erro instanceof ExecutionError && erro.message.includes(RECORD_FILE) && /inválido/.test(erro.message),
+      readRecord(folder),
+      (error) => error instanceof ExecutionError && error.message.includes(RECORD_FILE) && /invalid/.test(error.message),
     );
   }
 });
 
-test("recusa partes inválidas (não objeto, id, papel ou estado desconhecido) citando o caminho", async () => {
-  const casos = [
-    ["parte-nula", [null], /partes\[0\] inválida/],
-    ["id-vazio", [{ id: "", papel: "regra", estado: "pendente" }], /partes\[0\]\.id inválido/],
-    ["id-espacos", [{ id: "   ", papel: "regra", estado: "pendente" }], /partes\[0\]\.id inválido/],
-    ["id-numero", [{ id: 123, papel: "regra", estado: "pendente" }], /partes\[0\]\.id inválido/],
+test("refuses invalid parts (not an object, id, role or unknown state) citing the path", async () => {
+  const cases = [
+    ["parte-nula", [null], /partes\[0\] invalid/],
+    ["id-vazio", [{ id: "", papel: "regra", estado: "pendente" }], /partes\[0\]\.id invalid/],
+    ["id-espacos", [{ id: "   ", papel: "regra", estado: "pendente" }], /partes\[0\]\.id invalid/],
+    ["id-numero", [{ id: 123, papel: "regra", estado: "pendente" }], /partes\[0\]\.id invalid/],
     [
       "id-repetido",
       [
         { id: "a", papel: "regra", estado: "pendente" },
         { id: "a", papel: "front", estado: "pendente" },
       ],
-      /partes\[1\]\.id repetido/,
+      /partes\[1\]\.id repeated/,
     ],
-    ["papel-vazio", [{ id: "a", papel: "", estado: "pendente" }], /partes\[0\]\.papel inválido/],
-    ["papel-desconhecido", [{ id: "a", papel: "desconhecido", estado: "pendente" }], /partes\[0\]\.papel inválido/],
-    ["papel-prototype", [{ id: "a", papel: "toString", estado: "pendente" }], /partes\[0\]\.papel inválido/],
-    ["estado-desconhecido", [{ id: "a", papel: "regra", estado: "desconhecido" }], /partes\[0\]\.estado inválido/],
-    ["estado-prototype", [{ id: "a", papel: "regra", estado: "toString" }], /partes\[0\]\.estado inválido/],
-    ["estado-nulo", [{ id: "a", papel: "regra", estado: null }], /partes\[0\]\.estado inválido/],
+    ["papel-vazio", [{ id: "a", papel: "", estado: "pendente" }], /partes\[0\]\.papel invalid/],
+    ["papel-desconhecido", [{ id: "a", papel: "desconhecido", estado: "pendente" }], /partes\[0\]\.papel invalid/],
+    ["papel-prototype", [{ id: "a", papel: "toString", estado: "pendente" }], /partes\[0\]\.papel invalid/],
+    ["estado-desconhecido", [{ id: "a", papel: "regra", estado: "desconhecido" }], /partes\[0\]\.estado invalid/],
+    ["estado-prototype", [{ id: "a", papel: "regra", estado: "toString" }], /partes\[0\]\.estado invalid/],
+    ["estado-nulo", [{ id: "a", papel: "regra", estado: null }], /partes\[0\]\.estado invalid/],
   ];
 
-  for (const [nome, partes, padrao] of casos) {
-    const pasta = path.join(raiz, `parte-${nome}`);
-    await mkdir(pasta, { recursive: true });
+  for (const [name, partes, pattern] of cases) {
+    const folder = path.join(root, `parte-${name}`);
+    await mkdir(folder, { recursive: true });
     await writeFile(
-      path.join(pasta, RECORD_FILE),
-      JSON.stringify({ ...registroBase, partes }),
+      path.join(folder, RECORD_FILE),
+      JSON.stringify({ ...baseRecord, partes }),
       "utf8",
     );
     await assert.rejects(
-      readRecord(pasta),
-      (erro) => erro instanceof ExecutionError && erro.message.includes(RECORD_FILE) && padrao.test(erro.message),
-      `esperava erro em ${nome}`,
+      readRecord(folder),
+      (error) => error instanceof ExecutionError && error.message.includes(RECORD_FILE) && pattern.test(error.message),
+      `expected an error in ${name}`,
     );
   }
 });
 
-test("recusa pasta vazia ou que não é texto", async () => {
+test("refuses an empty folder or one that is not text", async () => {
   await assert.rejects(readRecord(""), ExecutionError);
   await assert.rejects(readRecord("   "), ExecutionError);
   await assert.rejects(readRecord(null), ExecutionError);

@@ -1,33 +1,33 @@
 /**
- * Funções puras de formatação dos textos exibidos no painel.
- * Sem acesso a DOM nem relógio interno.
+ * Pure formatting functions for the texts shown in the panel.
+ * No access to the DOM or to an internal clock.
  */
 
 import { duracao } from "./treeDrawing.js";
 import { getSessionAgents, safeText } from "./normalizeData.js";
 
 /**
- * Resolve os textos principal (título) e secundário (projeto) do cabeçalho da sessão.
- * Sem título, devolve apenas o nome do projeto como texto principal.
+ * Resolves the main (title) and secondary (project) texts of the session header.
+ * Without a title, returns only the project name as the main text.
  *
  * @param {object} sessao
  * @returns {{ principal: string, secundario: string, dica: string }}
  */
 export function sessionLabels(sessao) {
-  const titulo = safeText(sessao?.titulo).trim();
-  const nome = safeText(sessao?.nome).trim();
+  const title = safeText(sessao?.titulo).trim();
+  const name = safeText(sessao?.nome).trim();
 
-  if (titulo.length > 0) {
-    const dica = nome.length > 0 ? `${titulo} — ${nome}` : titulo;
-    return { principal: titulo, secundario: nome, dica };
+  if (title.length > 0) {
+    const dica = name.length > 0 ? `${title} — ${name}` : title;
+    return { principal: title, secundario: name, dica };
   }
 
-  const principal = nome || "Sessão sem nome";
+  const principal = name || "Unnamed session";
   return { principal, secundario: "", dica: principal };
 }
 
 /**
- * Formata a contagem de agentes no cabeçalho da sessão.
+ * Formats the agent count in the session header.
  *
  * @param {object} sessao
  * @param {Array<object>} agentes
@@ -37,27 +37,27 @@ export function sessionLabels(sessao) {
  */
 export function sessionCountText(sessao, agentes, recolhida, agoraMs) {
   const total = agentes.length;
-  const rodando = agentes.filter(
+  const running = agentes.filter(
     (agente) => agente?.estado === "rodando"
   ).length;
 
-  if (!recolhida && sessao?.estado === "trabalhando" && rodando > 0) {
-    return `${rodando} rodando · ${total}`;
+  if (!recolhida && sessao?.estado === "trabalhando" && running > 0) {
+    return `${running} running · ${total}`;
   }
 
-  const contagem = total === 1 ? "1 agente" : `${total} agentes`;
+  const count = total === 1 ? "1 agent" : `${total} agents`;
   if (
     sessao?.estado !== "parada" ||
     typeof sessao?.ultimaAtividade !== "number"
   ) {
-    return contagem;
+    return count;
   }
 
-  return `${contagem} · há ${duracao(Math.max(0, agoraMs - sessao.ultimaAtividade))}`;
+  return `${count} · ${duracao(Math.max(0, agoraMs - sessao.ultimaAtividade))} ago`;
 }
 
 /**
- * Formata o texto de resumo no cabeçalho geral do painel.
+ * Formats the summary text in the panel's overall header.
  *
  * @param {Array<object>} sessoes
  * @returns {string}
@@ -67,68 +67,68 @@ export function overallSummaryText(sessoes) {
     return "";
   }
 
-  let rodando = 0;
-  let ativas = 0;
+  let running = 0;
+  let active = 0;
 
   for (const sessao of sessoes) {
     if (sessao?.estado === "trabalhando") {
-      ativas += 1;
+      active += 1;
     }
 
     for (const agente of getSessionAgents(sessao)) {
       if (agente?.estado === "rodando") {
-        rodando += 1;
+        running += 1;
       }
     }
   }
 
-  if (rodando > 0) {
-    return `${rodando} rodando`;
+  if (running > 0) {
+    return `${running} running`;
   }
 
-  if (ativas > 0) {
-    return ativas === 1 ? "1 ativa" : `${ativas} ativas`;
+  if (active > 0) {
+    return active === 1 ? "1 active" : `${active} active`;
   }
 
-  return sessoes.length === 1 ? "1 sessão" : `${sessoes.length} sessões`;
+  return sessoes.length === 1 ? "1 session" : `${sessoes.length} sessions`;
 }
 
 /**
- * Formata a linha de metadados técnicos (modelo e ferramentas) do detalhe.
+ * Formats the technical metadata line (model and tools) of the detail.
  *
  * @param {object} agente
  * @returns {string}
  */
 export function agentMetadataText(agente) {
-  const partes = [];
-  const modelo = safeText(agente?.modelo).trim();
+  const parts = [];
+  const model = safeText(agente?.modelo).trim();
 
-  if (modelo.length > 0) {
-    partes.push(modelo);
+  if (model.length > 0) {
+    parts.push(model);
   }
 
   if (Array.isArray(agente?.ferramentas) && agente.ferramentas.length > 0) {
-    const quantidade = agente.ferramentas.length;
-    partes.push(
-      quantidade === 1 ? "1 ferramenta" : `${quantidade} ferramentas`
+    const amount = agente.ferramentas.length;
+    parts.push(
+      amount === 1 ? "1 tool" : `${amount} tools`
     );
   } else if (
     typeof agente?.ferramentas === "number" &&
     Number.isFinite(agente.ferramentas) &&
     agente.ferramentas > 0
   ) {
-    partes.push(
+    parts.push(
       agente.ferramentas === 1
-        ? "1 ferramenta"
-        : `${agente.ferramentas} ferramentas`
+        ? "1 tool"
+        : `${agente.ferramentas} tools`
     );
   }
 
-  return partes.join(" · ");
+  return parts.join(" · ");
 }
 
 /**
- * Monta o rótulo acessível da linha de um agente.
+ * Builds the accessible label of an agent's row.
  *
  * @param {{ tipoTexto: string, iaNormalizada: string, descricaoTexto: string, stateLabelText: string, tempoFormatado: string }} campos
  * @returns {string}
@@ -152,19 +152,19 @@ export function agentAccessibleLabel({
 }
 
 /**
- * Extrai uma mensagem segura para exibir na tela de erro.
+ * Extracts a safe message to show on the error screen.
  *
- * @param {unknown} erro
+ * @param {unknown} error
  * @returns {string}
  */
-export function errorMessage(erro) {
-  if (erro instanceof Error && erro.message.trim().length > 0) {
-    return erro.message.trim();
+export function errorMessage(error) {
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message.trim();
   }
 
-  if (typeof erro === "string" && erro.trim().length > 0) {
-    return erro.trim();
+  if (typeof error === "string" && error.trim().length > 0) {
+    return error.trim();
   }
 
-  return "O serviço do plugin não respondeu.";
+  return "The plugin service did not respond.";
 }

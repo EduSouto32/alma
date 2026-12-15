@@ -7,35 +7,35 @@ import { test } from "node:test";
 import { killTree } from "../adapters/shared/killTree.mjs";
 import { runCheck } from "./runCheck.mjs";
 
-async function comPasta(corpo) {
-  const pasta = await mkdtemp(path.join(tmpdir(), "soul-agents-check-"));
+async function withFolder(body) {
+  const folder = await mkdtemp(path.join(tmpdir(), "soul-agents-check-"));
   try {
-    await corpo(pasta, path.join(pasta, "check.log"));
+    await body(folder, path.join(folder, "check.log"));
   } finally {
-    await rm(pasta, { recursive: true, force: true, maxRetries: 3 });
+    await rm(folder, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
-const vivo = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-async function esperarMorrer(pid, ate = 5000) {
-  for (let esperado = 0; vivo(pid) && esperado < ate; esperado += 100) await new Promise((resolve) => setTimeout(resolve, 100));
-  return !vivo(pid);
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+async function waitUntilDead(pid, until = 5000) {
+  for (let waited = 0; alive(pid) && waited < until; waited += 100) await new Promise((resolve) => setTimeout(resolve, 100));
+  return !alive(pid);
 }
-const comandoNode = (arquivo) => `"${process.execPath}" "${arquivo}"`;
+const nodeCommand = (file) => `"${process.execPath}" "${file}"`;
 
-test("devolve o código e grava o comando e a saída inteira no log", () =>
-  comPasta(async (pasta, log) => {
-    const script = path.join(pasta, "c.mjs");
+test("returns the code and writes the command and the whole output to the log", () =>
+  withFolder(async (folder, log) => {
+    const script = path.join(folder, "c.mjs");
     await writeFile(script, 'console.log("ola"); console.error("erro"); process.exit(3);');
-    const resultado = await runCheck({ comando: comandoNode(script), cwd: pasta, log });
-    assert.deepEqual(resultado, { codigo: 3, prazoEsgotado: false, abortado: false });
-    const gravado = await readFile(log, "utf8");
-    assert.ok(gravado.startsWith("$ ") && gravado.includes("ola") && gravado.includes("erro"));
+    const result = await runCheck({ comando: nodeCommand(script), cwd: folder, log });
+    assert.deepEqual(result, { codigo: 3, prazoEsgotado: false, abortado: false });
+    const written = await readFile(log, "utf8");
+    assert.ok(written.startsWith("$ ") && written.includes("ola") && written.includes("erro"));
   }));
 
-test("passou do prazo: mata o processo e o neto dele, e resolve com prazoEsgotado", () =>
-  comPasta(async (pasta, log) => {
-    const script = path.join(pasta, "pai.mjs");
+test("past the deadline: kills the process and its grandchild, and resolves with prazoEsgotado", () =>
+  withFolder(async (folder, log) => {
+    const script = path.join(folder, "pai.mjs");
     await writeFile(script, [
       'import { spawn } from "node:child_process";',
       'import { writeFileSync } from "node:fs";',
@@ -43,93 +43,93 @@ test("passou do prazo: mata o processo e o neto dele, e resolve com prazoEsgotad
       'writeFileSync("neto.pid", String(neto.pid));',
       "setTimeout(() => {}, 60000);",
     ].join("\n"));
-    const resultado = await runCheck({ comando: comandoNode(script), cwd: pasta, log, prazoEmMs: 1500 });
-    assert.equal(resultado.prazoEsgotado, true);
-    assert.equal(resultado.abortado, false);
-    const neto = Number(await readFile(path.join(pasta, "neto.pid"), "utf8"));
-    assert.equal(await esperarMorrer(neto), true, "o neto também morreu");
+    const result = await runCheck({ comando: nodeCommand(script), cwd: folder, log, prazoEmMs: 1500 });
+    assert.equal(result.prazoEsgotado, true);
+    assert.equal(result.abortado, false);
+    const grandchild = Number(await readFile(path.join(folder, "neto.pid"), "utf8"));
+    assert.equal(await waitUntilDead(grandchild), true, "the grandchild also died");
   }));
 
-test("sinal abortado mata a árvore e resolve com abortado, sem esperar o prazo", () =>
-  comPasta(async (pasta, log) => {
-    const script = path.join(pasta, "lento.mjs");
+test("an aborted signal kills the tree and resolves with abortado, without waiting for the deadline", () =>
+  withFolder(async (folder, log) => {
+    const script = path.join(folder, "lento.mjs");
     await writeFile(script, "setTimeout(() => {}, 60000);");
-    const controle = new AbortController();
-    setTimeout(() => controle.abort(), 400);
-    const inicio = Date.now();
-    const resultado = await runCheck({ comando: comandoNode(script), cwd: pasta, log, sinal: controle.signal });
-    assert.equal(resultado.abortado, true);
-    assert.equal(resultado.prazoEsgotado, false);
-    assert.ok(Date.now() - inicio < 15_000);
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), 400);
+    const started = Date.now();
+    const result = await runCheck({ comando: nodeCommand(script), cwd: folder, log, sinal: controller.signal });
+    assert.equal(result.abortado, true);
+    assert.equal(result.prazoEsgotado, false);
+    assert.ok(Date.now() - started < 15_000);
   }));
 
-test("sinal já abortado não inicia o check", () =>
-  comPasta(async (pasta, log) => {
-    const resultado = await runCheck({
-      comando: "x", cwd: pasta, log, sinal: AbortSignal.abort(),
-      iniciar: () => assert.fail("não deveria iniciar"),
+test("an already-aborted signal does not start the check", () =>
+  withFolder(async (folder, log) => {
+    const result = await runCheck({
+      comando: "x", cwd: folder, log, sinal: AbortSignal.abort(),
+      iniciar: () => assert.fail("should not start"),
     });
-    assert.deepEqual(resultado, { codigo: null, prazoEsgotado: false, abortado: true });
+    assert.deepEqual(result, { codigo: null, prazoEsgotado: false, abortado: true });
   }));
 
-test("se a morte não faz o exit chegar, o segundo prazo resolve com prazoEsgotado", () =>
-  comPasta(async (pasta, log) => {
-    const script = path.join(pasta, "teimoso.mjs");
+test("if the kill does not let the exit arrive, the second deadline resolves with prazoEsgotado", () =>
+  withFolder(async (folder, log) => {
+    const script = path.join(folder, "teimoso.mjs");
     await writeFile(script, "setTimeout(() => {}, 60000);");
-    let filho;
-    const resultado = await runCheck({
-      comando: comandoNode(script), cwd: pasta, log, prazoEmMs: 300, prazoDeEncerramentoEmMs: 300,
-      matar: (processo) => { filho = processo; }, // a morte "falha"
+    let child;
+    const result = await runCheck({
+      comando: nodeCommand(script), cwd: folder, log, prazoEmMs: 300, prazoDeEncerramentoEmMs: 300,
+      matar: (processo) => { child = processo; }, // the kill "fails"
     });
-    assert.deepEqual(resultado, { codigo: null, prazoEsgotado: true, abortado: false });
-    killTree(filho); // o teste mesmo limpa o processo que sobrou
-    assert.equal(await esperarMorrer(filho.pid), true);
+    assert.deepEqual(result, { codigo: null, prazoEsgotado: true, abortado: false });
+    killTree(child); // the test itself cleans up the process left over
+    assert.equal(await waitUntilDead(child.pid), true);
   }));
 
-test("abortado, só resolve quando a morte da árvore responde, mesmo com o exit já recebido", () =>
-  comPasta(async (pasta, log) => {
-    const filho = new EventEmitter();
-    const controle = new AbortController();
-    let confirmarMorte;
-    let resolvida = false;
-    const promessa = runCheck({
-      comando: "x", cwd: pasta, log, sinal: controle.signal, iniciar: () => filho,
-      matar: () => new Promise((resolver) => { confirmarMorte = resolver; }),
+test("aborted, only resolves when the tree kill answers, even with the exit already received", () =>
+  withFolder(async (folder, log) => {
+    const child = new EventEmitter();
+    const controller = new AbortController();
+    let confirmKill;
+    let resolved = false;
+    const promise = runCheck({
+      comando: "x", cwd: folder, log, sinal: controller.signal, iniciar: () => child,
+      matar: () => new Promise((resolve) => { confirmKill = resolve; }),
     });
-    promessa.then(() => { resolvida = true; });
-    controle.abort();
-    filho.emit("exit", 1);
-    await new Promise((resolver) => setTimeout(resolver, 100));
-    assert.equal(resolvida, false, "devolveu com a árvore possivelmente viva");
-    confirmarMorte(true);
-    assert.deepEqual(await promessa, { codigo: 1, prazoEsgotado: false, abortado: true });
+    promise.then(() => { resolved = true; });
+    controller.abort();
+    child.emit("exit", 1);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(resolved, false, "resolved with the tree possibly still alive");
+    confirmKill(true);
+    assert.deepEqual(await promise, { codigo: 1, prazoEsgotado: false, abortado: true });
   }));
 
-test("morte da árvore que nunca responde não prende: o prazo de encerramento resolve com o código do exit", () =>
-  comPasta(async (pasta, log) => {
-    const filho = new EventEmitter();
-    const controle = new AbortController();
-    const promessa = runCheck({
-      comando: "x", cwd: pasta, log, sinal: controle.signal, prazoDeEncerramentoEmMs: 50,
-      iniciar: () => filho, matar: () => new Promise(() => {}),
+test("a tree kill that never answers does not hang: the shutdown deadline resolves with the exit code", () =>
+  withFolder(async (folder, log) => {
+    const child = new EventEmitter();
+    const controller = new AbortController();
+    const promise = runCheck({
+      comando: "x", cwd: folder, log, sinal: controller.signal, prazoDeEncerramentoEmMs: 50,
+      iniciar: () => child, matar: () => new Promise(() => {}),
     });
-    controle.abort();
-    filho.emit("exit", 1);
-    assert.deepEqual(await promessa, { codigo: 1, prazoEsgotado: false, abortado: true });
+    controller.abort();
+    child.emit("exit", 1);
+    assert.deepEqual(await promise, { codigo: 1, prazoEsgotado: false, abortado: true });
   }));
 
-test("error seguido de exit rejeita uma vez só e não fecha o log duas vezes", () =>
-  comPasta(async (pasta, log) => {
-    const filho = new EventEmitter();
-    const erro = new Error("não nasceu");
-    const promessa = runCheck({ comando: "x", cwd: pasta, log, iniciar: () => filho });
-    filho.emit("error", erro);
-    filho.emit("exit", 1);
-    filho.emit("error", erro);
-    await assert.rejects(promessa, (recebido) => recebido === erro);
+test("error followed by exit rejects only once and does not close the log twice", () =>
+  withFolder(async (folder, log) => {
+    const child = new EventEmitter();
+    const error = new Error("never started");
+    const promise = runCheck({ comando: "x", cwd: folder, log, iniciar: () => child });
+    child.emit("error", error);
+    child.emit("exit", 1);
+    child.emit("error", error);
+    await assert.rejects(promise, (received) => received === error);
   }));
 
-test("spawn que lança de forma síncrona rejeita e fecha o log", () =>
-  comPasta(async (pasta, log) => {
-    await assert.rejects(runCheck({ comando: "x", cwd: pasta, log, iniciar: () => { throw new Error("sem processo"); } }), /sem processo/);
+test("a spawn that throws synchronously rejects and closes the log", () =>
+  withFolder(async (folder, log) => {
+    await assert.rejects(runCheck({ comando: "x", cwd: folder, log, iniciar: () => { throw new Error("sem processo"); } }), /sem processo/);
   }));

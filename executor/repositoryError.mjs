@@ -1,12 +1,12 @@
-// Erro esperado: o diretório de trabalho não é um repositório git utilizável.
+// Expected error: the working directory is not a usable git repository.
 
 export class RepositoryError extends Error {
   /**
-   * @param {string} mensagem
-   * @param {ErrorOptions} [opcoes]
+   * @param {string} message
+   * @param {ErrorOptions} [options]
    */
-  constructor(mensagem, opcoes) {
-    super(mensagem, opcoes);
+  constructor(message, options) {
+    super(message, options);
     this.name = "RepositoryError";
   }
 }

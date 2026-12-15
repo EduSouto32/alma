@@ -1,15 +1,15 @@
-# Quem eu sou
+# About me
 
-<!-- Este arquivo é só seu: a sincronização cria o EU.md a partir deste modelo, e ele fica fora do Git.
-     Escreva aqui o que um agente precisa saber sobre você. Em conflito com o CLAUDE.md, vale o que está aqui.
-     Os comentários como este não mudam nada; pode apagá-los. -->
+<!-- This file is yours alone: the sync creates EU.md from this template, and it stays out of Git.
+     Write here what an agent needs to know about you. On conflict with CLAUDE.md, what is here wins.
+     Comments like this change nothing; you may delete them. -->
 
-<!-- Seu papel e o que você espera de um agente. Ex.: "Sou dev backend sênior. Quero código, não explicação longa." -->
+<!-- Your role and what you expect from an agent. E.g.: "Senior backend dev. I want code, not long explanations." -->
 
-## Como eu trabalho
+## How I work
 
-<!-- Quem decide o quê, quando o agente segue sozinho e quando pergunta. Ex.: "Eu decido arquitetura; o resto você decide e me conta." -->
+<!-- Who decides what, when the agent proceeds alone and when it asks. E.g.: "I decide architecture; you decide the rest and tell me." -->
 
-## Idioma
+## Language
 
-<!-- O idioma das respostas e do código nos seus projetos. Ex.: "Respostas em português; código em inglês." -->
+<!-- The language of replies and code in your projects. E.g.: "Replies in Portuguese; code in English." -->

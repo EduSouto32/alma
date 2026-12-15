@@ -9,152 +9,152 @@ import { fileURLToPath } from "node:url";
 import { ExecutionError } from "./executionError.mjs";
 import { LOCK_FILE, processIsAlive, lockExecution } from "./lockExecution.mjs";
 
-let raiz;
-let contador = 0;
+let root;
+let counter = 0;
 before(async () => {
-  raiz = await mkdtemp(path.join(tmpdir(), "trava-"));
+  root = await mkdtemp(path.join(tmpdir(), "trava-"));
 });
-after(() => rm(raiz, { recursive: true, force: true }));
+after(() => rm(root, { recursive: true, force: true }));
 
-async function novaPasta() {
-  const pasta = path.join(raiz, String(contador++));
-  await mkdir(pasta);
-  return pasta;
+async function newFolder() {
+  const folder = path.join(root, String(counter++));
+  await mkdir(folder);
+  return folder;
 }
 
-const vivo = () => true;
-const morto = () => false;
+const alive = () => true;
+const dead = () => false;
 
-test("cria a trava com pid, instante e token e a apaga ao liberar", async () => {
-  const pasta = await novaPasta();
-  const { liberar } = await lockExecution(pasta, { pid: 4321, agora: () => new Date("2026-01-02T03:04:05.000Z") });
-  const gravado = JSON.parse(await readFile(path.join(pasta, LOCK_FILE), "utf8"));
-  assert.equal(gravado.pid, 4321);
-  assert.equal(gravado.instante, "2026-01-02T03:04:05.000Z");
-  assert.ok(gravado.token);
+test("creates the lock with pid, instant and token and removes it on release", async () => {
+  const folder = await newFolder();
+  const { liberar } = await lockExecution(folder, { pid: 4321, agora: () => new Date("2026-01-02T03:04:05.000Z") });
+  const written = JSON.parse(await readFile(path.join(folder, LOCK_FILE), "utf8"));
+  assert.equal(written.pid, 4321);
+  assert.equal(written.instante, "2026-01-02T03:04:05.000Z");
+  assert.ok(written.token);
   await liberar();
-  assert.deepEqual(await readdir(pasta), []);
+  assert.deepEqual(await readdir(folder), []);
 });
 
-test("recusa com o pid e o caminho quando o dono está vivo", async () => {
-  const pasta = await novaPasta();
-  await lockExecution(pasta, { pid: 777 });
-  await assert.rejects(lockExecution(pasta, { processoVivo: vivo }), (erro) => {
-    assert.ok(erro instanceof ExecutionError);
-    assert.match(erro.message, /777/);
-    assert.ok(erro.message.includes(path.join(pasta, LOCK_FILE)));
+test("refuses, with the pid and the path, when the owner is alive", async () => {
+  const folder = await newFolder();
+  await lockExecution(folder, { pid: 777 });
+  await assert.rejects(lockExecution(folder, { processoVivo: alive }), (error) => {
+    assert.ok(error instanceof ExecutionError);
+    assert.match(error.message, /777/);
+    assert.ok(error.message.includes(path.join(folder, LOCK_FILE)));
     return true;
   });
 });
 
-test("assume a trava de um processo morto", async () => {
-  const pasta = await novaPasta();
-  await lockExecution(pasta, { pid: 777 });
-  const { liberar } = await lockExecution(pasta, { processoVivo: morto, pid: 888 });
-  assert.equal(JSON.parse(await readFile(path.join(pasta, LOCK_FILE), "utf8")).pid, 888);
+test("takes over the lock of a dead process", async () => {
+  const folder = await newFolder();
+  await lockExecution(folder, { pid: 777 });
+  const { liberar } = await lockExecution(folder, { processoVivo: dead, pid: 888 });
+  assert.equal(JSON.parse(await readFile(path.join(folder, LOCK_FILE), "utf8")).pid, 888);
   await liberar();
-  assert.deepEqual(await readdir(pasta), []);
+  assert.deepEqual(await readdir(folder), []);
 });
 
-for (const [nome, texto] of [["vazia", ""], ["ilegível", "{não é json"], ["sem token", '{"pid":5}'], ["sem pid", '{"token":"x"}']]) {
-  test(`recusa trava ${nome} sem assumi-la`, async () => {
-    const pasta = await novaPasta();
-    await writeFile(path.join(pasta, LOCK_FILE), texto);
-    await assert.rejects(lockExecution(pasta, { processoVivo: morto }), (erro) => erro instanceof ExecutionError && /ilegível ou vazia/.test(erro.message));
-    assert.equal(await readFile(path.join(pasta, LOCK_FILE), "utf8"), texto);
+for (const [name, text] of [["empty", ""], ["unreadable", "{não é json"], ["without token", '{"pid":5}'], ["without pid", '{"token":"x"}']]) {
+  test(`refuses a ${name} lock without taking it over`, async () => {
+    const folder = await newFolder();
+    await writeFile(path.join(folder, LOCK_FILE), text);
+    await assert.rejects(lockExecution(folder, { processoVivo: dead }), (error) => error instanceof ExecutionError && /unreadable or empty/.test(error.message));
+    assert.equal(await readFile(path.join(folder, LOCK_FILE), "utf8"), text);
   });
 }
 
-test("liberar não apaga a trava que passou a ser de outro", async () => {
-  const pasta = await novaPasta();
-  const primeiro = await lockExecution(pasta, { pid: 1 });
-  const caminho = path.join(pasta, LOCK_FILE);
-  await rm(caminho);
-  await lockExecution(pasta, { pid: 2 });
-  await primeiro.liberar();
-  assert.equal(JSON.parse(await readFile(caminho, "utf8")).pid, 2);
+test("releasing does not remove a lock that now belongs to someone else", async () => {
+  const folder = await newFolder();
+  const first = await lockExecution(folder, { pid: 1 });
+  const lockPath = path.join(folder, LOCK_FILE);
+  await rm(lockPath);
+  await lockExecution(folder, { pid: 2 });
+  await first.liberar();
+  assert.equal(JSON.parse(await readFile(lockPath, "utf8")).pid, 2);
 });
 
-test("liberar sem a trava no lugar não falha", async () => {
-  const pasta = await novaPasta();
-  const { liberar } = await lockExecution(pasta);
-  await rm(path.join(pasta, LOCK_FILE));
+test("releasing without the lock in place does not fail", async () => {
+  const folder = await newFolder();
+  const { liberar } = await lockExecution(folder);
+  await rm(path.join(folder, LOCK_FILE));
   await liberar();
 });
 
-test("processIsAlive: o próprio processo está vivo e um pid encerrado não", async () => {
+test("processIsAlive: the process itself is alive and an ended pid is not", async () => {
   assert.equal(processIsAlive(process.pid), true);
-  const filho = spawn(process.execPath, ["-e", ""]);
-  await new Promise((resolver) => filho.on("exit", resolver));
-  assert.equal(processIsAlive(filho.pid), false);
+  const child = spawn(process.execPath, ["-e", ""]);
+  await new Promise((resolve) => child.on("exit", resolve));
+  assert.equal(processIsAlive(child.pid), false);
 });
 
-const URL_DA_TRAVA = new URL("./lockExecution.mjs", import.meta.url).href;
-const SCRIPT_DO_FILHO = `
-const { lockExecution } = await import(${JSON.stringify(URL_DA_TRAVA)});
-const [pasta, alvo] = process.argv.slice(1);
-while (Date.now() < Number(alvo)) {}
+const LOCK_URL = new URL("./lockExecution.mjs", import.meta.url).href;
+const CHILD_SCRIPT = `
+const { lockExecution } = await import(${JSON.stringify(LOCK_URL)});
+const [folder, target] = process.argv.slice(1);
+while (Date.now() < Number(target)) {}
 try {
-  const trava = await lockExecution(pasta);
-  console.log("ganhou");
+  const lock = await lockExecution(folder);
+  console.log("won");
   process.stdin.resume();
-  process.stdin.on("end", () => trava.liberar().then(() => process.exit(0)));
-} catch (erro) {
-  console.log("recusou:" + erro.name);
+  process.stdin.on("end", () => lock.liberar().then(() => process.exit(0)));
+} catch (error) {
+  console.log("refused:" + error.name);
   process.exit(0);
 }`;
 
-test("disputa real entre processos filhos pela mesma trava morta: só um assume", async () => {
-  const pasta = await novaPasta();
-  const morto = spawn(process.execPath, ["-e", ""]);
-  await new Promise((resolver) => morto.on("exit", resolver));
-  await writeFile(path.join(pasta, LOCK_FILE), JSON.stringify({ pid: morto.pid, instante: "2026-01-01T00:00:00.000Z", token: "antigo" }));
+test("real race between child processes for the same dead lock: only one takes it over", async () => {
+  const folder = await newFolder();
+  const deadChild = spawn(process.execPath, ["-e", ""]);
+  await new Promise((resolve) => deadChild.on("exit", resolve));
+  await writeFile(path.join(folder, LOCK_FILE), JSON.stringify({ pid: deadChild.pid, instante: "2026-01-01T00:00:00.000Z", token: "antigo" }));
 
-  const alvo = Date.now() + 1500;
-  const filhos = Array.from({ length: 6 }, () => {
-    const filho = spawn(process.execPath, ["--input-type=module", "-e", SCRIPT_DO_FILHO, pasta, String(alvo)], { stdio: ["pipe", "pipe", "inherit"] });
-    const saida = new Promise((resolver) => {
-      let texto = "";
-      filho.stdout.on("data", (pedaco) => {
-        texto += pedaco;
-        if (texto.includes("\n")) resolver(texto.trim());
+  const target = Date.now() + 1500;
+  const children = Array.from({ length: 6 }, () => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", CHILD_SCRIPT, folder, String(target)], { stdio: ["pipe", "pipe", "inherit"] });
+    const output = new Promise((resolve) => {
+      let text = "";
+      child.stdout.on("data", (chunk) => {
+        text += chunk;
+        if (text.includes("\n")) resolve(text.trim());
       });
-      filho.on("exit", () => resolver(texto.trim()));
+      child.on("exit", () => resolve(text.trim()));
     });
-    const encerrado = new Promise((resolver) => filho.on("exit", resolver));
-    return { filho, saida, encerrado };
+    const exited = new Promise((resolve) => child.on("exit", resolve));
+    return { child, output, exited };
   });
 
   try {
-    const resultados = await Promise.all(filhos.map((f) => f.saida));
-    assert.equal(resultados.filter((r) => r === "ganhou").length, 1, `resultados: ${resultados.join(", ")}`);
-    assert.equal(resultados.filter((r) => r === "recusou:ExecutionError").length, 5, `resultados: ${resultados.join(", ")}`);
-    const dono = JSON.parse(await readFile(path.join(pasta, LOCK_FILE), "utf8"));
-    assert.notEqual(dono.token, "antigo");
+    const results = await Promise.all(children.map((f) => f.output));
+    assert.equal(results.filter((r) => r === "won").length, 1, `results: ${results.join(", ")}`);
+    assert.equal(results.filter((r) => r === "refused:ExecutionError").length, 5, `results: ${results.join(", ")}`);
+    const owner = JSON.parse(await readFile(path.join(folder, LOCK_FILE), "utf8"));
+    assert.notEqual(owner.token, "antigo");
   } finally {
-    for (const { filho } of filhos) filho.stdin.end();
-    await Promise.all(filhos.map((f) => f.encerrado));
+    for (const { child } of children) child.stdin.end();
+    await Promise.all(children.map((f) => f.exited));
   }
-  assert.deepEqual(await readdir(pasta), [], "a trava do ganhador foi liberada; nem guarda nem .morta sobraram");
+  assert.deepEqual(await readdir(folder), [], "the winner's lock was released; neither the guard nor .morta remained");
 });
 
-test("recusa quando outra tomada está em andamento (guarda presente), sem mexer na trava morta", async () => {
-  const pasta = await novaPasta();
-  await lockExecution(pasta, { pid: 777 });
-  await writeFile(path.join(pasta, `${LOCK_FILE}.tomada`), "999");
-  await assert.rejects(lockExecution(pasta, { processoVivo: morto }), (erro) => erro instanceof ExecutionError && /tomando a trava/.test(erro.message));
-  assert.equal(JSON.parse(await readFile(path.join(pasta, LOCK_FILE), "utf8")).pid, 777);
+test("refuses when another taking is in progress (guard present), without touching the dead lock", async () => {
+  const folder = await newFolder();
+  await lockExecution(folder, { pid: 777 });
+  await writeFile(path.join(folder, `${LOCK_FILE}.tomada`), "999");
+  await assert.rejects(lockExecution(folder, { processoVivo: dead }), (error) => error instanceof ExecutionError && /taking the lock/.test(error.message));
+  assert.equal(JSON.parse(await readFile(path.join(folder, LOCK_FILE), "utf8")).pid, 777);
 });
 
-test("a guarda apagada por fora durante a tomada não esconde o motivo da recusa", async () => {
-  const pasta = await novaPasta();
-  await lockExecution(pasta, { pid: 777 });
-  let consultas = 0;
-  const reviveNaSegunda = () => {
-    consultas += 1;
-    if (consultas === 1) return false;
-    rmSync(path.join(pasta, `${LOCK_FILE}.tomada`));
+test("a guard removed from outside during the taking does not hide the reason for the refusal", async () => {
+  const folder = await newFolder();
+  await lockExecution(folder, { pid: 777 });
+  let queries = 0;
+  const revivesOnSecond = () => {
+    queries += 1;
+    if (queries === 1) return false;
+    rmSync(path.join(folder, `${LOCK_FILE}.tomada`));
     return true;
   };
-  await assert.rejects(lockExecution(pasta, { processoVivo: reviveNaSegunda }), (erro) => erro instanceof ExecutionError && /777/.test(erro.message));
+  await assert.rejects(lockExecution(folder, { processoVivo: revivesOnSecond }), (error) => error instanceof ExecutionError && /777/.test(error.message));
 });

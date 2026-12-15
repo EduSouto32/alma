@@ -5,84 +5,84 @@ import path from "node:path";
 import { test } from "node:test";
 import { findOpencode } from "./findOpencode.mjs";
 
-const conjunto = (arquivos) => {
-  const existentes = new Set(arquivos);
-  return (caminho) => existentes.has(caminho);
+const fileSet = (files) => {
+  const existing = new Set(files);
+  return (filePath) => existing.has(filePath);
 };
 
-test("no Windows, acha opencode.exe direto no PATH", () => {
-  const achado = findOpencode({
+test("on Windows, finds opencode.exe directly on PATH", () => {
+  const found = findOpencode({
     plataforma: "win32",
     pathEnv: "C:\\vazio;C:\\ferramentas",
-    ehExecutavel: conjunto(["C:\\ferramentas\\opencode.exe"]),
+    ehExecutavel: fileSet(["C:\\ferramentas\\opencode.exe"]),
   });
-  assert.equal(achado, "C:\\ferramentas\\opencode.exe");
+  assert.equal(found, "C:\\ferramentas\\opencode.exe");
 });
 
-test("no Windows, ao lado de opencode.cmd acha node_modules/opencode-ai/bin/opencode.exe e nunca devolve .cmd", () => {
-  const doNpm = "C:\\npm\\node_modules\\opencode-ai\\bin\\opencode.exe";
-  const achado = findOpencode({
+test("on Windows, next to opencode.cmd it finds node_modules/opencode-ai/bin/opencode.exe and never returns .cmd", () => {
+  const fromNpm = "C:\\npm\\node_modules\\opencode-ai\\bin\\opencode.exe";
+  const found = findOpencode({
     plataforma: "win32",
     pathEnv: '"C:\\npm";C:\\outro',
-    ehExecutavel: conjunto(["C:\\npm\\opencode.cmd", doNpm, "C:\\outro\\opencode.exe"]),
+    ehExecutavel: fileSet(["C:\\npm\\opencode.cmd", fromNpm, "C:\\outro\\opencode.exe"]),
   });
-  assert.equal(achado, doNpm);
+  assert.equal(found, fromNpm);
 });
 
-test("no Windows, opencode.exe tem prioridade sobre opencode.cmd na mesma pasta", () => {
-  const achado = findOpencode({
+test("on Windows, opencode.exe takes priority over opencode.cmd in the same folder", () => {
+  const found = findOpencode({
     plataforma: "win32",
     pathEnv: "C:\\npm",
-    ehExecutavel: conjunto([
+    ehExecutavel: fileSet([
       "C:\\npm\\opencode.exe",
       "C:\\npm\\opencode.cmd",
       "C:\\npm\\node_modules\\opencode-ai\\bin\\opencode.exe",
     ]),
   });
-  assert.equal(achado, "C:\\npm\\opencode.exe");
+  assert.equal(found, "C:\\npm\\opencode.exe");
 });
 
-test("no Windows, opencode.cmd sem o binário do npm não é devolvido e continua procurando no PATH", () => {
-  const semOutro = findOpencode({
+test("on Windows, an opencode.cmd without the npm binary is not returned and keeps searching PATH", () => {
+  const withoutOther = findOpencode({
     plataforma: "win32",
     pathEnv: "C:\\npm",
-    ehExecutavel: conjunto(["C:\\npm\\opencode.cmd"]),
+    ehExecutavel: fileSet(["C:\\npm\\opencode.cmd"]),
   });
-  assert.equal(semOutro, null);
+  assert.equal(withoutOther, null);
 
-  const comOutro = findOpencode({
+  const withOther = findOpencode({
     plataforma: "win32",
     pathEnv: "C:\\npm;C:\\bin",
-    ehExecutavel: conjunto(["C:\\npm\\opencode.cmd", "C:\\bin\\opencode.exe"]),
+    ehExecutavel: fileSet(["C:\\npm\\opencode.cmd", "C:\\bin\\opencode.exe"]),
   });
-  assert.equal(comOutro, "C:\\bin\\opencode.exe");
+  assert.equal(withOther, "C:\\bin\\opencode.exe");
 });
 
-test("no Windows, binário dentro de node_modules sem opencode.cmd ao lado é ignorado", () => {
-  const achado = findOpencode({
+test("on Windows, a binary inside node_modules without opencode.cmd next to it is ignored", () => {
+  const found = findOpencode({
     plataforma: "win32",
     pathEnv: "C:\\npm",
-    ehExecutavel: conjunto(["C:\\npm\\node_modules\\opencode-ai\\bin\\opencode.exe"]),
+    ehExecutavel: fileSet(["C:\\npm\\node_modules\\opencode-ai\\bin\\opencode.exe"]),
   });
-  assert.equal(achado, null);
+  assert.equal(found, null);
 });
 
-test("no Windows, lê a chave Path com qualquer caixa no ambiente e devolve null quando não acha ou PATH é vazio", () => {
+test("on Windows, reads the Path key in any case from the environment and returns null when nothing is found or PATH is empty", () => {
   assert.equal(
-    findOpencode({ plataforma: "win32", ambiente: { Path: ";;C:\\bin;" }, ehExecutavel: conjunto(["C:\\bin\\opencode.exe"]) }),
+    findOpencode({ plataforma: "win32", ambiente: { Path: ";;C:\\bin;" }, ehExecutavel: fileSet(["C:\\bin\\opencode.exe"]) }),
     "C:\\bin\\opencode.exe",
   );
-  assert.equal(findOpencode({ plataforma: "win32", pathEnv: "", ehExecutavel: conjunto(["C:\\bin\\opencode.exe"]) }), null);
-  assert.equal(findOpencode({ plataforma: "win32", pathEnv: "C:\\bin", ehExecutavel: conjunto([]) }), null);
+  assert.equal(findOpencode({ plataforma: "win32", pathEnv: "", ehExecutavel: fileSet(["C:\\bin\\opencode.exe"]) }), null);
+  assert.equal(findOpencode({ plataforma: "win32", pathEnv: "C:\\bin", ehExecutavel: fileSet([]) }), null);
 });
 
-test("nos outros sistemas (linux e darwin), acha o executável opencode no PATH e devolve null se não achar", () => {
+test("on the other systems (linux and darwin), finds the opencode executable on PATH and returns null if not found", () => {
   for (const plataforma of ["linux", "darwin"]) {
     assert.equal(
       findOpencode({
         plataforma,
         pathEnv: "/usr/local/bin:/usr/bin",
-        ehExecutavel: conjunto(["/usr/bin/opencode"]),
+        ehExecutavel: fileSet(["/usr/bin/opencode"]),
       }),
       "/usr/bin/opencode",
     );
@@ -90,45 +90,45 @@ test("nos outros sistemas (linux e darwin), acha o executável opencode no PATH 
       findOpencode({
         plataforma,
         pathEnv: "/usr/local/bin:/usr/bin",
-        ehExecutavel: conjunto(["/usr/local/bin/opencode.exe", "/usr/local/bin/opencode.cmd"]),
+        ehExecutavel: fileSet(["/usr/local/bin/opencode.exe", "/usr/local/bin/opencode.cmd"]),
       }),
       null,
     );
-    assert.equal(findOpencode({ plataforma, pathEnv: "", ehExecutavel: conjunto(["/usr/bin/opencode"]) }), null);
+    assert.equal(findOpencode({ plataforma, pathEnv: "", ehExecutavel: fileSet(["/usr/bin/opencode"]) }), null);
   }
 });
 
-test("no disco real deste sistema, encontra o arquivo certo e ignora pasta ou arquivo sem permissão", async () => {
-  const raiz = await mkdtemp(path.join(tmpdir(), "soul-agents-opencode-path-"));
+test("on this system's real disk, finds the right file and ignores a folder or a file without permission", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "soul-agents-opencode-path-"));
   try {
     if (process.platform === "win32") {
-      const pastaDiretorio = path.join(raiz, "so-pasta");
-      await mkdir(path.join(pastaDiretorio, "opencode.exe"), { recursive: true });
-      assert.equal(findOpencode({ pathEnv: pastaDiretorio }), null);
+      const directoryFolder = path.join(root, "so-pasta");
+      await mkdir(path.join(directoryFolder, "opencode.exe"), { recursive: true });
+      assert.equal(findOpencode({ pathEnv: directoryFolder }), null);
 
-      const pastaNpm = path.join(raiz, "npm");
-      const pastaBin = path.join(pastaNpm, "node_modules", "opencode-ai", "bin");
-      await mkdir(pastaBin, { recursive: true });
-      await writeFile(path.join(pastaNpm, "opencode.cmd"), "@echo off\r\n");
-      const exe = path.join(pastaBin, "opencode.exe");
+      const npmFolder = path.join(root, "npm");
+      const binFolder = path.join(npmFolder, "node_modules", "opencode-ai", "bin");
+      await mkdir(binFolder, { recursive: true });
+      await writeFile(path.join(npmFolder, "opencode.cmd"), "@echo off\r\n");
+      const exe = path.join(binFolder, "opencode.exe");
       await writeFile(exe, "");
-      assert.equal(findOpencode({ pathEnv: `${pastaDiretorio};${pastaNpm}` }), exe);
+      assert.equal(findOpencode({ pathEnv: `${directoryFolder};${npmFolder}` }), exe);
     } else {
-      const pastaDiretorio = path.join(raiz, "so-pasta");
-      await mkdir(path.join(pastaDiretorio, "opencode"), { recursive: true });
-      assert.equal(findOpencode({ pathEnv: pastaDiretorio }), null);
+      const directoryFolder = path.join(root, "so-pasta");
+      await mkdir(path.join(directoryFolder, "opencode"), { recursive: true });
+      assert.equal(findOpencode({ pathEnv: directoryFolder }), null);
 
-      const pastaBin = path.join(raiz, "bin");
-      await mkdir(pastaBin, { recursive: true });
-      const bin = path.join(pastaBin, "opencode");
+      const binFolder = path.join(root, "bin");
+      await mkdir(binFolder, { recursive: true });
+      const bin = path.join(binFolder, "opencode");
       await writeFile(bin, "#!/bin/sh\n");
       await chmod(bin, 0o644);
-      assert.equal(findOpencode({ pathEnv: pastaBin }), null);
+      assert.equal(findOpencode({ pathEnv: binFolder }), null);
 
       await chmod(bin, 0o755);
-      assert.equal(findOpencode({ pathEnv: `${pastaDiretorio}:${pastaBin}` }), bin);
+      assert.equal(findOpencode({ pathEnv: `${directoryFolder}:${binFolder}` }), bin);
     }
   } finally {
-    await rm(raiz, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });

@@ -12,7 +12,7 @@ import { awaitingReview, mergeAndComplete } from "./partOutcomes.mjs";
 const repos = [];
 after(() => Promise.all(repos.map((repo) => repo.limpar())));
 
-async function prepararParte() {
+async function preparePart() {
   const repo = await createRepositoryForTest();
   repos.push(repo);
   const execucao = "exec-1";
@@ -20,39 +20,39 @@ async function prepararParte() {
   const { pasta, branch } = await createWorktree({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao, parte: "a" });
   const base = (await runGit(["rev-parse", "HEAD"], { cwd: pasta })).trim();
   await writeFile(path.join(pasta, "b.txt"), "b\n");
-  const { sha } = await recordPartWork({ pasta, base, arquivos: ["b.txt"], mensagem: "parte a" });
+  const { sha } = await recordPartWork({ pasta, base, arquivos: ["b.txt"], mensagem: "part a" });
   return { repo, sha, branchDaIntegracao, execucao, dados: { parte: { id: "a" }, worktree: { pasta, branch, base }, raizDoRepo: repo.raiz, branchDaIntegracao, execucao, pastaTemporaria: repo.pastaTemporaria } };
 }
 
-test("junção feita nunca vira falha: se a limpeza do worktree lança depois dela, a parte é pronta com nota", async () => {
-  const { repo, sha, dados, branchDaIntegracao } = await prepararParte();
-  let chamadas = 0;
-  const filaDoGit = async (tarefa) => {
-    if (++chamadas === 2) throw new Error("pasta em uso");
-    return tarefa();
+test("a merge that was done never becomes a failure: if cleaning the worktree throws after it, the part is ready with a note", async () => {
+  const { repo, sha, dados, branchDaIntegracao } = await preparePart();
+  let calls = 0;
+  const filaDoGit = async (task) => {
+    if (++calls === 2) throw new Error("pasta em uso");
+    return task();
   };
-  const desfecho = await mergeAndComplete({ ...dados, filaDoGit }, "resumo", "log", sha);
-  assert.equal(desfecho.estado, "pronta");
-  assert.match(desfecho.nota, /já está na integração, mas o worktree não saiu: Error: pasta em uso/);
+  const outcome = await mergeAndComplete({ ...dados, filaDoGit }, "resumo", "log", sha);
+  assert.equal(outcome.estado, "pronta");
+  assert.match(outcome.nota, /the part is already in the integration, but the worktree was not removed: Error: pasta em uso/);
   assert.equal(await runGit(["show", `${branchDaIntegracao}:b.txt`], { cwd: repo.raiz }), "b\n");
 });
 
-test("o desfecho de parte pronta leva o sha registrado", async () => {
-  const { sha, dados } = await prepararParte();
-  const desfecho = await mergeAndComplete({ ...dados, filaDoGit: (tarefa) => tarefa() }, "resumo", "log", sha);
-  assert.equal(desfecho.sha, sha);
+test("a ready part's outcome carries the recorded sha", async () => {
+  const { sha, dados } = await preparePart();
+  const outcome = await mergeAndComplete({ ...dados, filaDoGit: (task) => task() }, "resumo", "log", sha);
+  assert.equal(outcome.sha, sha);
 });
 
-test("branch fora do sha registrado: o desfecho não juntado traz o motivo à parte, sem pô-lo no resumo como campo", async () => {
-  const { dados, repo } = await prepararParte();
-  const desfecho = await mergeAndComplete({ ...dados, parte: { id: "a", revisar: true }, filaDoGit: (tarefa) => tarefa() }, "resumo", "log", "0".repeat(40));
-  assert.equal(desfecho.estado, "aguardando-revisao");
-  assert.match(desfecho.motivo, /^a branch soul-agents\/.* está em .*, mas o trabalho registrado e conferido é 0{40}$/);
-  assert.ok(desfecho.resumo.includes(`não juntada: ${desfecho.motivo}`));
-  assert.equal("motivo" in (await mergeAndComplete({ ...dados, filaDoGit: (tarefa) => tarefa() }, "r", "l", (await runGit(["rev-parse", dados.worktree.branch], { cwd: repo.raiz })).trim())), false, "parte juntada não leva motivo");
+test("branch outside the recorded sha: the not-merged outcome brings the reason to the part, without putting it in the summary as a field", async () => {
+  const { dados, repo } = await preparePart();
+  const outcome = await mergeAndComplete({ ...dados, parte: { id: "a", revisar: true }, filaDoGit: (task) => task() }, "resumo", "log", "0".repeat(40));
+  assert.equal(outcome.estado, "aguardando-revisao");
+  assert.match(outcome.motivo, /^the branch soul-agents\/.* is at .*, but the recorded and checked work is 0{40}$/);
+  assert.ok(outcome.resumo.includes(`not merged: ${outcome.motivo}`));
+  assert.equal("motivo" in (await mergeAndComplete({ ...dados, filaDoGit: (task) => task() }, "r", "l", (await runGit(["rev-parse", dados.worktree.branch], { cwd: repo.raiz })).trim())), false, "a merged part carries no reason");
 });
 
-test("aguardando-revisao leva o sha quando existe e não leva a chave quando não existe", () => {
+test("awaiting review carries the sha when it exists and does not carry the key when it does not", () => {
   const dados = { parte: { id: "a" }, worktree: { pasta: "p", branch: "soul-agents/e/a" } };
   assert.equal(awaitingReview(dados, "r", "log", "abc").sha, "abc");
   assert.equal("sha" in awaitingReview(dados, "r", "log"), false);

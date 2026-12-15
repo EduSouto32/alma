@@ -7,117 +7,117 @@ import { AdapterTimeoutError, AdapterRecordInsideFolderError, AdapterResponseErr
 import { RESPONSE_SCHEMA } from "../shared/responseSchema.mjs";
 import { runOnAgy } from "./runOnAgy.mjs";
 
-const leitura = { papel: "explorar", tarefa: "Onde fica X?", pronto: "A lista." };
-const escrita = { papel: "front", tarefa: "Faça a tela.", pronto: "Tela pronta.", arquivos: ["web/tela/"], partida: ["web/"] };
-const resposta = { status: "PRONTO", resumo: "feito", pendente: "" };
-const sucesso = { codigo: 0, prazoEsgotado: false, stdout: JSON.stringify({ structured_output: resposta }) };
+const reading = { papel: "explorar", tarefa: "Where is X?", pronto: "The list." };
+const writing = { papel: "front", tarefa: "Build the screen.", pronto: "Screen done.", arquivos: ["web/tela/"], partida: ["web/"] };
+const response = { status: "PRONTO", resumo: "done", pendente: "" };
+const success = { codigo: 0, prazoEsgotado: false, stdout: JSON.stringify({ structured_output: response }) };
 
-// pasta da parte e pasta dos registros são irmãs: o registro fica fora da pasta da parte
-async function comRegistro(corpo) {
-  const raiz = await mkdtemp(path.join(tmpdir(), "soul-agents-agy-"));
+// the part's folder and the logs folder are siblings: the log stays outside the part's folder
+async function withLog(body) {
+  const root = await mkdtemp(path.join(tmpdir(), "soul-agents-agy-"));
   try {
-    await corpo(path.join(raiz, "parte"), path.join(raiz, "registro.log"));
+    await body(path.join(root, "parte"), path.join(root, "registro.log"));
   } finally {
-    await rm(raiz, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   }
 }
 
-function executorFalso(saida) {
+function fakeExecutor(output) {
   const chamadas = [];
-  const executar = async (pedido) => { chamadas.push(pedido); return typeof saida === "function" ? saida(pedido) : saida; };
+  const executar = async (request) => { chamadas.push(request); return typeof output === "function" ? output(request) : output; };
   return { executar, chamadas };
 }
 
-test("em leitura, roda com --mode plan na pasta, grava o esquema ao lado do registro e devolve a resposta", () =>
-  comRegistro(async (pasta, registro) => {
-    const { executar, chamadas } = executorFalso(sucesso);
-    const resultado = await runOnAgy(leitura, { pasta, registro, prazoEmMs: 1234, executarProcesso: executar, readStatus: async () => "" });
-    assert.deepEqual(resultado, { modo: "leitura", ...resposta, registro, unrequestedFiles: [] });
-    const [pedido] = chamadas;
-    assert.equal(pedido.comando, "agy");
-    assert.equal(pedido.cwd, pasta);
-    assert.equal(pedido.prazoEmMs, 1234);
-    assert.equal(pedido.registro, registro);
-    assert.equal(pedido.argumentos[pedido.argumentos.indexOf("--mode") + 1], "plan");
-    const arquivoDoEsquema = pedido.argumentos[pedido.argumentos.indexOf("--json-schema") + 1];
-    assert.equal(arquivoDoEsquema, `${registro}.esquema.json`);
-    assert.deepEqual(JSON.parse(await readFile(arquivoDoEsquema, "utf8")), RESPONSE_SCHEMA);
+test("in read mode, runs with --mode plan in the folder, writes the schema next to the log and returns the response", () =>
+  withLog(async (folder, registro) => {
+    const { executar, chamadas } = fakeExecutor(success);
+    const result = await runOnAgy(reading, { pasta: folder, registro, prazoEmMs: 1234, executarProcesso: executar, readStatus: async () => "" });
+    assert.deepEqual(result, { modo: "leitura", ...response, registro, unrequestedFiles: [] });
+    const [request] = chamadas;
+    assert.equal(request.comando, "agy");
+    assert.equal(request.cwd, folder);
+    assert.equal(request.prazoEmMs, 1234);
+    assert.equal(request.registro, registro);
+    assert.equal(request.argumentos[request.argumentos.indexOf("--mode") + 1], "plan");
+    const schemaFile = request.argumentos[request.argumentos.indexOf("--json-schema") + 1];
+    assert.equal(schemaFile, `${registro}.esquema.json`);
+    assert.deepEqual(JSON.parse(await readFile(schemaFile, "utf8")), RESPONSE_SCHEMA);
   }));
 
-test("em implementação, roda com accept-edits, põe os arquivos no prompt e não lê o git", () =>
-  comRegistro(async (pasta, registro) => {
-    const { executar, chamadas } = executorFalso(sucesso);
-    const readStatus = async () => assert.fail("não deveria ler o status");
-    const resultado = await runOnAgy(escrita, { pasta, registro, executarProcesso: executar, readStatus });
-    assert.equal(resultado.modo, "implementacao");
-    assert.deepEqual(resultado.unrequestedFiles, []);
-    const argumentos = chamadas[0].argumentos;
-    assert.equal(argumentos[argumentos.indexOf("--mode") + 1], "accept-edits");
-    assert.match(argumentos[argumentos.indexOf("-p") + 1], /pode tocar[^\n]*\n- web\/tela\//);
+test("in implementation, runs with accept-edits, puts the files in the prompt and does not read git", () =>
+  withLog(async (folder, registro) => {
+    const { executar, chamadas } = fakeExecutor(success);
+    const readStatus = async () => assert.fail("should not read the status");
+    const result = await runOnAgy(writing, { pasta: folder, registro, executarProcesso: executar, readStatus });
+    assert.equal(result.modo, "implementacao");
+    assert.deepEqual(result.unrequestedFiles, []);
+    const args = chamadas[0].argumentos;
+    assert.equal(args[args.indexOf("--mode") + 1], "accept-edits");
+    assert.match(args[args.indexOf("-p") + 1], /may touch[^\n]*\n- web\/tela\//);
     assert.equal(chamadas[0].prazoEmMs, 900_000);
   }));
 
-test("o prazo padrão depende do modo: leitura 5 min, escrita 15 min", () =>
-  comRegistro(async (pasta, registro) => {
-    const { executar, chamadas } = executorFalso(sucesso);
-    await runOnAgy(leitura, { pasta, registro, executarProcesso: executar, readStatus: async () => "" });
-    await runOnAgy(escrita, { pasta, registro, executarProcesso: executar, readStatus: async () => "" });
-    assert.deepEqual(chamadas.map((pedido) => pedido.prazoEmMs), [300_000, 900_000]);
+test("the default deadline depends on the mode: reading 5 min, writing 15 min", () =>
+  withLog(async (folder, registro) => {
+    const { executar, chamadas } = fakeExecutor(success);
+    await runOnAgy(reading, { pasta: folder, registro, executarProcesso: executar, readStatus: async () => "" });
+    await runOnAgy(writing, { pasta: folder, registro, executarProcesso: executar, readStatus: async () => "" });
+    assert.deepEqual(chamadas.map((request) => request.prazoEmMs), [300_000, 900_000]);
   }));
 
-test("em leitura, devolve os arquivos que mudaram sem pedido", () =>
-  comRegistro(async (pasta, registro) => {
-    const estados = ["?? velho.txt\0", "?? velho.txt\0 M src/a.js\0"];
-    const resultado = await runOnAgy(leitura, { pasta, registro, executarProcesso: executorFalso(sucesso).executar, readStatus: async () => estados.shift() });
-    assert.deepEqual(resultado.unrequestedFiles, ["src/a.js"]);
+test("in read mode, returns the files that changed without being asked", () =>
+  withLog(async (folder, registro) => {
+    const states = ["?? velho.txt\0", "?? velho.txt\0 M src/a.js\0"];
+    const result = await runOnAgy(reading, { pasta: folder, registro, executarProcesso: fakeExecutor(success).executar, readStatus: async () => states.shift() });
+    assert.deepEqual(result.unrequestedFiles, ["src/a.js"]);
   }));
 
-test("prazo esgotado sobe como AdapterTimeoutError, e em leitura o erro leva o que mudou", () =>
-  comRegistro(async (pasta, registro) => {
-    const estados = ["", " M x.js\0"];
+test("an exhausted deadline surfaces as an AdapterTimeoutError, and in read mode the error carries what changed", () =>
+  withLog(async (folder, registro) => {
+    const states = ["", " M x.js\0"];
     await assert.rejects(
-      runOnAgy(leitura, { pasta, registro, prazoEmMs: 50, executarProcesso: executorFalso({ codigo: null, stdout: "", prazoEsgotado: true }).executar, readStatus: async () => estados.shift() }),
-      (erro) => erro instanceof AdapterTimeoutError && erro.prazoEmMs === 50 && erro.registro === registro && erro.unrequestedFiles.join() === "x.js",
+      runOnAgy(reading, { pasta: folder, registro, prazoEmMs: 50, executarProcesso: fakeExecutor({ codigo: null, stdout: "", prazoEsgotado: true }).executar, readStatus: async () => states.shift() }),
+      (error) => error instanceof AdapterTimeoutError && error.prazoEmMs === 50 && error.registro === registro && error.unrequestedFiles.join() === "x.js",
     );
   }));
 
-test("saída não-zero e saída malformada sobem tipadas", () =>
-  comRegistro(async (pasta, registro) => {
-    const opcoes = (saida) => ({ pasta, registro, executarProcesso: executorFalso(saida).executar, readStatus: async () => "" });
-    await assert.rejects(runOnAgy(leitura, opcoes({ codigo: 1, stdout: "", prazoEsgotado: false })), AdapterOutputError);
-    await assert.rejects(runOnAgy(leitura, opcoes({ codigo: 0, stdout: "lixo", prazoEsgotado: false })), AdapterResponseError);
-    await assert.rejects(runOnAgy(escrita, opcoes({ codigo: 0, stdout: "{}", prazoEsgotado: false })), AdapterResponseError);
+test("a non-zero exit and malformed output surface typed", () =>
+  withLog(async (folder, registro) => {
+    const options = (output) => ({ pasta: folder, registro, executarProcesso: fakeExecutor(output).executar, readStatus: async () => "" });
+    await assert.rejects(runOnAgy(reading, options({ codigo: 1, stdout: "", prazoEsgotado: false })), AdapterOutputError);
+    await assert.rejects(runOnAgy(reading, options({ codigo: 0, stdout: "junk", prazoEsgotado: false })), AdapterResponseError);
+    await assert.rejects(runOnAgy(writing, options({ codigo: 0, stdout: "{}", prazoEsgotado: false })), AdapterResponseError);
   }));
 
-test("papel desconhecido é erro antes de rodar qualquer coisa", () =>
-  comRegistro(async (pasta, registro) => {
-    const { executar, chamadas } = executorFalso(sucesso);
-    await assert.rejects(runOnAgy({ ...leitura, papel: "x" }, { pasta, registro, executarProcesso: executar }), /papel desconhecido/);
+test("an unknown role is an error before running anything", () =>
+  withLog(async (folder, registro) => {
+    const { executar, chamadas } = fakeExecutor(success);
+    await assert.rejects(runOnAgy({ ...reading, papel: "x" }, { pasta: folder, registro, executarProcesso: executar }), /unknown role/);
     assert.equal(chamadas.length, 0);
   }));
 
-test("registro dentro da pasta da parte é recusado antes de rodar ou gravar o esquema", () =>
-  comRegistro(async (pasta) => {
-    const { executar, chamadas } = executorFalso(sucesso);
-    const registro = path.join(pasta, "registro.log");
-    await assert.rejects(runOnAgy(leitura, { pasta, registro, executarProcesso: executar, readStatus: async () => "" }), AdapterRecordInsideFolderError);
+test("a log inside the part's folder is refused before running or writing the schema", () =>
+  withLog(async (folder) => {
+    const { executar, chamadas } = fakeExecutor(success);
+    const registro = path.join(folder, "registro.log");
+    await assert.rejects(runOnAgy(reading, { pasta: folder, registro, executarProcesso: executar, readStatus: async () => "" }), AdapterRecordInsideFolderError);
     assert.equal(chamadas.length, 0);
   }));
 
-test("falha ao ler o status depois do erro não esconde o erro original: a mensagem é anexada", () =>
-  comRegistro(async (pasta, registro) => {
-    let leituras = 0;
-    const readStatus = async () => { if (++leituras === 2) throw new Error("git quebrou"); return ""; };
+test("a failure reading the status after the error does not hide the original error: the message is appended", () =>
+  withLog(async (folder, registro) => {
+    let reads = 0;
+    const readStatus = async () => { if (++reads === 2) throw new Error("git failed"); return ""; };
     await assert.rejects(
-      runOnAgy(leitura, { pasta, registro, executarProcesso: executorFalso({ codigo: 7, stdout: "", prazoEsgotado: false }).executar, readStatus }),
-      (erro) => erro instanceof AdapterOutputError && erro.codigo === 7 && /código 7/.test(erro.message) && /git quebrou/.test(erro.message),
+      runOnAgy(reading, { pasta: folder, registro, executarProcesso: fakeExecutor({ codigo: 7, stdout: "", prazoEsgotado: false }).executar, readStatus }),
+      (error) => error instanceof AdapterOutputError && error.codigo === 7 && /code 7/.test(error.message) && /git failed/.test(error.message),
     );
   }));
 
-test("repassa o sinal ao executor do processo", () =>
-  comRegistro(async (pasta, registro) => {
-    const { executar, chamadas } = executorFalso(sucesso);
+test("passes the signal on to the process runner", () =>
+  withLog(async (folder, registro) => {
+    const { executar, chamadas } = fakeExecutor(success);
     const sinal = new AbortController().signal;
-    await runOnAgy(escrita, { pasta, registro, sinal, executarProcesso: executar, readStatus: async () => "" });
+    await runOnAgy(writing, { pasta: folder, registro, sinal, executarProcesso: executar, readStatus: async () => "" });
     assert.equal(chamadas[0].sinal, sinal);
   }));

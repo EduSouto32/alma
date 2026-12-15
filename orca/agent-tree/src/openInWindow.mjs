@@ -1,40 +1,40 @@
-// Abre uma url numa janela própria de um navegador Chromium (Edge, Chrome ou Brave) em modo app, sem shell.
+// Opens a url in its own window of a Chromium browser (Edge, Chrome or Brave) in app mode, without a shell.
 import { existsSync } from "node:fs";
 import { win32 } from "node:path";
 import { spawn } from "node:child_process";
 
 export const NO_BROWSER_MESSAGE =
-  "Não encontrei Edge, Chrome nem Brave neste computador. Instale um deles para abrir a árvore de agentes em janela.";
+  "Could not find Edge, Chrome or Brave on this computer. Install one of them to open the agent tree in a window.";
 
-// Todos aceitam --app: a página abre como janela solta, sem abas nem barra de endereço.
-const NAVEGADORES = [
+// All of them accept --app: the page opens as a standalone window, without tabs or an address bar.
+const BROWSERS = [
   ["Microsoft", "Edge", "Application", "msedge.exe"],
   ["Google", "Chrome", "Application", "chrome.exe"],
   ["BraveSoftware", "Brave-Browser", "Application", "brave.exe"],
 ];
 
 export function findBrowser(ambiente = process.env, existe = existsSync) {
-  // O worker do Orca pode rodar sem as variáveis do Windows; os caminhos padrão ficam de reserva.
-  const pastas = [
+  // The Orca worker may run without the Windows variables; the default paths serve as fallback.
+  const folders = [
     ambiente["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)",
     ambiente.ProgramFiles ?? "C:\\Program Files",
     ambiente.LOCALAPPDATA ?? (ambiente.USERPROFILE ? win32.join(ambiente.USERPROFILE, "AppData", "Local") : null),
   ].filter(Boolean);
-  for (const partes of NAVEGADORES) {
-    const achado = pastas.map((pasta) => win32.join(pasta, ...partes)).find((caminho) => existe(caminho));
-    if (achado) return achado;
+  for (const parts of BROWSERS) {
+    const found = folders.map((folder) => win32.join(folder, ...parts)).find((candidate) => existe(candidate));
+    if (found) return found;
   }
   return null;
 }
 
 export function openInWindow(url, { localizar = findBrowser, iniciar = spawn } = {}) {
-  const navegador = localizar();
-  if (!navegador) throw new Error(NO_BROWSER_MESSAGE);
-  const processo = iniciar(navegador, [`--app=${url}`, "--new-window"], {
+  const browser = localizar();
+  if (!browser) throw new Error(NO_BROWSER_MESSAGE);
+  const child = iniciar(browser, [`--app=${url}`, "--new-window"], {
     detached: true,
     stdio: "ignore",
     shell: false,
   });
-  processo.on?.("error", (erro) => console.error("[arvore-de-agentes] erro ao abrir o navegador:", erro));
-  processo.unref?.();
+  child.on?.("error", (error) => console.error("[agent-tree] failed to open the browser:", error));
+  child.unref?.();
 }

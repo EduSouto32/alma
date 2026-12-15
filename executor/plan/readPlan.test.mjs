@@ -4,34 +4,34 @@ import { test } from "node:test";
 import { readPlan } from "./readPlan.mjs";
 import { planForTest } from "./planForTest.mjs";
 
-const lendo = (texto) => async () => texto;
+const reading = (text) => async () => text;
 
-test("lê e valida o plano de exemplo do disco", async () => {
-  const resultado = await readPlan(fileURLToPath(new URL("./example.json", import.meta.url)));
-  assert.equal(resultado.valido, true);
-  assert.equal(resultado.plano.partes.length, 3);
+test("reads and validates the example plan from disk", async () => {
+  const result = await readPlan(fileURLToPath(new URL("./example.json", import.meta.url)));
+  assert.equal(result.valido, true);
+  assert.equal(result.plano.partes.length, 3);
 });
 
-test("aceita JSON com BOM (o PowerShell 5 grava assim)", async () => {
-  const resultado = await readPlan("p.json", lendo("\uFEFF" + JSON.stringify(planForTest())));
-  assert.equal(resultado.valido, true);
+test("accepts JSON with a BOM (PowerShell 5 writes it this way)", async () => {
+  const result = await readPlan("p.json", reading("\uFEFF" + JSON.stringify(planForTest())));
+  assert.equal(result.valido, true);
 });
 
-test("arquivo que não existe vira erro com o caminho", async () => {
-  const resultado = await readPlan("nao/existe.json");
-  assert.equal(resultado.valido, false);
-  assert.equal(resultado.plano, null);
-  assert.match(resultado.erros[0], /nao\/existe\.json: não deu para ler \(ENOENT\)/);
+test("a file that does not exist becomes an error with the path", async () => {
+  const result = await readPlan("nao/existe.json");
+  assert.equal(result.valido, false);
+  assert.equal(result.plano, null);
+  assert.match(result.erros[0], /nao\/existe\.json: could not read \(ENOENT\)/);
 });
 
-test("JSON quebrado vira erro com o caminho", async () => {
-  const resultado = await readPlan("p.json", lendo("{ formato: 1"));
-  assert.equal(resultado.valido, false);
-  assert.match(resultado.erros[0], /p\.json: JSON inválido/);
+test("broken JSON becomes an error with the path", async () => {
+  const result = await readPlan("p.json", reading("{ formato: 1"));
+  assert.equal(result.valido, false);
+  assert.match(result.erros[0], /p\.json: invalid JSON/);
 });
 
-test("plano inválido não devolve o plano, só os erros", async () => {
-  const resultado = await readPlan("p.json", lendo(JSON.stringify(planForTest([]))));
-  assert.equal(resultado.plano, null);
-  assert.match(resultado.erros[0], /ao menos uma parte/);
+test("an invalid plan does not return the plan, only the errors", async () => {
+  const result = await readPlan("p.json", reading(JSON.stringify(planForTest([]))));
+  assert.equal(result.plano, null);
+  assert.match(result.erros[0], /at least one part/);
 });

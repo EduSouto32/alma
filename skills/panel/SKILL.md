@@ -1,38 +1,38 @@
 ---
 name: panel
-description: Leva uma decisão difícil a dois ou três modelos independentes, um a favor, um contra e um neutro, e junta o resultado numa recomendação. Use antes de recomendar ao dono uma decisão de uma via (banco, autenticação, contrato público, fornecedor difícil de trocar, ferramenta nova na máquina) ou uma que muda custo ou prazo. Não serve para revisar diff.
+description: Takes a hard decision to two or three independent models, one for, one against and one neutral, and combines the results into a recommendation. Use before recommending a one-way decision to the owner (database, authentication, public contract, a vendor that is hard to switch, a new tool on the machine) or one that changes cost or schedule. Not for reviewing diffs.
 ---
 
-# Painel
+# Panel
 
-Uma decisão de uma via é do dono (ver "Leis de trabalho" no `CLAUDE.md`). O painel existe para que a recomendação que chega a ele não seja a opinião de um modelo só. Diff não vai a painel: diff vai ao `reviewer`.
+A one-way decision belongs to the owner (see "Working laws" in `CLAUDE.md`). The panel exists so that the recommendation reaching the owner is not one model's opinion. Diffs do not go to the panel: diffs go to the `reviewer`.
 
-## 1. A pergunta
+## 1. The question
 
-Escreva uma pergunta só, que cada membro lê sozinho:
+Write one question that each member can read alone:
 
-- A decisão, numa frase, e as opções reais (inclua "não fazer nada" quando for uma opção).
-- O contexto que não se descobre lendo: as decisões do dono que valem, as restrições, os números conhecidos.
-- Os caminhos que cada membro pode ler, e o que não pode (segredo nunca entra).
-- O que devolver: o veredito, as três razões mais fortes, o maior risco, o que mudaria a opinião dele e uma confiança de 0 a 10.
+- The decision in one sentence, and the real options (include "do nothing" when it is an option).
+- The context that cannot be learned by reading: the owner's relevant decisions, constraints, known numbers.
+- The paths each member may read, and what it may not (secrets never go in).
+- What to return: the verdict, the three strongest reasons, the biggest risk, what would change its opinion, and a confidence from 0 to 10.
 
-## 2. Os membros
+## 2. The members
 
-Dois ou três, cada um numa sessão nova, sem ver a resposta dos outros:
+Two or three, each in a new session, without seeing the others' answers:
 
-- **A favor:** defende a opção, mas aponta pelo menos um problema real.
-- **Contra:** ataca a opção, mas não se opõe a uma ideia boa só para discordar.
-- **Neutro:** relata o equilíbrio real, não um empate forçado.
+- **For:** defends the option, but points out at least one real problem.
+- **Against:** attacks the option, but does not oppose a good idea just to disagree.
+- **Neutral:** reports the real balance, not a forced tie.
 
-Prefira modelos diferentes, porque erros iguais se confirmam. O Gemini entra pelo `call.mjs` em modo leitura (ver o `CLAUDE.md`), na pasta do projeto; o Claude, como agente novo (nunca continuando uma sessão que já opinou). Um membro nunca é a sessão que vai juntar as respostas.
+Prefer different models, because identical errors reinforce each other. Gemini joins through `call.mjs` in read mode (see `CLAUDE.md`), in the project folder; Claude joins as a new agent (never by continuing a session that already gave its opinion). A member is never the session that gathers the answers.
 
-## 3. Juntar
+## 3. Combining
 
-Você escreve, sem repetir o que eles disseram:
+Write it without repeating what they said:
 
-- **Onde concordam,** e com que confiança.
-- **Onde discordam e por quê:** fato diferente, peso diferente ou premissa diferente. Fato em disputa, confira você mesmo antes de seguir.
-- **A recomendação,** com a razão em uma ou duas frases.
-- **Os riscos** que sobram, e o sinal que diria que a decisão foi errada.
+- **Where they agree,** and with what confidence.
+- **Where they disagree and why:** a different fact, weight or premise. If a fact is in dispute, check it yourself before going on.
+- **The recommendation,** with the reason in one or two sentences.
+- **The remaining risks,** and the signal that would show the decision was wrong.
 
-Entregue ao dono a recomendação primeiro e a divergência logo depois. A decisão é dele.
+Give the owner the recommendation first and the disagreement right after. The decision is theirs.

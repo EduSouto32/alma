@@ -1,25 +1,25 @@
-// Erros próprios do adaptador do OpenCode. Prazo, saída, resposta, prompt grande e registro usam os de ../shared/adapterErrors.mjs.
+// OpenCode adapter's own errors. Deadline, output, response, large prompt and log use the ones in ../shared/adapterErrors.mjs.
 import { AdapterError } from "../shared/adapterErrors.mjs";
 
-/** O OpenCode não tem sandbox do sistema e só roda papéis que não escrevem. */
+/** OpenCode has no system sandbox and only runs roles that do not write. */
 export class OpencodeWriteRoleError extends AdapterError {
-  constructor(papel) {
-    super(`o opencode só roda em leitura; o papel "${papel}" escreve e foi recusado`);
-    this.papel = papel;
+  constructor(role) {
+    super(`opencode only runs in read mode; the role "${role}" writes and was refused`);
+    this.papel = role;
   }
 }
 
-/** A cota grátis acabou. Sem isto o OpenCode fica tentando de novo, calado, até o prazo. */
+/** The free quota ran out. Without this, OpenCode keeps retrying, silently, until the deadline. */
 export class OpencodeFreeLimitError extends AdapterError {
-  constructor(registro) {
-    super(`a cota grátis do opencode acabou; registro em ${registro}`);
-    this.registro = registro;
+  constructor(log) {
+    super(`the free opencode quota ran out; log at ${log}`);
+    this.registro = log;
   }
 }
 
-/** O executável do OpenCode não foi encontrado no PATH. */
+/** The OpenCode executable was not found on PATH. */
 export class OpencodeNotFoundError extends AdapterError {
   constructor() {
-    super("o executável do opencode não foi encontrado no PATH");
+    super("the opencode executable was not found on PATH");
   }
 }

@@ -1,4 +1,4 @@
-// As capacidades neutras de um agente e o porte, como a fonte em agents/ os escreve.
+// The neutral capabilities of an agent and its size, as the source in agents/ writes them.
 
 export const CAPABILITIES = Object.freeze(["ler", "buscar", "editar", "terminal"]);
 export const SIZES = Object.freeze(["leve", "medio"]);

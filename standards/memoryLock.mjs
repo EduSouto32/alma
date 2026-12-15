@@ -1,28 +1,28 @@
-// Uma sessão por vez mexe na memória comum: quem pega a trava faz o trabalho, as outras pulam em silêncio.
+// One session at a time touches the shared memory: whoever takes the lock does the work, the others skip silently.
 import { mkdirSync, rmSync, statSync } from "node:fs";
 
-const VALIDADE_MS = 2 * 60 * 1000;
+const VALIDITY_MS = 2 * 60 * 1000;
 
 /**
- * Tenta pegar a trava (`mkdir` é atômico). Uma trava mais velha que a validade é de uma sessão que caiu: é retomada.
- * @param {string} caminho  @param {Date} agora  @param {number} validadeMs
- * @returns {{ liberar: () => void } | null} null quando outra sessão está com a trava
+ * Tries to take the lock (`mkdir` is atomic). A lock older than the validity is from a session that fell: it is taken over.
+ * @param {string} path  @param {Date} now  @param {number} validityMs
+ * @returns {{ liberar: () => void } | null} null when another session holds the lock
  */
-export function travar(caminho, agora, validadeMs = VALIDADE_MS) {
-  for (let tentativa = 0; tentativa < 2; tentativa++) {
+export function travar(path, now, validityMs = VALIDITY_MS) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      mkdirSync(caminho);
-      return { liberar: () => rmSync(caminho, { recursive: true, force: true }) };
-    } catch (erro) {
-      if (erro.code !== "EEXIST") throw erro;
+      mkdirSync(path);
+      return { liberar: () => rmSync(path, { recursive: true, force: true }) };
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
     }
     try {
-      if (agora.getTime() - statSync(caminho).mtimeMs <= validadeMs) return null;
-    } catch (erro) {
-      if (erro.code !== "ENOENT") throw erro; // foi liberada agora mesmo: tenta pegar de novo
+      if (now.getTime() - statSync(path).mtimeMs <= validityMs) return null;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error; // it was released just now: try to take it again
       continue;
     }
-    rmSync(caminho, { recursive: true, force: true });
+    rmSync(path, { recursive: true, force: true });
   }
   return null;
 }

@@ -1,5 +1,5 @@
-// O que executar.mjs e retomar.mjs dividem: abrir o repositório, ligar a interrupção, imprimir o resultado e traduzir
-// cada desfecho no código de saída (0 tudo pronto, 1 falhou ou deu erro, 3 parou pela cota, 2 uso errado ou recusado).
+// What run.mjs and resume.mjs share: opening the repository, linking the interruption, printing the result and translating
+// each outcome into the exit code (0 all ready, 1 failed or errored, 3 stopped by the quota, 2 wrong usage or refused).
 import { openRepository } from "./openRepository.mjs";
 import { AdapterBuildError } from "./adapterBuildError.mjs";
 import { RepositoryError } from "./repositoryError.mjs";
@@ -9,49 +9,49 @@ import { executionsFolder } from "./execution/executionsFolder.mjs";
 import { cleanWithWarning } from "./cleanWithWarning.mjs";
 
 export const CODE_MISUSE = 2;
-const CODIGO_DE_FALHA = 1;
+const FAILURE_CODE = 1;
 
-export function recusar(mensagem) {
-  console.error(mensagem);
+export function recusar(message) {
+  console.error(message);
   process.exitCode = CODE_MISUSE;
 }
 
 /**
- * @param {(ambiente: {
- *   raizDoRepo: string, pastaTemporaria: string, executionsFolder: string, sinal: AbortSignal, avisar: (linha: string) => void,
- *   aoTerminar: (limpar: () => Promise<void>) => void
- * }) => Promise<{ situacao: string, codigo: number, motivo: string | null, notas: string[], branchDaIntegracao: string | null, pastaDaExecucao: string }>} rodar
- *   aoTerminar registra a limpeza (a pasta temporária dos adaptadores) que roda no fim, com ou sem erro
+ * @param {(environment: {
+ *   raizDoRepo: string, pastaTemporaria: string, executionsFolder: string, sinal: AbortSignal, avisar: (line: string) => void,
+ *   aoTerminar: (cleanup: () => Promise<void>) => void
+ * }) => Promise<{ situacao: string, codigo: number, motivo: string | null, notas: string[], branchDaIntegracao: string | null, pastaDaExecucao: string }>} run
+ *   aoTerminar registers the cleanup (the adapters' temporary folder) that runs at the end, with or without an error
  */
-export async function runExecutorCommand(rodar) {
+export async function runExecutorCommand(run) {
   let raizDoRepo;
   let pastaTemporaria;
   try {
     ({ raizDoRepo, pastaTemporaria } = await openRepository());
-  } catch (erro) {
-    if (erro instanceof RepositoryError) return recusar(erro.message);
-    throw erro;
+  } catch (error) {
+    if (error instanceof RepositoryError) return recusar(error.message);
+    throw error;
   }
 
-  const controle = new AbortController();
-  const desligar = linkInterruption(controle); // antes de montar: interromper durante a montagem também apaga a pasta temporária
-  let limpar = async () => {};
+  const controller = new AbortController();
+  const detach = linkInterruption(controller); // before assembling: interrupting during the assembly also deletes the temporary folder
+  let cleanup = async () => {};
   try {
-    const resultado = await rodar({
-      raizDoRepo, pastaTemporaria, executionsFolder: executionsFolder(raizDoRepo), sinal: controle.signal,
-      avisar: (linha) => console.log(linha), aoTerminar: (funcao) => { limpar = funcao; },
+    const result = await run({
+      raizDoRepo, pastaTemporaria, executionsFolder: executionsFolder(raizDoRepo), sinal: controller.signal,
+      avisar: (line) => console.log(line), aoTerminar: (cleanupFn) => { cleanup = cleanupFn; },
     });
-    for (const nota of resultado.notas) console.log(`Atenção, ${nota}`);
-    if (resultado.motivo) console.log(`Motivo: ${resultado.motivo}`);
-    console.log(`Situação: ${resultado.situacao}. Integração: ${resultado.branchDaIntegracao ?? "(não criada)"}. Registro: ${resultado.pastaDaExecucao}`);
-    process.exitCode = resultado.codigo;
-  } catch (erro) {
-    if (erro instanceof AdapterBuildError) return recusar(erro.message);
-    if (erro instanceof ExecutionError) return recusar(`${erro.name}: ${erro.message}`);
-    console.error(`${erro.name}: ${erro.message}`);
-    process.exitCode = CODIGO_DE_FALHA;
+    for (const note of result.notas) console.log(`Attention, ${note}`);
+    if (result.motivo) console.log(`Reason: ${result.motivo}`);
+    console.log(`Situation: ${result.situacao}. Integration: ${result.branchDaIntegracao ?? "(not created)"}. Record: ${result.pastaDaExecucao}`);
+    process.exitCode = result.codigo;
+  } catch (error) {
+    if (error instanceof AdapterBuildError) return recusar(error.message);
+    if (error instanceof ExecutionError) return recusar(`${error.name}: ${error.message}`);
+    console.error(`${error.name}: ${error.message}`);
+    process.exitCode = FAILURE_CODE;
   } finally {
-    desligar();
-    await cleanWithWarning(limpar, (linha) => console.error(linha));
+    detach();
+    await cleanWithWarning(cleanup, (line) => console.error(line));
   }
 }

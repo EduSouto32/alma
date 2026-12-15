@@ -1,70 +1,70 @@
 export function createDataSource({ intervaloMs = 2000, aoReceber, aoErro }) {
-  let temporizador = null;
-  let controlador = null;
+  let timer = null;
+  let controller = null;
 
-  function cancelarPendentes() {
-    if (temporizador !== null) {
-      clearTimeout(temporizador);
-      temporizador = null;
+  function cancelPending() {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
     }
-    if (controlador !== null) {
-      controlador.abort();
-      controlador = null;
+    if (controller !== null) {
+      controller.abort();
+      controller = null;
     }
   }
 
-  function agendarProxima() {
-    temporizador = setTimeout(() => {
-      temporizador = null;
-      buscar();
+  function scheduleNext() {
+    timer = setTimeout(() => {
+      timer = null;
+      fetchData();
     }, intervaloMs);
   }
 
-  async function buscar() {
-    const atual = new AbortController();
-    controlador = atual;
+  async function fetchData() {
+    const current = new AbortController();
+    controller = current;
 
     try {
-      const resposta = await fetch("./dados", {
+      const response = await fetch("./dados", {
         cache: "no-store",
-        signal: atual.signal,
+        signal: current.signal,
       });
 
-      if (!resposta.ok) {
-        throw new Error(`Não foi possível carregar os dados (HTTP ${resposta.status}).`);
+      if (!response.ok) {
+        throw new Error(`Could not load the data (HTTP ${response.status}).`);
       }
 
-      const corpo = await resposta.json();
-      if (!corpo || !Array.isArray(corpo.sessoes)) {
-        throw new Error("Resposta inválida do servidor local.");
+      const body = await response.json();
+      if (!body || !Array.isArray(body.sessoes)) {
+        throw new Error("Invalid response from the local server.");
       }
 
-      if (controlador === atual) {
-        aoReceber(corpo);
+      if (controller === current) {
+        aoReceber(body);
       }
-    } catch (erro) {
-      if (erro?.name === "AbortError") return;
-      if (controlador === atual) {
-        const mensagem = erro instanceof Error && erro.message
-          ? erro.message
-          : "Falha de conexão com o servidor local.";
-        aoErro(mensagem);
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+      if (controller === current) {
+        const message = error instanceof Error && error.message
+          ? error.message
+          : "Connection to the local server failed.";
+        aoErro(message);
       }
     } finally {
-      if (controlador === atual) {
-        controlador = null;
-        agendarProxima();
+      if (controller === current) {
+        controller = null;
+        scheduleNext();
       }
     }
   }
 
-  function iniciarOuTentar() {
-    cancelarPendentes();
-    buscar();
+  function startOrRetry() {
+    cancelPending();
+    fetchData();
   }
 
   return {
-    iniciar: iniciarOuTentar,
-    tentarDeNovo: iniciarOuTentar,
+    iniciar: startOrRetry,
+    tentarDeNovo: startOrRetry,
   };
 }

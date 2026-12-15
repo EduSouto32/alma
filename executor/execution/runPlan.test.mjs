@@ -9,295 +9,295 @@ import { rendezvousOf } from "./rendezvousForTest.mjs";
 import { ExecutionError } from "./executionError.mjs";
 import { runPlan } from "./runPlan.mjs";
 import { writeRecord } from "./writeRecord.mjs";
-import { runCheck as rodarCheckReal } from "./runCheck.mjs";
+import { runCheck as realCheck } from "./runCheck.mjs";
 import { createFakeAdapter, createFakeReviewer, createRepositoryWithCheck, writerPart, readerPart, testPlan, veredito } from "./executionForTest.mjs";
 import { readRecord } from "./readRecord.mjs";
 
 const repos = [];
 after(() => Promise.all(repos.map((repo) => repo.limpar())));
 
-async function rodar(partes, { roteiro, cota = "normal", aoCriarRepositorio, ...opcoes } = {}) {
+async function run(parts, { roteiro, cota = "normal", aoCriarRepositorio, ...opcoes } = {}) {
   const repo = await createRepositoryWithCheck();
   repos.push(repo);
   aoCriarRepositorio?.(repo);
-  const falso = createFakeAdapter(roteiro);
-  const mainAntes = (await runGit(["rev-parse", "main"], { cwd: repo.raiz })).trim();
-  const resultado = await runPlan({
-    plano: testPlan(partes),
+  const fake = createFakeAdapter(roteiro);
+  const mainBefore = (await runGit(["rev-parse", "main"], { cwd: repo.raiz })).trim();
+  const result = await runPlan({
+    plano: testPlan(parts),
     raizDoRepo: repo.raiz,
     pastaTemporaria: repo.pastaTemporaria,
     executionsFolder: repo.executionsFolder,
-    adaptadores: { gemini: falso.adaptador, implementer: falso.adaptador },
+    adaptadores: { gemini: fake.adaptador, implementer: fake.adaptador },
     base: "main",
     lerCota: async () => cota,
     reviewer: createFakeReviewer().reviewer,
     ...opcoes,
   });
-  const registro = await readRecord(resultado.pastaDaExecucao);
-  const estados = Object.fromEntries(registro.partes.map((parte) => [parte.id, parte.estado]));
-  const arquivosNaIntegracao = (await runGit(["ls-tree", "-r", "--name-only", resultado.branchDaIntegracao], { cwd: repo.raiz })).split("\n");
-  const mainDepois = (await runGit(["rev-parse", "main"], { cwd: repo.raiz })).trim();
-  return { repo, falso, resultado, registro, estados, arquivosNaIntegracao, mainIntacta: mainAntes === mainDepois };
+  const record = await readRecord(result.pastaDaExecucao);
+  const states = Object.fromEntries(record.partes.map((part) => [part.id, part.estado]));
+  const filesInIntegration = (await runGit(["ls-tree", "-r", "--name-only", result.branchDaIntegracao], { cwd: repo.raiz })).split("\n");
+  const mainAfter = (await runGit(["rev-parse", "main"], { cwd: repo.raiz })).trim();
+  return { repo, fake, result, record, states, filesInIntegration, mainIntact: mainBefore === mainAfter };
 }
 
-test("duas ondas: junta as partes na integração, roda o check final e deixa a main intacta", async () => {
-  const { resultado, estados, arquivosNaIntegracao, registro, mainIntacta, repo } = await rodar(
+test("two waves: merges the parts into the integration, runs the final check and leaves main intact", async () => {
+  const { result, states, filesInIntegration, record, mainIntact, repo } = await run(
     [writerPart("a"), writerPart("b", { dependeDe: ["a"] })],
     { roteiro: { a: { arquivos: { "a/x.txt": "1" } }, b: { arquivos: { "b/y.txt": "2" } } } },
   );
-  assert.equal(resultado.codigo, 0);
-  assert.equal(resultado.situacao, "concluida");
-  assert.deepEqual(estados, { a: "pronta", b: "pronta" });
-  assert.ok(arquivosNaIntegracao.includes("a/x.txt") && arquivosNaIntegracao.includes("b/y.txt"));
-  assert.equal(registro.checkFinal.verde, true);
-  assert.equal(registro.integracao.branch, resultado.branchDaIntegracao);
-  assert.equal(mainIntacta, true);
-  assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", resultado.id, "a")), false, "worktree de parte pronta é removido");
+  assert.equal(result.codigo, 0);
+  assert.equal(result.situacao, "concluida");
+  assert.deepEqual(states, { a: "pronta", b: "pronta" });
+  assert.ok(filesInIntegration.includes("a/x.txt") && filesInIntegration.includes("b/y.txt"));
+  assert.equal(record.checkFinal.verde, true);
+  assert.equal(record.integracao.branch, result.branchDaIntegracao);
+  assert.equal(mainIntact, true);
+  assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", result.id, "a")), false, "the worktree of a ready part is removed");
 });
 
-test("respeita o máximo de partes ao mesmo tempo", async () => {
-  const partes = Array.from({ length: 6 }, (_, i) => readerPart(`p${i}`));
-  const encontro = rendezvousOf(3);
-  const roteiro = Object.fromEntries(partes.map((parte) => [parte.id, { aoRodar: encontro }]));
-  const { falso, resultado } = await rodar(partes, { roteiro, maximoSimultaneo: 3 });
-  assert.equal(resultado.codigo, 0);
-  assert.equal(falso.estado.maximoSimultaneo, 3);
+test("respects the maximum of parts running at the same time", async () => {
+  const parts = Array.from({ length: 6 }, (_, i) => readerPart(`p${i}`));
+  const meeting = rendezvousOf(3);
+  const roteiro = Object.fromEntries(parts.map((part) => [part.id, { aoRodar: meeting }]));
+  const { fake, result } = await run(parts, { roteiro, maximoSimultaneo: 3 });
+  assert.equal(result.codigo, 0);
+  assert.equal(fake.estado.maximoSimultaneo, 3);
 });
 
-test("sem limite explícito, roda até 8 ao mesmo tempo", async () => {
-  const partes = Array.from({ length: 10 }, (_, i) => readerPart(`p${i}`));
-  const encontro = rendezvousOf(8);
-  const roteiro = Object.fromEntries(partes.map((parte) => [parte.id, { aoRodar: encontro }]));
-  const { falso } = await rodar(partes, { roteiro });
-  assert.equal(falso.estado.maximoSimultaneo, 8);
+test("without an explicit limit, runs up to 8 at the same time", async () => {
+  const parts = Array.from({ length: 10 }, (_, i) => readerPart(`p${i}`));
+  const meeting = rendezvousOf(8);
+  const roteiro = Object.fromEntries(parts.map((part) => [part.id, { aoRodar: meeting }]));
+  const { fake } = await run(parts, { roteiro });
+  assert.equal(fake.estado.maximoSimultaneo, 8);
 });
 
-test("parte que mexe fora do escopo falha, não entra na integração e mantém o worktree", async () => {
-  const { estados, resultado, arquivosNaIntegracao, registro, repo } = await rodar(
+test("a part that touches files out of scope fails, does not enter the integration and keeps its worktree", async () => {
+  const { states, result, filesInIntegration, record, repo } = await run(
     [writerPart("a")],
     { roteiro: { a: { arquivos: { "a/x.txt": "1", "fora.txt": "2" } } } },
   );
-  assert.equal(resultado.codigo, 1);
-  assert.equal(estados.a, "falhou");
-  assert.match(registro.partes[0].resumo, /fora\.txt/);
-  assert.equal(arquivosNaIntegracao.includes("a/x.txt"), false);
-  assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", resultado.id, "a")), true);
+  assert.equal(result.codigo, 1);
+  assert.equal(states.a, "falhou");
+  assert.match(record.partes[0].resumo, /fora\.txt/);
+  assert.equal(filesInIntegration.includes("a/x.txt"), false);
+  assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", result.id, "a")), true);
 });
 
-test("check vermelho no worktree da parte: falha, com o log do check", async () => {
-  const { estados, registro, arquivosNaIntegracao } = await rodar(
+test("red check in the part's worktree: fails, with the check's log", async () => {
+  const { states, record, filesInIntegration } = await run(
     [writerPart("a", { arquivos: ["FALHA.txt"] })],
     { roteiro: { a: { arquivos: { "FALHA.txt": "x" } } } },
   );
-  assert.equal(estados.a, "falhou");
-  assert.match(registro.partes[0].resumo, /o check terminou com código 1/);
-  assert.match(await readFile(registro.partes[0].log, "utf8"), /node verificar\.mjs/);
-  assert.equal(arquivosNaIntegracao.includes("FALHA.txt"), false);
+  assert.equal(states.a, "falhou");
+  assert.match(record.partes[0].resumo, /the check exited with code 1/);
+  assert.match(await readFile(record.partes[0].log, "utf8"), /node verificar\.mjs/);
+  assert.equal(filesInIntegration.includes("FALHA.txt"), false);
 });
 
-test("parte com revisar fica aguardando a revisão, com a branch mantida, e a dependente é bloqueada", async () => {
-  const { estados, resultado, repo, arquivosNaIntegracao } = await rodar(
+test("a part with revisar waits for review, with its branch kept, and the dependent one is blocked", async () => {
+  const { states, result, repo, filesInIntegration } = await run(
     [writerPart("a", { revisar: true }), writerPart("b", { dependeDe: ["a"] })],
     { roteiro: { a: { arquivos: { "a/x.txt": "1" } } } },
   );
-  assert.deepEqual(estados, { a: "aguardando-revisao", b: "bloqueada" });
-  assert.equal(resultado.codigo, 1);
-  assert.equal(arquivosNaIntegracao.includes("a/x.txt"), false);
-  const branches = await runGit(["branch", "--list", `soul-agents/${resultado.id}/a`], { cwd: repo.raiz });
+  assert.deepEqual(states, { a: "aguardando-revisao", b: "bloqueada" });
+  assert.equal(result.codigo, 1);
+  assert.equal(filesInIntegration.includes("a/x.txt"), false);
+  const branches = await runGit(["branch", "--list", `soul-agents/${result.id}/a`], { cwd: repo.raiz });
   assert.notEqual(branches.trim(), "");
 });
 
-test("status BLOQUEADO do agente bloqueia a parte e, em cascata, as que dependem dela", async () => {
-  const { estados, registro } = await rodar(
+test("the agent's BLOQUEADO status blocks the part and, in cascade, the ones depending on it", async () => {
+  const { states, record } = await run(
     [writerPart("a"), writerPart("b", { dependeDe: ["a"] }), writerPart("c", { dependeDe: ["b"] })],
     { roteiro: { a: { status: "FALTA_CONTEXTO" } } },
   );
-  assert.deepEqual(estados, { a: "bloqueada", b: "bloqueada", c: "bloqueada" });
-  assert.match(registro.partes[0].resumo, /FALTA_CONTEXTO/);
-  assert.match(registro.partes[1].resumo, /"a" \(bloqueada\)/);
+  assert.deepEqual(states, { a: "bloqueada", b: "bloqueada", c: "bloqueada" });
+  assert.match(record.partes[0].resumo, /FALTA_CONTEXTO/);
+  assert.match(record.partes[1].resumo, /"a" \(bloqueada\)/);
 });
 
-test("erro do adaptador falha a parte e a execução segue com as independentes", async () => {
-  const { estados, resultado } = await rodar(
+test("an adapter error fails the part and the execution goes on with the independent ones", async () => {
+  const { states, result } = await run(
     [writerPart("a"), writerPart("b")],
     { roteiro: { a: { lanca: "agy quebrou" }, b: { arquivos: { "b/y.txt": "2" } } } },
   );
-  assert.deepEqual(estados, { a: "falhou", b: "pronta" });
-  assert.equal(resultado.codigo, 1);
+  assert.deepEqual(states, { a: "falhou", b: "pronta" });
+  assert.equal(result.codigo, 1);
 });
 
-test("parte que só lê e mexeu em arquivo falha", async () => {
-  const { estados } = await rodar([readerPart("a")], { roteiro: { a: { semPedido: ["x.js"] } } });
-  assert.equal(estados.a, "falhou");
+test("a read-only part that changed a file fails", async () => {
+  const { states } = await run([readerPart("a")], { roteiro: { a: { semPedido: ["x.js"] } } });
+  assert.equal(states.a, "falhou");
 });
 
-/** Um adaptador falso por executor, para saber quem rodou cada parte. */
-function umAdaptadorPorExecutor(roteiro) {
-  const falsos = Object.fromEntries(["gemini", "opencode", "implementer"].map((executor) => [executor, createFakeAdapter(roteiro)]));
-  const porExecutor = (ler) => Object.fromEntries(Object.entries(falsos).map(([executor, falso]) => [executor, ler(falso)]));
+/** One fake adapter per executor, to know who ran each part. */
+function oneAdapterPerExecutor(roteiro) {
+  const fakes = Object.fromEntries(["gemini", "opencode", "implementer"].map((executor) => [executor, createFakeAdapter(roteiro)]));
+  const perExecutor = (read) => Object.fromEntries(Object.entries(fakes).map(([executor, fake]) => [executor, read(fake)]));
   return {
-    adaptadores: porExecutor((falso) => falso.adaptador),
-    chamadas: () => porExecutor((falso) => [...falso.estado.chamadas].sort()),
+    adaptadores: perExecutor((fake) => fake.adaptador),
+    calls: () => perExecutor((fake) => [...fake.estado.chamadas].sort()),
   };
 }
 
-const quemRodou = (registro) => registro.partes.map((parte) => [parte.id, parte.executor, parte.motivoDaTroca]);
-const exploracoes = () => [readerPart("a"), readerPart("b"), readerPart("c")];
+const whoRan = (record) => record.partes.map((part) => [part.id, part.executor, part.motivoDaTroca]);
+const explorations = () => [readerPart("a"), readerPart("b"), readerPart("c")];
 
-test("explorar é dividido entre o gemini e o opencode, sem contar como troca", async () => {
-  const { adaptadores, chamadas } = umAdaptadorPorExecutor();
-  const avisos = [];
-  const { resultado, registro } = await rodar(exploracoes(), { adaptadores, avisar: (linha) => avisos.push(linha) });
-  assert.equal(resultado.codigo, 0);
-  assert.deepEqual(chamadas(), { gemini: ["a", "c"], opencode: ["b"], implementer: [] });
-  assert.deepEqual(quemRodou(registro), [["a", "gemini", null], ["b", "opencode", null], ["c", "gemini", null]]);
-  assert.ok(avisos.includes("b: rodando"), avisos.join("\n"));
+test("explore is split between gemini and opencode, without counting as a switch", async () => {
+  const { adaptadores, calls } = oneAdapterPerExecutor();
+  const notices = [];
+  const { result, record } = await run(explorations(), { adaptadores, avisar: (line) => notices.push(line) });
+  assert.equal(result.codigo, 0);
+  assert.deepEqual(calls(), { gemini: ["a", "c"], opencode: ["b"], implementer: [] });
+  assert.deepEqual(whoRan(record), [["a", "gemini", null], ["b", "opencode", null], ["c", "gemini", null]]);
+  assert.ok(notices.includes("b: rodando"), notices.join("\n"));
 });
 
-test("Gemini no limite: explorar vai para o opencode, com o registro e o aviso da troca", async () => {
-  const { adaptadores, chamadas } = umAdaptadorPorExecutor();
-  const avisos = [];
-  const { resultado, registro } = await rodar(exploracoes(), { adaptadores, cota: "gemini-no-limite", avisar: (linha) => avisos.push(linha) });
-  assert.equal(resultado.codigo, 0);
-  assert.deepEqual(chamadas(), { gemini: [], opencode: ["a", "b", "c"], implementer: [] });
-  const troca = "Gemini no limite da cota";
-  assert.deepEqual(quemRodou(registro), [["a", "opencode", troca], ["b", "opencode", null], ["c", "opencode", troca]]);
-  assert.ok(avisos.includes(`a: rodando no opencode (${troca})`), avisos.join("\n"));
-  assert.ok(avisos.includes("b: rodando"), "quem já era do opencode não trocou");
+test("Gemini at the limit: explore goes to opencode, with the record and the switch notice", async () => {
+  const { adaptadores, calls } = oneAdapterPerExecutor();
+  const notices = [];
+  const { result, record } = await run(explorations(), { adaptadores, cota: "gemini-no-limite", avisar: (line) => notices.push(line) });
+  assert.equal(result.codigo, 0);
+  assert.deepEqual(calls(), { gemini: [], opencode: ["a", "b", "c"], implementer: [] });
+  const switchReason = "Gemini at the quota limit";
+  assert.deepEqual(whoRan(record), [["a", "opencode", switchReason], ["b", "opencode", null], ["c", "opencode", switchReason]]);
+  assert.ok(notices.includes(`a: rodando with opencode (${switchReason})`), notices.join("\n"));
+  assert.ok(notices.includes("b: rodando"), "whoever already was with opencode did not switch");
 });
 
-test("Gemini no limite: a parte que escreve vai para o implementer, e a do Claude da mesma onda roda", async () => {
-  const { adaptadores, chamadas } = umAdaptadorPorExecutor({ a: { arquivos: { "a/x.txt": "1" } } });
-  const avisos = [];
-  const { registro, estados, arquivosNaIntegracao } = await rodar(
+test("Gemini at the limit: the writing part goes to implementer, and Claude's part in the same wave runs", async () => {
+  const { adaptadores, calls } = oneAdapterPerExecutor({ a: { arquivos: { "a/x.txt": "1" } } });
+  const notices = [];
+  const { record, states, filesInIntegration } = await run(
     [writerPart("a"), writerPart("b", { papel: "regra", revisar: true, arquivos: ["b/"] })],
-    { adaptadores, cota: "gemini-no-limite", avisar: (linha) => avisos.push(linha) },
+    { adaptadores, cota: "gemini-no-limite", avisar: (line) => notices.push(line) },
   );
-  assert.deepEqual(chamadas(), { gemini: [], opencode: [], implementer: ["a", "b"] });
-  assert.deepEqual(estados, { a: "pronta", b: "aguardando-revisao" });
-  assert.ok(arquivosNaIntegracao.includes("a/x.txt"));
-  assert.deepEqual(quemRodou(registro), [["a", "implementer", "Gemini no limite da cota"], ["b", "implementer", null]]);
-  assert.ok(avisos.includes("a: rodando no implementer (Gemini no limite da cota)"), avisos.join("\n"));
+  assert.deepEqual(calls(), { gemini: [], opencode: [], implementer: ["a", "b"] });
+  assert.deepEqual(states, { a: "pronta", b: "aguardando-revisao" });
+  assert.ok(filesInIntegration.includes("a/x.txt"));
+  assert.deepEqual(whoRan(record), [["a", "implementer", "Gemini at the quota limit"], ["b", "implementer", null]]);
+  assert.ok(notices.includes("a: rodando with implementer (Gemini at the quota limit)"), notices.join("\n"));
 });
 
-test("a correção pedida pelo reviewer usa o mesmo executor da tentativa", async () => {
-  const { adaptadores, chamadas } = umAdaptadorPorExecutor({ a: { arquivos: { "a/x.txt": "1" }, correcao: { arquivos: { "a/y.txt": "2" } } } });
-  const achado = { arquivo: "a/x.txt", linha: 1, defeito: "não valida", correcao: "validar", bloqueia: true };
-  const { estados } = await rodar([writerPart("a", { revisar: true })], {
-    adaptadores, cota: "gemini-no-limite", reviewer: createFakeReviewer([veredito("FALHOU", [achado]), veredito("PASSOU")]).reviewer,
+test("the fix requested by the reviewer uses the same executor as the attempt", async () => {
+  const { adaptadores, calls } = oneAdapterPerExecutor({ a: { arquivos: { "a/x.txt": "1" }, correcao: { arquivos: { "a/y.txt": "2" } } } });
+  const finding = { arquivo: "a/x.txt", linha: 1, defeito: "não valida", correcao: "validar", bloqueia: true };
+  const { states } = await run([writerPart("a", { revisar: true })], {
+    adaptadores, cota: "gemini-no-limite", reviewer: createFakeReviewer([veredito("FALHOU", [finding]), veredito("PASSOU")]).reviewer,
   });
-  assert.equal(estados.a, "pronta");
-  assert.deepEqual(chamadas(), { gemini: [], opencode: [], implementer: ["a", "a"] });
+  assert.equal(states.a, "pronta");
+  assert.deepEqual(calls(), { gemini: [], opencode: [], implementer: ["a", "a"] });
 });
 
-test("Claude no limite: a parte de regra espera com o motivo e o resto roda", async () => {
-  const { adaptadores, chamadas } = umAdaptadorPorExecutor();
-  const avisos = [];
-  const { resultado, registro, estados } = await rodar(
+test("Claude at the limit: the rule part waits with the reason and the rest runs", async () => {
+  const { adaptadores, calls } = oneAdapterPerExecutor();
+  const notices = [];
+  const { result, record, states } = await run(
     [readerPart("a"), writerPart("b", { papel: "regra", revisar: true, arquivos: ["b/"] })],
-    { adaptadores, cota: "claude-no-limite", avisar: (linha) => avisos.push(linha) },
+    { adaptadores, cota: "claude-no-limite", avisar: (line) => notices.push(line) },
   );
-  assert.equal(resultado.codigo, 3);
-  assert.equal(resultado.situacao, "parou-pela-cota");
-  assert.deepEqual(estados, { a: "pronta", b: "pendente" });
-  assert.deepEqual(chamadas(), { gemini: ["a"], opencode: [], implementer: [] });
-  assert.equal(estadoDe(registro, "b").resumo, "Claude no limite da cota, e a parte pede revisão");
-  assert.ok(avisos.some((linha) => /b \(Claude no limite da cota, e a parte pede revisão\)/.test(linha)), avisos.join("\n"));
+  assert.equal(result.codigo, 3);
+  assert.equal(result.situacao, "parou-pela-cota");
+  assert.deepEqual(states, { a: "pronta", b: "pendente" });
+  assert.deepEqual(calls(), { gemini: ["a"], opencode: [], implementer: [] });
+  assert.equal(partOf(record, "b").resumo, "Claude at the quota limit, and the part requires review");
+  assert.ok(notices.some((line) => /b \(Claude at the quota limit, and the part requires review\)/.test(line)), notices.join("\n"));
 });
 
-test("os dois no limite: nada roda, nem o que seria do opencode, e nada troca", async () => {
-  const { adaptadores, chamadas } = umAdaptadorPorExecutor();
-  const { resultado, registro } = await rodar([readerPart("a"), readerPart("b"), writerPart("c")], { adaptadores, cota: "os-dois-no-limite" });
-  assert.equal(resultado.codigo, 3);
-  assert.deepEqual(chamadas(), { gemini: [], opencode: [], implementer: [] });
-  for (const parte of registro.partes) {
+test("both at the limit: nothing runs, not even what would go to opencode, and nothing switches", async () => {
+  const { adaptadores, calls } = oneAdapterPerExecutor();
+  const { result, record } = await run([readerPart("a"), readerPart("b"), writerPart("c")], { adaptadores, cota: "os-dois-no-limite" });
+  assert.equal(result.codigo, 3);
+  assert.deepEqual(calls(), { gemini: [], opencode: [], implementer: [] });
+  for (const part of record.partes) {
     assert.deepEqual(
-      [parte.estado, parte.resumo, parte.executor, parte.motivoDaTroca, parte.tentativas],
-      ["pendente", "Claude e Gemini no limite da cota", null, null, 0],
+      [part.estado, part.resumo, part.executor, part.motivoDaTroca, part.tentativas],
+      ["pendente", "Claude and Gemini are at the quota limit", null, null, 0],
     );
   }
 });
 
-test("--seguir-no-limite divide como sempre, sem trocar nem ler a cota", async () => {
-  const { adaptadores, chamadas } = umAdaptadorPorExecutor();
-  const { resultado, registro } = await rodar([readerPart("a"), readerPart("b"), writerPart("c")], {
-    adaptadores, seguirNoLimite: true, lerCota: async () => assert.fail("não devia ler a cota"),
+test("--seguir-no-limite splits as always, without switching or reading the quota", async () => {
+  const { adaptadores, calls } = oneAdapterPerExecutor();
+  const { result, record } = await run([readerPart("a"), readerPart("b"), writerPart("c")], {
+    adaptadores, seguirNoLimite: true, lerCota: async () => assert.fail("should not read the quota"),
   });
-  assert.equal(resultado.codigo, 0);
-  assert.deepEqual(chamadas(), { gemini: ["a", "c"], opencode: ["b"], implementer: [] });
-  assert.deepEqual(quemRodou(registro), [["a", "gemini", null], ["b", "opencode", null], ["c", "gemini", null]]);
+  assert.equal(result.codigo, 0);
+  assert.deepEqual(calls(), { gemini: ["a", "c"], opencode: ["b"], implementer: [] });
+  assert.deepEqual(whoRan(record), [["a", "gemini", null], ["b", "opencode", null], ["c", "gemini", null]]);
 });
 
-test("cota só do Claude no limite não segura parte do Gemini sem revisão", async () => {
-  const { resultado } = await rodar([readerPart("a")], { cota: "claude-no-limite" });
-  assert.equal(resultado.codigo, 0);
+test("only Claude at the limit does not hold a Gemini part without review", async () => {
+  const { result } = await run([readerPart("a")], { cota: "claude-no-limite" });
+  assert.equal(result.codigo, 0);
 });
 
-test("cota do Claude no limite segura a parte do Gemini com revisar: true", async () => {
-  const { resultado, estados, falso } = await rodar([writerPart("a", { revisar: true })], { cota: "claude-no-limite" });
-  assert.equal(resultado.codigo, 3);
-  assert.equal(estados.a, "pendente");
-  assert.deepEqual(falso.estado.chamadas, []);
+test("Claude at the limit holds the Gemini part with revisar: true", async () => {
+  const { result, states, fake } = await run([writerPart("a", { revisar: true })], { cota: "claude-no-limite" });
+  assert.equal(result.codigo, 3);
+  assert.equal(states.a, "pendente");
+  assert.deepEqual(fake.estado.chamadas, []);
 });
 
-test("sem adaptador da reserva, a parte do Gemini espera e a do Claude da mesma onda roda", async () => {
-  const { resultado, estados } = await rodar(
+test("without the reserve's adapter, the Gemini part waits and Claude's part in the same wave runs", async () => {
+  const { result, states } = await run(
     [readerPart("a"), writerPart("b", { papel: "regra", revisar: true, arquivos: ["b/"] })],
     { cota: "gemini-no-limite" },
   );
-  assert.equal(estados.a, "pendente");
-  assert.equal(estados.b, "aguardando-revisao");
-  assert.equal(resultado.codigo, 1, "a parte do Claude espera revisão: incompleta vale mais que parou pela cota");
+  assert.equal(states.a, "pendente");
+  assert.equal(states.b, "aguardando-revisao");
+  assert.equal(result.codigo, 1, "Claude's part awaits review: incomplete outweighs parou-pela-cota");
 });
 
-test("quem depende de parte pendente pela cota também fica pendente, e o que não depende segue nas ondas seguintes", async () => {
-  const { resultado, estados } = await rodar(
+test("whoever depends on a part pending by quota also stays pending, and whoever does not goes on in the next waves", async () => {
+  const { result, states } = await run(
     [readerPart("a"), readerPart("b", { dependeDe: ["a"] }), writerPart("c", { papel: "regra", revisar: true, arquivos: ["c/"] }), readerPart("d", { dependeDe: ["c"] })],
     { cota: "gemini-no-limite" },
   );
-  assert.equal(resultado.codigo, 1);
-  assert.equal(estados.a, "pendente");
-  assert.equal(estados.b, "pendente");
-  assert.equal(estados.c, "aguardando-revisao");
-  assert.equal(estados.d, "bloqueada");
+  assert.equal(result.codigo, 1);
+  assert.equal(states.a, "pendente");
+  assert.equal(states.b, "pendente");
+  assert.equal(states.c, "aguardando-revisao");
+  assert.equal(states.d, "bloqueada");
 });
 
-test("falha numa parte e outra parada pela cota: incompleta, código 1", async () => {
-  const { resultado, estados } = await rodar(
+test("a failure in one part and another stopped by quota: incomplete, code 1", async () => {
+  const { result, states } = await run(
     [readerPart("a"), writerPart("b", { papel: "regra", revisar: true, arquivos: ["b/"] })],
     { cota: "claude-no-limite", roteiro: { a: { semPedido: ["x.js"] } } },
   );
-  assert.equal(estados.a, "falhou");
-  assert.equal(estados.b, "pendente");
-  assert.equal(resultado.situacao, "incompleta");
-  assert.equal(resultado.codigo, 1);
+  assert.equal(states.a, "falhou");
+  assert.equal(states.b, "pendente");
+  assert.equal(result.situacao, "incompleta");
+  assert.equal(result.codigo, 1);
 });
 
-test("dependência de uma que falhou e de uma pendente pela cota: bloqueada, não pendente", async () => {
-  const { estados } = await rodar(
+test("dependency on one that failed and one pending by quota: blocked, not pending", async () => {
+  const { states } = await run(
     [readerPart("a"), writerPart("b", { papel: "regra", revisar: true, arquivos: ["b/"] }), readerPart("c", { dependeDe: ["a", "b"] })],
     { cota: "claude-no-limite", roteiro: { a: { semPedido: ["x.js"] } } },
   );
-  assert.equal(estados.c, "bloqueada");
+  assert.equal(states.c, "bloqueada");
 });
 
-test("--seguir-no-limite segue com o Gemini no limite e fica gravado no registro", async () => {
-  const { resultado, registro } = await rodar([readerPart("a")], { cota: "os-dois-no-limite", seguirNoLimite: true });
-  assert.equal(resultado.codigo, 0);
-  assert.equal(registro.seguirNoLimite, true);
+test("--seguir-no-limite goes on with Gemini at the limit and is recorded in the record", async () => {
+  const { result, record } = await run([readerPart("a")], { cota: "os-dois-no-limite", seguirNoLimite: true });
+  assert.equal(result.codigo, 0);
+  assert.equal(record.seguirNoLimite, true);
 });
 
-test("a cota é lida antes de cada onda: para na segunda se o Gemini chegou no limite", async () => {
-  const decisoes = ["normal", "gemini-no-limite"];
-  const { resultado, estados } = await rodar(
+test("the quota is read before each wave: stops at the second if Gemini reached the limit", async () => {
+  const decisions = ["normal", "gemini-no-limite"];
+  const { result, states } = await run(
     [readerPart("a"), readerPart("b", { dependeDe: ["a"] })],
-    { lerCota: async () => decisoes.shift() },
+    { lerCota: async () => decisions.shift() },
   );
-  assert.equal(resultado.codigo, 3);
-  assert.deepEqual(estados, { a: "pronta", b: "pendente" });
+  assert.equal(result.codigo, 3);
+  assert.deepEqual(states, { a: "pronta", b: "pendente" });
 });
 
-test("recusa plano com parte de executor sem adaptador, antes de criar qualquer coisa", async () => {
+test("refuses a plan with a part whose executor has no adapter, before creating anything", async () => {
   const repo = await createRepositoryWithCheck();
   repos.push(repo);
   await assert.rejects(
@@ -306,16 +306,16 @@ test("recusa plano com parte de executor sem adaptador, antes de criar qualquer 
       raizDoRepo: repo.raiz,
       pastaTemporaria: repo.pastaTemporaria,
       executionsFolder: repo.executionsFolder,
-      adaptadores: { gemini: async () => assert.fail("não deveria rodar") },
+      adaptadores: { gemini: async () => assert.fail("should not run") },
       base: "main",
     }),
-    (erro) => erro instanceof ExecutionError && /implementer/.test(erro.message),
+    (error) => error instanceof ExecutionError && /implementer/.test(error.message),
   );
   assert.equal(existsSync(repo.executionsFolder), false);
   assert.equal((await runGit(["branch", "--list", "soul-agents/*"], { cwd: repo.raiz })).trim(), "");
 });
 
-test("recusa plano inválido", async () => {
+test("refuses an invalid plan", async () => {
   const repo = await createRepositoryWithCheck();
   repos.push(repo);
   await assert.rejects(
@@ -323,119 +323,119 @@ test("recusa plano inválido", async () => {
       plano: { formato: 1 }, raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria,
       executionsFolder: repo.executionsFolder, adaptadores: { gemini: async () => {} },
     }),
-    /plano inválido/,
+    /invalid plan/,
   );
 });
 
-const estadoDe = (registro, id) => registro.partes.find((parte) => parte.id === id);
+const partOf = (record, id) => record.partes.find((part) => part.id === id);
 
-test("o commit da parte tem assunto curto e a tarefa no corpo", async () => {
-  const { repo, resultado } = await rodar([writerPart("a", { tarefa: "Faça a tela.\nCom detalhes." })], { roteiro: { a: { arquivos: { "a/x.txt": "1" } } } });
-  const mensagem = await runGit(["log", "-1", "--format=%B", `${resultado.branchDaIntegracao}^2`], { cwd: repo.raiz });
-  assert.equal(mensagem.split("\n")[0], "parte a");
-  assert.match(mensagem, /Faça a tela\.\nCom detalhes\./);
+test("the part's commit has a short subject and the task in the body", async () => {
+  const { repo, result } = await run([writerPart("a", { tarefa: "Faça a tela.\nCom detalhes." })], { roteiro: { a: { arquivos: { "a/x.txt": "1" } } } });
+  const message = await runGit(["log", "-1", "--format=%B", `${result.branchDaIntegracao}^2`], { cwd: repo.raiz });
+  assert.equal(message.split("\n")[0], "parte a");
+  assert.match(message, /Faça a tela\.\nCom detalhes\./);
 });
 
-test("check final vermelho (as partes passam sozinhas, não juntas): incompleta, código 1, worktree do check mantido", async () => {
-  const { resultado, registro, estados, repo } = await rodar(
+test("red final check (parts pass alone, not together): incomplete, code 1, the check's worktree kept", async () => {
+  const { result, record, states, repo } = await run(
     [writerPart("a", { arquivos: ["F1.txt"] }), writerPart("b", { arquivos: ["F2.txt"] })],
     { roteiro: { a: { arquivos: { "F1.txt": "1" } }, b: { arquivos: { "F2.txt": "2" } } } },
   );
-  assert.deepEqual(estados, { a: "pronta", b: "pronta" });
-  assert.equal(resultado.codigo, 1);
-  assert.equal(resultado.situacao, "incompleta");
-  assert.equal(registro.checkFinal.verde, false);
-  assert.match(registro.checkFinal.motivo, /o check terminou com código 1/);
-  assert.ok(resultado.notas.some((nota) => /^check final: worktree do check final mantido em /.test(nota)));
-  assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", resultado.id, "check-final")), true);
+  assert.deepEqual(states, { a: "pronta", b: "pronta" });
+  assert.equal(result.codigo, 1);
+  assert.equal(result.situacao, "incompleta");
+  assert.equal(record.checkFinal.verde, false);
+  assert.match(record.checkFinal.motivo, /the check exited with code 1/);
+  assert.ok(result.notas.some((note) => /^final check: worktree of the final check kept at /.test(note)));
+  assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", result.id, "check-final")), true);
 });
 
-test("check que deixa arquivo novo no worktree: o worktree fica e a lista do que sobrou vai ao resumo, às notas e ao registro", async () => {
-  const { resultado, registro, estados } = await rodar(
+test("a check that leaves a new file in the worktree: the worktree stays and the list of leftovers goes to the summary, the notes and the record", async () => {
+  const { result, record, states } = await run(
     [writerPart("a", { arquivos: ["SUJA.txt"] })],
     { roteiro: { a: { arquivos: { "SUJA.txt": "x" } } } },
   );
-  assert.equal(estados.a, "pronta");
-  assert.equal(resultado.codigo, 0);
-  assert.match(estadoDe(registro, "a").resumo, /worktree mantido para inspeção[\s\S]*lixo\.tmp/);
-  assert.ok(resultado.notas.some((nota) => nota.startsWith("a: ") && nota.includes("lixo.tmp")));
-  assert.ok(resultado.notas.some((nota) => nota.startsWith("check final: ") && nota.includes("lixo.tmp")));
-  assert.deepEqual(registro.notas, resultado.notas);
+  assert.equal(states.a, "pronta");
+  assert.equal(result.codigo, 0);
+  assert.match(partOf(record, "a").resumo, /worktree kept for inspection[\s\S]*lixo\.tmp/);
+  assert.ok(result.notas.some((note) => note.startsWith("a: ") && note.includes("lixo.tmp")));
+  assert.ok(result.notas.some((note) => note.startsWith("final check: ") && note.includes("lixo.tmp")));
+  assert.deepEqual(record.notas, result.notas);
 });
 
-test("conflito de junção: a parte falha com o conflito, a branch e o worktree ficam, e a outra segue", async () => {
-  let repoDoTeste;
-  const conflitar = async () => {
-    const raiz = repoDoTeste.raiz;
-    const git = (...argumentos) => runGit(argumentos, { cwd: raiz });
+test("merge conflict: the part fails with the conflict, the branch and the worktree stay, and the other goes on", async () => {
+  let testRepo;
+  const conflict = async () => {
+    const root = testRepo.raiz;
+    const git = (...args) => runGit(args, { cwd: root });
     const branch = (await git("branch", "--list", "soul-agents/*/_integracao", "--format=%(refname:short)")).trim();
-    const pasta = path.join(path.dirname(raiz), "conflito");
-    await git("worktree", "add", pasta, branch);
-    const naPasta = (...argumentos) => runGit(["-c", "user.name=t", "-c", "user.email=t@t", ...argumentos], { cwd: pasta });
-    await mkdir(path.join(pasta, "b"), { recursive: true });
-    await writeFile(path.join(pasta, "b", "y.txt"), "de fora\n");
-    await naPasta("add", ".");
-    await naPasta("commit", "-m", "mudança de fora");
-    await git("worktree", "remove", pasta);
+    const folder = path.join(path.dirname(root), "conflito");
+    await git("worktree", "add", folder, branch);
+    const inFolder = (...args) => runGit(["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: folder });
+    await mkdir(path.join(folder, "b"), { recursive: true });
+    await writeFile(path.join(folder, "b", "y.txt"), "de fora\n");
+    await inFolder("add", ".");
+    await inFolder("commit", "-m", "mudança de fora");
+    await git("worktree", "remove", folder);
   };
-  const { estados, registro, resultado } = await rodar(
+  const { states, record, result } = await run(
     [writerPart("a"), writerPart("b")],
     {
-      roteiro: { a: { arquivos: { "a/x.txt": "1" } }, b: { arquivos: { "b/y.txt": "meu\n" }, aoRodar: conflitar } },
-      aoCriarRepositorio: (repo) => { repoDoTeste = repo; },
+      roteiro: { a: { arquivos: { "a/x.txt": "1" } }, b: { arquivos: { "b/y.txt": "meu\n" }, aoRodar: conflict } },
+      aoCriarRepositorio: (repo) => { testRepo = repo; },
     },
   );
-  assert.deepEqual(estados, { a: "pronta", b: "falhou" });
-  assert.match(estadoDe(registro, "b").resumo, /MergeConflictError: .*conflita com .*b\/y\.txt/);
-  assert.equal(resultado.codigo, 1);
+  assert.deepEqual(states, { a: "pronta", b: "falhou" });
+  assert.match(partOf(record, "b").resumo, /MergeConflictError: .*conflicts with .*b\/y\.txt/);
+  assert.equal(result.codigo, 1);
 });
 
-test("falha de gravação do desfecho: a parte vira falhou, as em andamento terminam, nenhuma nova começa e o registro fecha com código 1", async () => {
-  const gravar = async (pasta, registro) => {
-    if (registro.partes.find((parte) => parte.id === "a").estado === "pronta") throw new Error("disco cheio");
-    return writeRecord(pasta, registro);
+test("failure to write the outcome: the part becomes falhou, the ones running finish, no new one starts and the record closes with code 1", async () => {
+  const gravar = async (folder, record) => {
+    if (record.partes.find((part) => part.id === "a").estado === "pronta") throw new Error("disco cheio");
+    return writeRecord(folder, record);
   };
-  const { resultado, registro, estados, falso } = await rodar(
+  const { result, record, states, fake } = await run(
     [readerPart("a"), readerPart("b", { }), readerPart("c", { dependeDe: ["a"] })],
     { roteiro: { b: { espera: 400 } }, gravar },
   );
-  assert.equal(resultado.codigo, 1);
-  assert.equal(resultado.situacao, "incompleta");
-  assert.match(resultado.motivo, /erro de infraestrutura:.*disco cheio/);
-  assert.deepEqual(estados, { a: "falhou", b: "pronta", c: "pendente" });
-  assert.match(estadoDe(registro, "a").resumo, /erro de infraestrutura/);
-  assert.equal(registro.situacao, "incompleta");
-  assert.ok(registro.fim);
-  assert.ok(!falso.estado.chamadas.includes("c"));
-  assert.equal(registro.checkFinal, null);
+  assert.equal(result.codigo, 1);
+  assert.equal(result.situacao, "incompleta");
+  assert.match(result.motivo, /infrastructure error:.*disco cheio/);
+  assert.deepEqual(states, { a: "falhou", b: "pronta", c: "pendente" });
+  assert.match(partOf(record, "a").resumo, /infrastructure error/);
+  assert.equal(record.situacao, "incompleta");
+  assert.ok(record.fim);
+  assert.ok(!fake.estado.chamadas.includes("c"));
+  assert.equal(record.checkFinal, null);
 });
 
-test("falha de gravação passageira é tentada de novo e a parte termina pronta", async () => {
-  let falhas = 2;
-  const gravar = async (pasta, registro) => {
-    if (registro.partes[0].estado === "pronta" && falhas-- > 0) throw new Error("travado");
-    return writeRecord(pasta, registro);
+test("a passing write failure is retried and the part ends pronta", async () => {
+  let failures = 2;
+  const gravar = async (folder, record) => {
+    if (record.partes[0].estado === "pronta" && failures-- > 0) throw new Error("travado");
+    return writeRecord(folder, record);
   };
-  const { resultado, estados } = await rodar([readerPart("a")], { gravar });
-  assert.equal(estados.a, "pronta");
-  assert.equal(resultado.codigo, 0);
+  const { result, states } = await run([readerPart("a")], { gravar });
+  assert.equal(states.a, "pronta");
+  assert.equal(result.codigo, 0);
 });
 
-test("a leitura da cota que lança na segunda onda fecha o registro como incompleta, sem iniciar partes novas", async () => {
-  const decisoes = ["normal"];
-  const lerCota = async () => { if (decisoes.length === 0) throw new Error("cota fora do ar"); return decisoes.shift(); };
-  const { resultado, estados, registro, falso } = await rodar(
+test("the quota read that throws in the second wave closes the record as incomplete, without starting new parts", async () => {
+  const decisions = ["normal"];
+  const lerCota = async () => { if (decisions.length === 0) throw new Error("cota fora do ar"); return decisions.shift(); };
+  const { result, states, record, fake } = await run(
     [readerPart("a"), readerPart("b", { dependeDe: ["a"] })],
     { lerCota },
   );
-  assert.equal(resultado.codigo, 1);
-  assert.equal(resultado.situacao, "incompleta");
-  assert.match(registro.motivo, /cota fora do ar/);
-  assert.deepEqual(estados, { a: "pronta", b: "pendente" });
-  assert.deepEqual(falso.estado.chamadas, ["a"]);
+  assert.equal(result.codigo, 1);
+  assert.equal(result.situacao, "incompleta");
+  assert.match(record.motivo, /cota fora do ar/);
+  assert.deepEqual(states, { a: "pronta", b: "pendente" });
+  assert.deepEqual(fake.estado.chamadas, ["a"]);
 });
 
-test("base que não existe é recusada antes de criar qualquer coisa", async () => {
+test("a base that does not exist is refused before creating anything", async () => {
   const repo = await createRepositoryWithCheck();
   repos.push(repo);
   await assert.rejects(
@@ -443,186 +443,186 @@ test("base que não existe é recusada antes de criar qualquer coisa", async () 
       plano: testPlan([readerPart("a")]), raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria,
       executionsFolder: repo.executionsFolder, adaptadores: { gemini: async () => {} }, base: "nao-existe",
     }),
-    (erro) => erro instanceof ExecutionError && /base inválida/.test(erro.message),
+    (error) => error instanceof ExecutionError && /invalid base/.test(error.message),
   );
   assert.equal(existsSync(repo.executionsFolder), false);
 });
 
-test("sinal abortado: mata o adaptador e o check em andamento, grava as partes como interrompidas e a execução como interrompida", async () => {
-  const controle = new AbortController();
-  const runCheck = (dados) => {
-    setTimeout(() => controle.abort(), 500);
-    return rodarCheckReal(dados);
+test("aborted signal: kills the adapter and the check in progress, records the parts as interrupted and the execution as interrupted", async () => {
+  const controller = new AbortController();
+  const runCheck = (data) => {
+    setTimeout(() => controller.abort(), 500);
+    return realCheck(data);
   };
-  const inicio = Date.now();
-  const { resultado, registro, estados, falso } = await rodar(
+  const start = Date.now();
+  const { result, record, states, fake } = await run(
     [
       writerPart("a", { arquivos: ["LENTA.txt"] }),
       readerPart("b"),
       readerPart("c", { dependeDe: ["a"] }),
     ],
-    { roteiro: { a: { arquivos: { "LENTA.txt": "x" } }, b: { espera: 20_000 } }, sinal: controle.signal, runCheck },
+    { roteiro: { a: { arquivos: { "LENTA.txt": "x" } }, b: { espera: 20_000 } }, sinal: controller.signal, runCheck },
   );
-  assert.ok(Date.now() - inicio < 25_000, "não esperou os 30 s do check nem os 20 s do adaptador");
-  assert.equal(resultado.codigo, 1);
-  assert.equal(resultado.situacao, "interrompida");
-  assert.equal(registro.motivo, "interrompida por sinal");
-  assert.deepEqual(estados, { a: "falhou", b: "falhou", c: "pendente" });
-  assert.equal(estadoDe(registro, "a").resumo, "interrompida");
-  assert.match(estadoDe(registro, "b").resumo, /^interrompida \(Error: /);
-  assert.equal(registro.checkFinal, null);
-  assert.ok(!falso.estado.chamadas.includes("c"));
+  assert.ok(Date.now() - start < 25_000, "did not wait for the check's 30 s nor the adapter's 20 s");
+  assert.equal(result.codigo, 1);
+  assert.equal(result.situacao, "interrompida");
+  assert.equal(record.motivo, "interrupted by signal");
+  assert.deepEqual(states, { a: "falhou", b: "falhou", c: "pendente" });
+  assert.equal(partOf(record, "a").resumo, "interrupted");
+  assert.match(partOf(record, "b").resumo, /^interrupted \(Error: /);
+  assert.equal(record.checkFinal, null);
+  assert.ok(!fake.estado.chamadas.includes("c"));
 });
 
-test("sinal já abortado ao começar: nenhuma parte roda e a execução fica interrompida", async () => {
-  const { resultado, estados, falso } = await rodar([readerPart("a")], { sinal: AbortSignal.abort() });
-  assert.equal(resultado.situacao, "interrompida");
-  assert.equal(estados.a, "pendente");
-  assert.deepEqual(falso.estado.chamadas, []);
+test("signal already aborted at the start: no part runs and the execution stays interrupted", async () => {
+  const { result, states, fake } = await run([readerPart("a")], { sinal: AbortSignal.abort() });
+  assert.equal(result.situacao, "interrompida");
+  assert.equal(states.a, "pendente");
+  assert.deepEqual(fake.estado.chamadas, []);
 });
 
-test("interrompida antes de uma parte da onda começar: o worktree dela sai e a parte continua pendente", async () => {
-  const controle = new AbortController();
-  const { repo, resultado, estados } = await rodar([readerPart("a"), readerPart("b")], {
-    roteiro: { a: { aoRodar: async () => controle.abort() } }, maximoSimultaneo: 1, sinal: controle.signal,
+test("interrupted before a part of the wave starts: its worktree leaves and the part stays pending", async () => {
+  const controller = new AbortController();
+  const { repo, result, states } = await run([readerPart("a"), readerPart("b")], {
+    roteiro: { a: { aoRodar: async () => controller.abort() } }, maximoSimultaneo: 1, sinal: controller.signal,
   });
-  const worktrees = path.join(path.dirname(repo.raiz), "repo.worktrees", resultado.id);
-  assert.deepEqual(estados, { a: "falhou", b: "pendente" });
-  assert.equal(existsSync(path.join(worktrees, "a")), true, "o de quem estava rodando fica para inspeção");
+  const worktrees = path.join(path.dirname(repo.raiz), "repo.worktrees", result.id);
+  assert.deepEqual(states, { a: "falhou", b: "pendente" });
+  assert.equal(existsSync(path.join(worktrees, "a")), true, "the one of whoever was running stays for inspection");
   assert.equal(existsSync(path.join(worktrees, "b")), false);
 });
 
-test("falha de gravação no meio da onda: o worktree de quem não começou sai", async () => {
-  const gravar = async (pasta, registro) => {
-    if (registro.partes[0].estado === "pronta") throw new Error("disco cheio");
-    return writeRecord(pasta, registro);
+test("write failure in the middle of the wave: the worktree of whoever did not start leaves", async () => {
+  const gravar = async (folder, record) => {
+    if (record.partes[0].estado === "pronta") throw new Error("disco cheio");
+    return writeRecord(folder, record);
   };
-  const { repo, resultado, estados } = await rodar([readerPart("a"), readerPart("b")], { gravar, maximoSimultaneo: 1 });
-  assert.equal(estados.b, "pendente");
-  assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", resultado.id, "b")), false);
+  const { repo, result, states } = await run([readerPart("a"), readerPart("b")], { gravar, maximoSimultaneo: 1 });
+  assert.equal(states.b, "pendente");
+  assert.equal(existsSync(path.join(path.dirname(repo.raiz), "repo.worktrees", result.id, "b")), false);
 });
 
-test("a parte parada pela cota grava o motivo no resumo e continua pendente, sem tentativa", async () => {
-  const { registro } = await rodar(
+test("the part stopped by quota records the reason in the summary and stays pending, without an attempt", async () => {
+  const { record } = await run(
     [readerPart("a"), readerPart("b", { dependeDe: ["a"] }), readerPart("c", { dependeDe: ["b"] })],
     { cota: "gemini-no-limite" },
   );
-  const [a, b, c] = ["a", "b", "c"].map((id) => registro.partes.find((parte) => parte.id === id));
+  const [a, b, c] = ["a", "b", "c"].map((id) => record.partes.find((part) => part.id === id));
   assert.deepEqual([a.estado, b.estado, c.estado], ["pendente", "pendente", "pendente"]);
-  assert.equal(a.resumo, "Gemini no limite da cota, e a reserva opencode está indisponível");
-  assert.match(b.resumo, /espera "a", pendente pela cota/);
-  assert.match(c.resumo, /espera "b", pendente pela cota/);
+  assert.equal(a.resumo, "Gemini at the quota limit, and the reserve opencode is unavailable");
+  assert.match(b.resumo, /waits for "a", pending because of the quota/);
+  assert.match(c.resumo, /waits for "b", pending because of the quota/);
   assert.deepEqual([a.tentativas, b.tentativas, c.tentativas], [0, 0, 0]);
 });
 
-test("a cota que não pôde ser lida na primeira onda: incompleta, nenhum adaptador chamado e registro fechado", async () => {
-  const { resultado, falso, registro, estados } = await rodar([readerPart("a")], {
+test("the quota that could not be read in the first wave: incomplete, no adapter called and the record closed", async () => {
+  const { result, fake, record, states } = await run([readerPart("a")], {
     lerCota: async () => { throw new Error("cota fora do ar"); },
   });
-  assert.equal(resultado.codigo, 1);
-  assert.deepEqual(falso.estado.chamadas, []);
-  assert.equal(registro.situacao, "incompleta");
-  assert.match(registro.motivo, /cota fora do ar/);
-  assert.ok(registro.fim);
-  assert.equal(estados.a, "pendente");
+  assert.equal(result.codigo, 1);
+  assert.deepEqual(fake.estado.chamadas, []);
+  assert.equal(record.situacao, "incompleta");
+  assert.match(record.motivo, /cota fora do ar/);
+  assert.ok(record.fim);
+  assert.equal(states.a, "pendente");
 });
 
-test("com --seguir-no-limite a cota nem é lida", async () => {
-  let leituras = 0;
-  await rodar([readerPart("a")], { seguirNoLimite: true, lerCota: async () => { leituras++; return "os-dois-no-limite"; } });
-  assert.equal(leituras, 0);
+test("with --seguir-no-limite the quota is not even read", async () => {
+  let reads = 0;
+  await run([readerPart("a")], { seguirNoLimite: true, lerCota: async () => { reads++; return "os-dois-no-limite"; } });
+  assert.equal(reads, 0);
 });
 
-test("onda inteira bloqueada pela falha de uma dependência: a cota não é lida de novo", async () => {
-  let leituras = 0;
-  const { estados } = await rodar([readerPart("a"), readerPart("b", { dependeDe: ["a"] })], {
-    roteiro: { a: { semPedido: ["x.js"] } }, lerCota: async () => { leituras++; return "normal"; },
+test("a whole wave blocked by a failed dependency: the quota is not read again", async () => {
+  let reads = 0;
+  const { states } = await run([readerPart("a"), readerPart("b", { dependeDe: ["a"] })], {
+    roteiro: { a: { semPedido: ["x.js"] } }, lerCota: async () => { reads++; return "normal"; },
   });
-  assert.deepEqual(estados, { a: "falhou", b: "bloqueada" });
-  assert.equal(leituras, 1);
+  assert.deepEqual(states, { a: "falhou", b: "bloqueada" });
+  assert.equal(reads, 1);
 });
 
-test("onda inteira adiada por dependência pendente: a cota não é lida de novo", async () => {
-  let leituras = 0;
-  const { estados } = await rodar([readerPart("a"), readerPart("b", { dependeDe: ["a"] })], {
-    lerCota: async () => { leituras++; return "gemini-no-limite"; },
+test("a whole wave postponed by a pending dependency: the quota is not read again", async () => {
+  let reads = 0;
+  const { states } = await run([readerPart("a"), readerPart("b", { dependeDe: ["a"] })], {
+    lerCota: async () => { reads++; return "gemini-no-limite"; },
   });
-  assert.deepEqual(estados, { a: "pendente", b: "pendente" });
-  assert.equal(leituras, 1);
+  assert.deepEqual(states, { a: "pendente", b: "pendente" });
+  assert.equal(reads, 1);
 });
 
-test("plano de duas ondas lê a cota exatamente uma vez por onda", async () => {
-  const eventos = [];
-  const aoRodar = (id) => () => { eventos.push(id); };
-  const { resultado, estados } = await rodar(
+test("a two-wave plan reads the quota exactly once per wave", async () => {
+  const events = [];
+  const onRun = (id) => () => { events.push(id); };
+  const { result, states } = await run(
     [readerPart("a"), readerPart("b"), readerPart("c", { dependeDe: ["a"] }), readerPart("d", { dependeDe: ["b"] })],
     {
-      roteiro: { a: { aoRodar: aoRodar("a") }, b: { aoRodar: aoRodar("b") }, c: { aoRodar: aoRodar("c") }, d: { aoRodar: aoRodar("d") } },
-      lerCota: async () => { eventos.push("cota"); return "normal"; },
+      roteiro: { a: { aoRodar: onRun("a") }, b: { aoRodar: onRun("b") }, c: { aoRodar: onRun("c") }, d: { aoRodar: onRun("d") } },
+      lerCota: async () => { events.push("cota"); return "normal"; },
     },
   );
-  assert.equal(resultado.codigo, 0);
-  assert.deepEqual(estados, { a: "pronta", b: "pronta", c: "pronta", d: "pronta" });
-  assert.equal(eventos.filter((evento) => evento === "cota").length, 2);
-  assert.equal(eventos[0], "cota");
-  assert.deepEqual(eventos.slice(1, 3).sort(), ["a", "b"]);
-  assert.equal(eventos[3], "cota");
-  assert.deepEqual(eventos.slice(4).sort(), ["c", "d"]);
+  assert.equal(result.codigo, 0);
+  assert.deepEqual(states, { a: "pronta", b: "pronta", c: "pronta", d: "pronta" });
+  assert.equal(events.filter((event) => event === "cota").length, 2);
+  assert.equal(events[0], "cota");
+  assert.deepEqual(events.slice(1, 3).sort(), ["a", "b"]);
+  assert.equal(events[3], "cota");
+  assert.deepEqual(events.slice(4).sort(), ["c", "d"]);
 });
 
-test("interrupção depois de uma parte adiada pela cota: interrompida, não parou-pela-cota", async () => {
-  const controle = new AbortController();
-  const { resultado, estados } = await rodar(
+test("interruption after a part postponed by quota: interrupted, not parou-pela-cota", async () => {
+  const controller = new AbortController();
+  const { result, states } = await run(
     [readerPart("a"), writerPart("c", { papel: "regra", revisar: true, arquivos: ["c/"] }), readerPart("d", { dependeDe: ["c"] })],
-    { cota: "gemini-no-limite", sinal: controle.signal, roteiro: { c: { aoRodar: async () => controle.abort() } } },
+    { cota: "gemini-no-limite", sinal: controller.signal, roteiro: { c: { aoRodar: async () => controller.abort() } } },
   );
-  assert.equal(estados.a, "pendente");
-  assert.equal(estados.d, "pendente");
-  assert.equal(resultado.situacao, "interrompida");
-  assert.equal(resultado.codigo, 1);
+  assert.equal(states.a, "pendente");
+  assert.equal(states.d, "pendente");
+  assert.equal(result.situacao, "interrompida");
+  assert.equal(result.codigo, 1);
 });
 
-test("grava o plano em plano.json antes do primeiro registro, e o registro leva worktree e sha de cada parte", async () => {
-  const partes = [writerPart("a")];
-  const { resultado, registro } = await rodar(partes, { roteiro: { a: { arquivos: { "a/x.txt": "1" } } } });
-  assert.deepEqual(JSON.parse(await readFile(path.join(resultado.pastaDaExecucao, "plano.json"), "utf8")), testPlan(partes));
-  const parte = registro.partes[0];
-  assert.equal(parte.worktree.tentativa, 1);
-  assert.equal(parte.worktree.branch, `soul-agents/${resultado.id}/a`);
-  assert.match(parte.sha, /^[0-9a-f]{40}$/);
+test("writes the plan to plano.json before the first record, and the record carries each part's worktree and sha", async () => {
+  const parts = [writerPart("a")];
+  const { result, record } = await run(parts, { roteiro: { a: { arquivos: { "a/x.txt": "1" } } } });
+  assert.deepEqual(JSON.parse(await readFile(path.join(result.pastaDaExecucao, "plano.json"), "utf8")), testPlan(parts));
+  const part = record.partes[0];
+  assert.equal(part.worktree.tentativa, 1);
+  assert.equal(part.worktree.branch, `soul-agents/${result.id}/a`);
+  assert.match(part.sha, /^[0-9a-f]{40}$/);
 });
 
-test("worktree deixado por um processo morto (sem registro) não é reaproveitado: a parte usa a tentativa seguinte", async () => {
+test("worktree left behind by a dead process (no record) is not reused: the part uses the next attempt", async () => {
   const repo = await createRepositoryWithCheck();
   repos.push(repo);
   const id = "20260105-030409-a1b2";
-  const sobra = await createWorktree({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao: id, parte: "a", base: "main" });
-  const falso = createFakeAdapter({ a: { arquivos: { "a/x.txt": "1" } } });
-  const resultado = await runPlan({
+  const leftover = await createWorktree({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao: id, parte: "a", base: "main" });
+  const fake = createFakeAdapter({ a: { arquivos: { "a/x.txt": "1" } } });
+  const result = await runPlan({
     plano: testPlan([writerPart("a")]), raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria,
-    executionsFolder: repo.executionsFolder, adaptadores: { gemini: falso.adaptador, implementer: falso.adaptador },
+    executionsFolder: repo.executionsFolder, adaptadores: { gemini: fake.adaptador, implementer: fake.adaptador },
     base: "main", lerCota: async () => "normal", gerarId: () => id, reviewer: createFakeReviewer().reviewer,
   });
-  const registro = await readRecord(resultado.pastaDaExecucao);
-  assert.equal(resultado.codigo, 0);
-  assert.equal(registro.partes[0].worktree.tentativa, 2);
-  assert.equal(registro.partes[0].worktree.branch, `soul-agents/${id}/a.2`);
-  assert.equal(existsSync(sobra.pasta), true, "o worktree da sobra continua onde estava");
-  assert.equal(existsSync(`${sobra.pasta}.2`), false, "o da tentativa 2 saiu depois da junção");
+  const record = await readRecord(result.pastaDaExecucao);
+  assert.equal(result.codigo, 0);
+  assert.equal(record.partes[0].worktree.tentativa, 2);
+  assert.equal(record.partes[0].worktree.branch, `soul-agents/${id}/a.2`);
+  assert.equal(existsSync(leftover.pasta), true, "the leftover worktree stays where it was");
+  assert.equal(existsSync(`${leftover.pasta}.2`), false, "the one from attempt 2 left after the merge");
 });
 
-test("sobra do check final de um processo morto não é reaproveitada: o check roda na tentativa seguinte e só ela é removida", async () => {
+test("leftover of the final check from a dead process is not reused: the check runs in the next attempt and only that one is removed", async () => {
   const repo = await createRepositoryWithCheck();
   repos.push(repo);
   const id = "20260105-030409-c3d4";
-  const sobra = await createWorktree({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao: id, parte: "check-final", base: "main" });
-  const falso = createFakeAdapter({ a: { arquivos: { "a/x.txt": "1" } } });
-  const resultado = await runPlan({
+  const leftover = await createWorktree({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao: id, parte: "check-final", base: "main" });
+  const fake = createFakeAdapter({ a: { arquivos: { "a/x.txt": "1" } } });
+  const result = await runPlan({
     plano: testPlan([writerPart("a")]), raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria,
-    executionsFolder: repo.executionsFolder, adaptadores: { gemini: falso.adaptador, implementer: falso.adaptador },
+    executionsFolder: repo.executionsFolder, adaptadores: { gemini: fake.adaptador, implementer: fake.adaptador },
     base: "main", lerCota: async () => "normal", gerarId: () => id, reviewer: createFakeReviewer().reviewer,
   });
-  assert.equal(resultado.codigo, 0);
-  assert.equal(existsSync(sobra.pasta), true);
-  assert.equal(existsSync(`${sobra.pasta}.2`), false);
+  assert.equal(result.codigo, 0);
+  assert.equal(existsSync(leftover.pasta), true);
+  assert.equal(existsSync(`${leftover.pasta}.2`), false);
 });

@@ -1,21 +1,21 @@
-# Notificação
+# Notification
 
-Aviso curto que surge, cumpre o recado e some sozinho, sem parar o que a pessoa está fazendo.
+A short notice that appears, delivers its message and disappears on its own, without stopping what the person is doing.
 
-## Quando usar
+## When to use
 
-- Confirmar ou negar uma ação que acabou de acontecer: "Copiado", "Salvo", "Não foi possível enviar".
-- Informação passageira que não exige decisão; se exigir, é outro componente (alerta persistente, modal).
-- Nunca como única confirmação de algo crítico; o estado da tela também precisa refletir o resultado.
-- Uma por vez por região, empilhadas com limite, para não competir com o conteúdo.
+- Confirming or denying an action that just happened: "Copied", "Saved", "Could not send".
+- Passing information that needs no decision; if it does, use another component (persistent alert, modal).
+- Never as the only confirmation of something critical; the screen state must also reflect the result.
+- One at a time per region, stacked with a limit, so it does not compete with the content.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-- Região viva: `aria-live="polite"` para sucesso e informação; `role="alert"` no próprio aviso (assertive) apenas para erro que precisa de ação imediata. O aviso comum não leva `role="status"`: a região já anuncia, e os dois juntos leem em dobro.
-- Cada aviso tem `data-estado="entrando|visivel|saindo"`; o JS insere o nó em `entrando`, força o primeiro quadro (`void aviso.offsetWidth`), passa a `visivel` e, depois de `saindo`, remove o nó no `transitionend`. Sem esse quadro não há entrada.
-- Fila: avisos empilham na ordem de chegada, com teto de 3 e espaçamento; o mais antigo sai primeiro.
-- Timer por item, pausado no `hover` e no foco do teclado (`data-pausado="true"`); retomado ao sair.
-- O botão de fechar existe quando a mensagem tem ação ("Desfazer") ou texto longo.
+- Live region: `aria-live="polite"` for success and information; `role="alert"` on the notice itself (assertive) only for an error that needs immediate action. A common notice does not carry `role="status"`: the region already announces it, and both together are read twice.
+- Each notice has `data-estado="entrando|visivel|saindo"` (entering|visible|leaving); JS inserts the node as `entrando`, forces the first frame (`void aviso.offsetWidth`), switches to `visivel`, and after `saindo`, removes the node on `transitionend`. Without that frame there is no entry.
+- Queue: notices stack in arrival order, capped at 3 with spacing; the oldest leaves first.
+- Per-item timer, paused on `hover` and keyboard focus (`data-pausado="true"`); resumed on leave.
+- The close button exists when the message has an action ("Undo") or long text.
 
 ```html
 <section class="notificacoes" aria-live="polite" aria-relevant="additions">
@@ -26,9 +26,9 @@ Aviso curto que surge, cumpre o recado e some sozinho, sem parar o que a pessoa 
 </section>
 ```
 
-## Como (com os tokens)
+## How (with the tokens)
 
-Entrada de baixo para cima com fade e blur leve; saída mais curta, sem suavizar demais.
+Entry from bottom to top with a fade and light blur; a shorter exit, without over-softening.
 
 ```css
 .notificacoes {
@@ -65,26 +65,26 @@ Entrada de baixo para cima com fade e blur leve; saída mais curta, sem suavizar
 }
 ```
 
-- Entrada com `--mov-duracao-lenta` e `--mov-ease-suave`; a chegada é macia, mas termina.
-- Saída com `--mov-duracao-rapida`: o aviso já cumpriu o papel e não deve segurar a tela.
-- `--mov-blur` é leve (2px); mais que isso vira borrão e chama atenção demais.
-- Blur e opacidade são pintados na GPU; nada de animar altura da pilha a cada item.
-- A pausa do timer no `hover`/foco é regra de comportamento, não de CSS.
+- Entry with `--mov-duracao-lenta` and `--mov-ease-suave`; the arrival is soft, but it ends.
+- Exit with `--mov-duracao-rapida`: the notice has done its job and must not hold the screen.
+- `--mov-blur` is light (2px); more than that becomes a smear and draws too much attention.
+- Blur and opacity are painted on the GPU; do not animate the stack's height on every item.
+- Pausing the timer on `hover`/focus is a behavior rule, not CSS.
 
-## Não faça
+## Don't
 
-- Fazer o toast aparecer por cima da ação principal, escondendo o que a pessoa ia clicar.
-- Usar mola grande ou escala: é aviso, não celebração.
-- Empilhar sem espaçamento nem limite; três no mesmo canto já é teto.
-- Auto-fechar em menos de ~4s ou antes de dar tempo de ler a frase inteira.
-- Animar o toast que já está visível quando outro entra; só o novo se move.
+- Let the toast appear over the main action, hiding what the person was about to click.
+- Use a large spring or scale: it is a notice, not a celebration.
+- Stack without spacing or a limit; three in the same corner is already the cap.
+- Auto-close in under ~4s or before there is time to read the full sentence.
+- Animate a toast that is already visible when another one enters; only the new one moves.
 
-## Acessibilidade
+## Accessibility
 
-- `aria-live="polite"` para o normal; `role="alert"` só para erro urgente, sem despejar tudo em assertivo.
-- Não roubar o foco: o aviso é anunciado, não interrompe o teclado.
-- Tempo suficiente para ler ou pausável no `hover` e no foco; mensagem com ação fica até ser fechada.
-- Com `prefers-reduced-motion`, só fade, sem deslocamento nem blur:
+- `aria-live="polite"` for the normal case; `role="alert"` only for an urgent error, without dumping everything into assertive.
+- Do not steal focus: the notice is announced, it does not interrupt the keyboard.
+- Enough time to read, or pausable on `hover` and focus; a message with an action stays until closed.
+- With `prefers-reduced-motion`, only a fade, no displacement or blur:
 
 ```css
 @media (prefers-reduced-motion: reduce) {

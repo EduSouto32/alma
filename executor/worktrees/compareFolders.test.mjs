@@ -3,38 +3,38 @@ import path from "node:path";
 import { test } from "node:test";
 import { isInside, sameFolder } from "./compareFolders.mjs";
 
-const pai = path.resolve("/projetos/repo");
+const parent = path.resolve("/projetos/repo");
 
-test("sameFolder: igual, com barra no fim e com segmentos ./ e ../", () => {
-  assert.equal(sameFolder(pai, pai), true);
-  assert.equal(sameFolder(pai + path.sep, pai), true);
-  assert.equal(sameFolder(path.join(pai, "x", ".."), pai), true);
+test("sameFolder: equal, with a trailing slash and ./ and ../ segments", () => {
+  assert.equal(sameFolder(parent, parent), true);
+  assert.equal(sameFolder(parent + path.sep, parent), true);
+  assert.equal(sameFolder(path.join(parent, "x", ".."), parent), true);
 });
 
-test("sameFolder: pastas diferentes, mesmo com nome parecido, não são a mesma", () => {
-  assert.equal(sameFolder(pai, path.join(pai, "x")), false);
-  assert.equal(sameFolder(pai, `${pai}2`), false);
+test("sameFolder: different folders, even with a similar name, are not the same", () => {
+  assert.equal(sameFolder(parent, path.join(parent, "x")), false);
+  assert.equal(sameFolder(parent, `${parent}2`), false);
 });
 
-test("sameFolder: diferença de caixa só vale no Windows", () => {
-  assert.equal(sameFolder(pai, pai.toUpperCase()), process.platform === "win32");
+test("sameFolder: case difference only counts on Windows", () => {
+  assert.equal(sameFolder(parent, parent.toUpperCase()), process.platform === "win32");
 });
 
-test("isInside: a própria pasta e as filhas estão dentro", () => {
-  assert.equal(isInside(pai, pai), true);
-  assert.equal(isInside(pai, path.join(pai, "a", "b")), true);
+test("isInside: the folder itself and its children are inside", () => {
+  assert.equal(isInside(parent, parent), true);
+  assert.equal(isInside(parent, path.join(parent, "a", "b")), true);
 });
 
-test("isInside: a pasta mãe, a irmã de nome parecido e outro lugar não estão", () => {
-  assert.equal(isInside(pai, path.dirname(pai)), false);
-  assert.equal(isInside(pai, `${pai}-outro`), false);
-  assert.equal(isInside(pai, path.join(path.dirname(pai), "outro")), false);
+test("isInside: the parent folder, a sibling with a similar name, and elsewhere are not inside", () => {
+  assert.equal(isInside(parent, path.dirname(parent)), false);
+  assert.equal(isInside(parent, `${parent}-outro`), false);
+  assert.equal(isInside(parent, path.join(path.dirname(parent), "outro")), false);
 });
 
-test("isInside: nome que começa com .. não é confundido com sair da pasta", () => {
-  assert.equal(isInside(pai, path.join(pai, "..oculta")), true);
+test("isInside: a name that starts with .. is not mistaken for leaving the folder", () => {
+  assert.equal(isInside(parent, path.join(parent, "..oculta")), true);
 });
 
-test("isInside no Windows: outro drive não está dentro", { skip: process.platform !== "win32" }, () => {
+test("isInside on Windows: another drive is not inside", { skip: process.platform !== "win32" }, () => {
   assert.equal(isInside("C:\\projetos", "D:\\projetos\\x"), false);
 });

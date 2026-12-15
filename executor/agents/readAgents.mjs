@@ -1,21 +1,21 @@
-// Lê e valida todos os agentes de uma pasta da fonte neutra. Os erros de todos vêm juntos.
+// Reads and validates all agents in a folder of the neutral source. The errors of all of them come together.
 
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { readAgent } from "./readAgent.mjs";
 
 /**
- * @param {string} pasta
+ * @param {string} folder
  * @returns {Promise<{ erros: string[], agentes: import("./validateAgent.mjs").Agente[] }>}
  */
-export async function readAgents(pasta) {
-  let nomes;
+export async function readAgents(folder) {
+  let names;
   try {
-    nomes = await readdir(pasta);
-  } catch (erro) {
-    return { erros: [`${pasta}: não deu para ler a pasta (${erro.code ?? erro.message})`], agentes: [] };
+    names = await readdir(folder);
+  } catch (error) {
+    return { erros: [`${folder}: could not read the folder (${error.code ?? error.message})`], agentes: [] };
   }
-  const arquivos = nomes.filter((arquivo) => arquivo.endsWith(".md")).sort();
-  const lidos = await Promise.all(arquivos.map((arquivo) => readAgent(join(pasta, arquivo))));
-  return { erros: lidos.flatMap((lido) => lido.erros), agentes: lidos.filter((lido) => lido.valido).map((lido) => lido.agente) };
+  const files = names.filter((file) => file.endsWith(".md")).sort();
+  const results = await Promise.all(files.map((file) => readAgent(join(folder, file))));
+  return { erros: results.flatMap((result) => result.erros), agentes: results.filter((result) => result.valido).map((result) => result.agente) };
 }

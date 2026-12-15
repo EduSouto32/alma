@@ -1,17 +1,17 @@
-# Acordeão (expandir e recolher)
+# Accordion (expand and collapse)
 
-Uma seção que abre e fecha no lugar, empurrando o conteúdo abaixo sem trocar de tela. O movimento diz "isto estava aqui escondido e agora aparece", preservando o resto da página.
+A section that opens and closes in place, pushing the content below without changing screens. The motion says "this was hidden here and now appears", preserving the rest of the page.
 
-## Quando usar
+## When to use
 
-- Seções empilhadas que abrem e fecham no próprio lugar: perguntas frequentes, grupos de configuração, detalhes de um item.
-- Quando a pessoa precisa comparar títulos e decidir o que abrir, sem perder o contexto da página.
-- Poucas seções alternativas abertas por vez quando são escolhas concorrentes; várias quando são independentes e podem ficar abertas juntas.
-- Não use para conteúdo que precisa estar sempre visível ou para navegação entre telas — isso não é acordeão.
+- Stacked sections that open and close in place: FAQs, configuration groups, an item's details.
+- When the person needs to compare titles and decide what to open, without losing the page context.
+- A few alternative sections open at a time when the choices compete; several when they are independent and can stay open together.
+- Do not use it for content that must always be visible, or for navigation between screens — that is not an accordion.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-O cabeçalho é um botão que controla uma região rotulada por ele:
+The header is a button that controls a region labeled by it:
 ```html
 <div class="acordeao__item" data-open="false">
   <h2>
@@ -31,15 +31,15 @@ O cabeçalho é um botão que controla uma região rotulada por ele:
 </div>
 ```
 
-- `data-open="true|false"` no item é a fonte de verdade; o CSS não adivinha estado por classe solta.
-- O botão carrega `aria-expanded` (espelha o estado) e `aria-controls` (aponta o `id` da região).
-- A região tem `role="region"` e `aria-labelledby` do `id` do botão.
-- Conteúdo recolhido sai do fluxo de foco: `inert` na região fechada, não apenas `overflow: hidden`. O JS muda `data-open`, `aria-expanded` e `inert` juntos. `hidden` não serve aqui: corta a animação.
-- O chevron é decorativo (`aria-hidden`): o estado é do `aria-expanded`, não do ícone.
+- `data-open="true|false"` on the item is the source of truth; CSS does not guess state from a loose class.
+- The button carries `aria-expanded` (mirrors the state) and `aria-controls` (points to the region's `id`).
+- The region has `role="region"` and `aria-labelledby` set to the button's `id`.
+- Collapsed content leaves the focus flow: `inert` on the closed region, not just `overflow: hidden`. JS changes `data-open`, `aria-expanded` and `inert` together. `hidden` does not work here: it cuts the animation.
+- The chevron is decorative (`aria-hidden`): the state belongs to `aria-expanded`, not to the icon.
 
-## Como (com os tokens)
+## How (with the tokens)
 
-Anime a linha do grid, não uma altura em pixels. O grid é o trilho, que tem a região como único filho; no item, o título ocuparia a linha animada e a região nunca recolheria:
+Animate the grid row, not a pixel height. The grid is the track, which has the region as its only child; on the item itself, the title would occupy the animated row and the region would never collapse:
 
 ```css
 .acordeao__trilho {
@@ -69,28 +69,28 @@ Anime a linha do grid, não uma altura em pixels. O grid é o trilho, que tem a 
 }
 ```
 
-- `grid-template-rows` de `0fr` para `1fr`, com o filho em `overflow: hidden` e `min-height: 0`: a altura acompanha o conteúdo real sem medi-lo em JS.
-- Respiro interno (`padding`) vai em `.acordeao__conteudo`; na região, ele sobraria à vista com a seção fechada.
-- `--mov-duracao-base` com `--mov-ease-suave`: a seção cresce e assenta, sem estufar.
-- O chevron gira 180° no mesmo tempo, funcionando como indicador de estado.
-- O conteúdo interno pode entrar com fade curto (`--mov-duracao-rapida`) por cima da abertura, para não aparecer seco.
+- `grid-template-rows` from `0fr` to `1fr`, with the child at `overflow: hidden` and `min-height: 0`: the height follows the real content without measuring it in JS.
+- Inner padding goes on `.acordeao__conteudo`; on the region it would stay visible with the section closed.
+- `--mov-duracao-base` with `--mov-ease-suave`: the section grows and settles, without bulging.
+- The chevron rotates 180° over the same time, working as a state indicator.
+- The inner content can enter with a short fade (`--mov-duracao-rapida`) over the opening, so it does not appear abruptly.
 
-## Não faça
+## Don't
 
-- Animar `height` em pixels calculado: em conteúdo variável a altura salta e o texto reflui no meio do movimento.
-- Deixar o conteúdo recolhido focável ou tabável — use `inert`, não só o recolhimento visual.
-- Abrir várias seções competindo pela atenção ao mesmo tempo quando são escolhas exclusivas.
-- Chevron que não muda para indicar o estado, ou que gira sem relação com o `aria-expanded`.
-- Animar o contêiner da página em vez da seção; o movimento pertence ao item que abre.
-- Transição longa demais: a abertura explica, mas precisa terminar.
+- Animate a `height` computed in pixels: with variable content the height jumps and the text reflows mid-motion.
+- Leave collapsed content focusable or tabbable — use `inert`, not just the visual collapse.
+- Open several sections competing for attention at the same time when the choices are exclusive.
+- A chevron that does not change to show state, or that rotates unrelated to `aria-expanded`.
+- Animate the page container instead of the section; the motion belongs to the item that opens.
+- A transition too long: the opening explains, but it must end.
 
-## Acessibilidade
+## Accessibility
 
-- `aria-expanded` e `aria-controls` sempre coerentes com o estado visual e a região real.
-- A região é rotulada por `aria-labelledby` do cabeçalho; leitores de tela anunciam o título antes do conteúdo.
-- Teclado: `Enter` e `Espaço` no botão abrem e fecham; em acordeão de grupo, `setas` movem entre cabeçalhos, conforme o padrão do grupo.
-- Conteúdo recolhido sai do fluxo de foco; nenhum link ou campo escondido recebe Tab.
-- Com `prefers-reduced-motion: reduce`, abre e fecha sem animação de altura — a troca é instantânea:
+- `aria-expanded` and `aria-controls` always consistent with the visual state and the real region.
+- The region is labeled by the header's `aria-labelledby`; screen readers announce the title before the content.
+- Keyboard: `Enter` and `Space` on the button open and close; in a group accordion, arrow keys move between headers, following the group pattern.
+- Collapsed content leaves the focus flow; no hidden link or field receives Tab.
+- With `prefers-reduced-motion: reduce`, it opens and closes without height animation — the switch is instant:
 
 ```css
 @media (prefers-reduced-motion: reduce) {

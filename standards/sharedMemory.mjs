@@ -1,9 +1,9 @@
-// A memória de todo agente nesta máquina mora em `<casa>/memoria/<repositório>/`. Cada perfil do Claude guarda a dele
-// em `<perfil>/projects/<slug>/memory/`; aqui essa pasta vira uma junção para a pasta comum (mesclada, sem perder nada).
+// The memory of every agent on this machine lives in `<home>/memoria/<repository>/`. Each Claude profile keeps its own
+// in `<profile>/projects/<slug>/memory/`; here that folder becomes a junction to the shared folder (merged, without losing anything).
 //
-// A troca segue uma ordem que não deixa gravação de fora: a pasta sai do lugar (vira o backup, congelado), a junção
-// entra, e só então o backup é mesclado na pasta comum. Todo backup só é "mesclado" quando ganha a marca; um que
-// ficou sem ela (a máquina caiu no meio) é retomado na próxima execução.
+// The swap follows an order that leaves no gap for writes from outside: the folder leaves its place (it becomes the backup, frozen),
+// the junction goes in, and only then is the backup merged into the shared folder. Every backup is only "merged" once it gets the mark;
+// one that was left without it (the machine went down in the middle) is resumed on the next run.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, renameSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { repositoryKey, mainRepositoryOf } from "./repositoryKey.mjs";
@@ -15,162 +15,162 @@ import { backupName } from "./backupName.mjs";
 import { pathSlug } from "./pathSlug.mjs";
 import { travar } from "./memoryLock.mjs";
 
-const PREFIXO_DO_BACKUP = "memory.antes-da-alma-";
-const MARCA_DE_MESCLADO = ".mesclada-na-memoria-comum";
+const BACKUP_PREFIX = "memory.before-soul-agents-";
+const MERGED_MARK = ".mesclada-na-memoria-comum";
 
-const lstatOuNada = (caminho) => {
+const lstatOrNothing = (path) => {
   try {
-    return lstatSync(caminho);
-  } catch (erro) {
-    if (erro.code === "ENOENT") return null;
-    throw erro;
+    return lstatSync(path);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
   }
 };
-const mesmoCaminho = (a, b) => resolve(a).toLowerCase() === resolve(b).toLowerCase();
+const samePath = (a, b) => resolve(a).toLowerCase() === resolve(b).toLowerCase();
 
 /**
- * @param {{ claudeFolders: string[], sharedMemory: string, agora?: Date, ligar?: typeof linkFolder }} opcoes
- * @returns {string[]} o que foi ligado, mesclado ou merece aviso, uma frase por item; vazio quando já estava tudo certo
+ * @param {{ claudeFolders: string[], sharedMemory: string, agora?: Date, ligar?: typeof linkFolder }} options
+ * @returns {string[]} what was linked, merged or needs a warning, one sentence per item; empty when everything was already right
  */
 export function syncMemory({ claudeFolders, sharedMemory, agora = new Date(), ligar = linkFolder }) {
-  const comProjetos = claudeFolders.filter((pasta) => existsSync(join(pasta, "projects")));
-  if (comProjetos.length === 0) return [];
+  const withProjects = claudeFolders.filter((folder) => existsSync(join(folder, "projects")));
+  if (withProjects.length === 0) return [];
   mkdirSync(sharedMemory, { recursive: true });
-  // Outra sessão já está nisso: ela faz o trabalho, esta pula em silêncio.
-  const trava = travar(join(sharedMemory, ".lock"), agora);
-  if (trava === null) return [];
+  // Another session is already on it: it does the work, this one skips silently.
+  const lock = travar(join(sharedMemory, ".lock"), agora);
+  if (lock === null) return [];
   try {
-    const contexto = { perfis: comProjetos, principais: null, sharedMemory, agora, ligar, chaves: new Map(), avisados: new Set(), frases: [] };
-    for (const pasta of comProjetos) sincronizarPerfil(contexto, pasta);
-    return contexto.frases;
+    const context = { perfis: withProjects, principais: null, sharedMemory, agora, ligar, chaves: new Map(), avisados: new Set(), frases: [] };
+    for (const folder of withProjects) syncProfileFolder(context, folder);
+    return context.frases;
   } finally {
-    trava.liberar();
+    lock.liberar();
   }
 }
 
-function sincronizarPerfil(contexto, pasta) {
+function syncProfileFolder(context, folder) {
   try {
-    const projetos = join(pasta, "projects");
-    for (const slug of readdirSync(projetos, { withFileTypes: true }).filter((d) => d.isDirectory())) {
-      const pastaDoSlug = join(projetos, slug.name);
+    const projects = join(folder, "projects");
+    for (const slug of readdirSync(projects, { withFileTypes: true }).filter((d) => d.isDirectory())) {
+      const slugFolder = join(projects, slug.name);
       try {
-        sincronizarSlug(contexto, pastaDoSlug, slug.name);
-      } catch (erro) {
-        contexto.frases.push(`Memória: falhou em ${pastaDoSlug}: ${erro.message}`);
+        syncSlug(context, slugFolder, slug.name);
+      } catch (error) {
+        context.frases.push(`Memory: failed in ${slugFolder}: ${error.message}`);
       }
     }
-  } catch (erro) {
-    contexto.frases.push(`Memória: falhou no perfil ${pasta}: ${erro.message}`);
+  } catch (error) {
+    context.frases.push(`Memory: failed in profile ${folder}: ${error.message}`);
   }
 }
 
-function sincronizarSlug(contexto, pastaDoSlug, nomeDoSlug) {
-  const memoria = join(pastaDoSlug, "memory");
-  const info = lstatOuNada(memoria);
-  const pendentes = backupsPorMesclar(pastaDoSlug);
-  if (info?.isSymbolicLink()) return conferirJuncao(contexto, memoria, pendentes);
+function syncSlug(context, slugFolder, slugName) {
+  const memory = join(slugFolder, "memory");
+  const info = lstatOrNothing(memory);
+  const pending = backupsToMerge(slugFolder);
+  if (info?.isSymbolicLink()) return checkJunction(context, memory, pending);
   if (info !== null && !info.isDirectory()) {
-    contexto.frases.push(`Memória: ${memoria} não é uma pasta; não mexi.`);
+    context.frases.push(`Memory: ${memory} is not a folder; left alone.`);
     return;
   }
-  // Sem memory/ (e sem backup para retomar) não há nada a ligar: o Claude cria a pasta e a próxima execução mescla.
-  if (info === null && pendentes.length === 0) return;
+  // Without memory/ (and without a backup to resume) there is nothing to link: Claude creates the folder and the next run merges it.
+  if (info === null && pending.length === 0) return;
 
-  const comConteudo = pendentes.length > 0 || (info !== null && readdirSync(memoria).length > 0);
-  const chave = chaveDoSlug(contexto, pastaDoSlug, nomeDoSlug);
-  if (chave === null) {
-    if (comConteudo) avisarUmaVez(contexto, nomeDoSlug, `Memória: a memória de ${nomeDoSlug} ficou fora da pasta comum: não achei o repositório dela (sem cwd, caminho que sumiu ou fora do git).`);
+  const withContent = pending.length > 0 || (info !== null && readdirSync(memory).length > 0);
+  const key = keyOfSlug(context, slugFolder, slugName);
+  if (key === null) {
+    if (withContent) warnOnce(context, slugName, `Memory: the memory of ${slugName} stayed out of the shared folder: its repository was not found (no cwd, path gone or outside git).`);
     return;
   }
 
-  const destino = join(contexto.sharedMemory, chave);
-  mkdirSync(destino, { recursive: true });
-  const aMesclar = [...pendentes];
-  let guardada = null;
+  const destination = join(context.sharedMemory, key);
+  mkdirSync(destination, { recursive: true });
+  const toMerge = [...pending];
+  let backupPath = null;
   if (info !== null) {
-    guardada = backupName(memoria, contexto.agora, existsSync);
-    renameSync(memoria, guardada);
-    aMesclar.push(guardada);
+    backupPath = backupName(memory, context.agora, existsSync);
+    renameSync(memory, backupPath);
+    toMerge.push(backupPath);
   }
-  const feito = contexto.ligar(memoria, destino);
-  if (!lstatOuNada(memoria)?.isSymbolicLink()) {
-    throw new Error("a pasta memory reapareceu durante a troca; a próxima execução mescla");
+  const done = context.ligar(memory, destination);
+  if (!lstatOrNothing(memory)?.isSymbolicLink()) {
+    throw new Error("the memory folder reappeared during the swap; the next run merges it");
   }
-  contexto.frases.push(`Memória: ${feito ?? `${memoria} ligada a ${destino}`}${guardada ? ` (a pasta anterior ficou em ${guardada})` : ""}`);
-  for (const backup of aMesclar) mesclarBackup(contexto, backup, destino);
+  context.frases.push(`Memory: ${done ?? `${memory} linked to ${destination}`}${backupPath ? ` (the previous folder is in ${backupPath})` : ""}`);
+  for (const backup of toMerge) mergeBackup(context, backup, destination);
 }
 
-/** Uma junção que já existe: só aponta certo se aponta para uma pasta direto dentro da memória comum. */
-function conferirJuncao(contexto, memoria, pendentes) {
-  const alvo = readlinkSync(memoria);
-  if (!mesmoCaminho(dirname(resolve(alvo)), contexto.sharedMemory)) {
-    contexto.frases.push(`Memória: ${memoria} aponta para ${alvo}, fora de ${contexto.sharedMemory}; não mexi.`);
+/** A junction that already exists: it only points right if it points to a folder directly inside the shared memory. */
+function checkJunction(context, memory, pending) {
+  const target = readlinkSync(memory);
+  if (!samePath(dirname(resolve(target)), context.sharedMemory)) {
+    context.frases.push(`Memory: ${memory} points to ${target}, outside ${context.sharedMemory}; left alone.`);
     return;
   }
-  if (!existsSync(alvo)) mkdirSync(alvo, { recursive: true });
-  for (const backup of pendentes) mesclarBackup(contexto, backup, alvo);
+  if (!existsSync(target)) mkdirSync(target, { recursive: true });
+  for (const backup of pending) mergeBackup(context, backup, target);
 }
 
-function mesclarBackup(contexto, backup, destino) {
-  const { conflitos, ignorados } = mergeMemoryFolder(backup, destino);
-  for (const conflito of conflitos) {
-    contexto.frases.push(`Memória: arquivo de mesmo nome e conteúdo diferente vindo de ${backup}; os dois ficam, o que chegou em ${conflito}`);
+function mergeBackup(context, backup, destination) {
+  const { conflitos, ignorados } = mergeMemoryFolder(backup, destination);
+  for (const conflict of conflitos) {
+    context.frases.push(`Memory: file with the same name and different content coming from ${backup}; both stay, the arrival is in ${conflict}`);
   }
-  for (const ignorado of ignorados) {
-    contexto.frases.push(`Memória: ${ignorado} não é arquivo nem pasta e não foi mesclado; continua em ${backup}.`);
+  for (const ignored of ignorados) {
+    context.frases.push(`Memory: ${ignored} is neither a file nor a folder and was not merged; it stays in ${backup}.`);
   }
-  writeFile(join(backup, MARCA_DE_MESCLADO), "");
+  writeFile(join(backup, MERGED_MARK), "");
 }
 
-/** Os backups da pasta memory deste slug cuja mescla ainda não terminou (sem a marca). */
-function backupsPorMesclar(pastaDoSlug) {
-  return readdirSync(pastaDoSlug, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && d.name.startsWith(PREFIXO_DO_BACKUP))
-    .map((d) => join(pastaDoSlug, d.name))
-    .filter((backup) => !existsSync(join(backup, MARCA_DE_MESCLADO)))
+/** The backups of this slug's memory folder whose merge has not finished yet (without the mark). */
+function backupsToMerge(slugFolder) {
+  return readdirSync(slugFolder, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && d.name.startsWith(BACKUP_PREFIX))
+    .map((d) => join(slugFolder, d.name))
+    .filter((backup) => !existsSync(join(backup, MERGED_MARK)))
     .sort();
 }
 
-/** A chave do projeto do slug, ou null quando não dá para saber. Só chave achada fica no cache: um null não mascara outro perfil. */
-function chaveDoSlug(contexto, pastaDoSlug, nomeDoSlug) {
-  if (contexto.chaves.has(nomeDoSlug)) return contexto.chaves.get(nomeDoSlug);
-  const cwd = slugCwd(pastaDoSlug);
-  const chave = (cwd === null ? null : repositoryKey(cwd)) ?? chaveDoPrincipalConhecido(contexto, nomeDoSlug);
-  if (chave !== null) contexto.chaves.set(nomeDoSlug, chave);
-  return chave;
+/** The key of the slug's project, or null when it cannot be known. Only a key found is cached: a null does not mask another profile. */
+function keyOfSlug(context, slugFolder, slugName) {
+  if (context.chaves.has(slugName)) return context.chaves.get(slugName);
+  const cwd = slugCwd(slugFolder);
+  const key = (cwd === null ? null : repositoryKey(cwd)) ?? keyOfKnownMain(context, slugName);
+  if (key !== null) context.chaves.set(slugName, key);
+  return key;
 }
 
 /**
- * O Claude guarda a memória no slug do repositório principal, mas as sessões (e as transcrições) ficam nos slugs dos
- * worktrees. Quando o slug não diz o próprio repositório, vale o mapa dos principais que as transcrições de todos os
- * perfis revelam. O mapa só é montado quando algum slug precisa dele.
+ * Claude keeps the memory in the slug of the main repository, but the sessions (and the transcripts) live in the slugs of the
+ * worktrees. When the slug does not name its own repository, the map of mains that the transcripts of all profiles reveal applies.
+ * The map is only built when some slug needs it.
  */
-function chaveDoPrincipalConhecido(contexto, nomeDoSlug) {
-  contexto.principais ??= montarMapaDePrincipais(contexto);
-  return contexto.principais.get(nomeDoSlug.toLowerCase()) ?? null;
+function keyOfKnownMain(context, slugName) {
+  context.principais ??= buildMainsMap(context);
+  return context.principais.get(slugName.toLowerCase()) ?? null;
 }
 
-/** slug do repositório principal (em minúsculas) -> chave, a partir do cwd de toda transcrição. */
-function montarMapaDePrincipais(contexto) {
-  const mapa = new Map();
-  for (const pasta of contexto.perfis) {
-    const projetos = join(pasta, "projects");
-    if (!lstatOuNada(projetos)?.isDirectory()) continue; // o perfil com problema já vira aviso no laço dele
-    for (const slug of readdirSync(projetos, { withFileTypes: true }).filter((d) => d.isDirectory())) {
+/** main repository slug (in lowercase) -> key, from the cwd of every transcript. */
+function buildMainsMap(context) {
+  const map = new Map();
+  for (const folder of context.perfis) {
+    const projects = join(folder, "projects");
+    if (!lstatOrNothing(projects)?.isDirectory()) continue; // the profile with a problem already becomes a warning in its own loop
+    for (const slug of readdirSync(projects, { withFileTypes: true }).filter((d) => d.isDirectory())) {
       try {
-        const cwd = slugCwd(join(projetos, slug.name));
-        const principal = cwd === null ? null : mainRepositoryOf(cwd);
-        if (principal !== null) mapa.set(pathSlug(principal.caminho).toLowerCase(), principal.chave);
-      } catch (erro) {
-        contexto.frases.push(`Memória: não consegui ler o repositório de ${slug.name}: ${erro.message}`);
+        const cwd = slugCwd(join(projects, slug.name));
+        const main = cwd === null ? null : mainRepositoryOf(cwd);
+        if (main !== null) map.set(pathSlug(main.caminho).toLowerCase(), main.chave);
+      } catch (error) {
+        context.frases.push(`Memory: could not read the repository of ${slug.name}: ${error.message}`);
       }
     }
   }
-  return mapa;
+  return map;
 }
 
-function avisarUmaVez(contexto, nomeDoSlug, frase) {
-  if (contexto.avisados.has(nomeDoSlug)) return;
-  contexto.avisados.add(nomeDoSlug);
-  contexto.frases.push(frase);
+function warnOnce(context, slugName, phrase) {
+  if (context.avisados.has(slugName)) return;
+  context.avisados.add(slugName);
+  context.frases.push(phrase);
 }

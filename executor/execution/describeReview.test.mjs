@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { describeReview } from "./describeReview.mjs";
 
-test("traz o veredito, cada achado com arquivo:linha, a observação marcada e o que não foi conferido", () => {
-  const texto = describeReview("revisão", {
+test("brings the verdict, each finding with file:line, the observation marked, and what was not checked", () => {
+  const texto = describeReview("review", {
     veredito: "FALHOU",
     achados: [
       { arquivo: "a/x.js", linha: 7, defeito: "sem validar", correcao: "validar", bloqueia: true },
@@ -11,9 +11,9 @@ test("traz o veredito, cada achado com arquivo:linha, a observação marcada e o
     ],
     naoConferido: "concorrência",
   });
-  assert.equal(texto, "revisão: FALHOU\n- a/x.js:7 sem validar\n- observação: a/y.js nome ruim\nnão conferido: concorrência");
+  assert.equal(texto, "review: FALHOU\n- a/x.js:7 sem validar\n- observation: a/y.js nome ruim\nnot checked: concorrência");
 });
 
-test("sem achados e sem o que não foi conferido, só o veredito", () => {
-  assert.equal(describeReview("re-revisão", { veredito: "PASSOU", achados: [], naoConferido: "  " }), "re-revisão: PASSOU");
+test("without findings and without what was not checked, only the verdict", () => {
+  assert.equal(describeReview("re-review", { veredito: "PASSOU", achados: [], naoConferido: "  " }), "re-review: PASSOU");
 });

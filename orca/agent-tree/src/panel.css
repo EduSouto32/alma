@@ -1,6 +1,6 @@
 :root {
-  --alma-gemini: #5b8def;
-  --alma-claude: #d97757;
+  --soul-gemini: #5b8def;
+  --soul-claude: #d97757;
   color-scheme: dark;
 }
 
@@ -43,7 +43,7 @@ button:focus-visible {
   display: none !important;
 }
 
-/* Estrutura do painel lateral (320–480 px) */
+/* Side panel structure (320–480 px) */
 .painel {
   display: flex;
   flex-direction: column;
@@ -90,7 +90,7 @@ button:focus-visible {
   padding: 16px;
 }
 
-/* Estados de tela: carregando, vazio, erro */
+/* Screen states: loading, empty, error */
 .estado-tela {
   display: flex;
   flex-direction: column;
@@ -132,7 +132,7 @@ button:focus-visible {
   border-color: var(--orca-foreground);
 }
 
-/* Lista de sessões */
+/* Session list */
 .lista-sessoes {
   display: flex;
   flex-direction: column;
@@ -202,7 +202,7 @@ button:focus-visible {
   color: var(--orca-muted-foreground);
 }
 
-/* Barra de 2 px com a proporção Gemini/Claude */
+/* 2 px bar with the Gemini/Claude ratio */
 .sessao-proporcao {
   display: flex;
   width: 100%;
@@ -215,15 +215,15 @@ button:focus-visible {
 
 .sessao-proporcao-gemini {
   height: 100%;
-  background: var(--alma-gemini);
+  background: var(--soul-gemini);
 }
 
 .sessao-proporcao-claude {
   height: 100%;
-  background: var(--alma-claude);
+  background: var(--soul-claude);
 }
 
-/* Árvore de agentes ligada à sessão pela cor da IA */
+/* Agent tree, linked to the session by the AI color */
 .arvore-agentes {
   list-style: none;
   margin: 0;
@@ -240,14 +240,14 @@ button:focus-visible {
 }
 
 .agente-no[data-ia="gemini"] {
-  --ia-cor: var(--alma-gemini);
+  --ia-cor: var(--soul-gemini);
 }
 
 .agente-no[data-ia="claude"] {
-  --ia-cor: var(--alma-claude);
+  --ia-cor: var(--soul-claude);
 }
 
-/* Linha vertical da árvore */
+/* Vertical line of the tree */
 .agente-no::before {
   content: "";
   position: absolute;
@@ -263,7 +263,7 @@ button:focus-visible {
   height: 16px;
 }
 
-/* Ramo horizontal até a linha do agente */
+/* Horizontal branch to the agent line */
 .agente-no::after {
   content: "";
   position: absolute;
@@ -274,12 +274,12 @@ button:focus-visible {
   background: var(--ia-cor);
 }
 
-/* Entrada de linha nova: 200 ms */
+/* New row entrance: 200 ms */
 .agente-no--nova {
   animation: entrar-linha 200ms ease-out both;
 }
 
-/* Bloco do agente (linha + detalhe expandido); só a selecionada ganha --orca-card */
+/* Agent block (row + expanded detail); only the selected one gets --orca-card */
 .agente-bloco {
   border-radius: 4px;
   min-width: 0;
@@ -375,7 +375,7 @@ button:focus-visible {
   color: var(--orca-muted-foreground);
 }
 
-/* Detalhe expandido (tarefa e retorno em mono com rolagem própria) */
+/* Expanded detail (task and output in mono with their own scrolling) */
 .agente-detalhe {
   display: flex;
   flex-direction: column;
@@ -427,7 +427,7 @@ button:focus-visible {
   color: var(--orca-muted-foreground);
 }
 
-/* Movimentos permitidos: pulso do ponto (rodando) e entrada de linha nova */
+/* Allowed motion: dot pulse (running) and new row entrance */
 @keyframes pulsar-ponto {
   0%,
   100% {

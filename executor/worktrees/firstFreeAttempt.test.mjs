@@ -12,26 +12,26 @@ let n = 0;
 before(async () => { repo = await createRepositoryForTest(); });
 after(() => repo.limpar());
 
-const dados = (execucao) => ({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao, parte: "parte-a" });
+const data = (execucao) => ({ raizDoRepo: repo.raiz, pastaTemporaria: repo.pastaTemporaria, execucao, parte: "parte-a" });
 
-test("sem nada no disco, devolve a tentativa pedida (1 por padrão)", async () => {
+test("with nothing on disk, returns the requested attempt (1 by default)", async () => {
   const execucao = `exec-${++n}`;
-  assert.equal(await firstFreeAttempt(dados(execucao)), 1);
-  assert.equal(await firstFreeAttempt({ ...dados(execucao), aPartirDe: 3 }), 3);
+  assert.equal(await firstFreeAttempt(data(execucao)), 1);
+  assert.equal(await firstFreeAttempt({ ...data(execucao), aPartirDe: 3 }), 3);
 });
 
-test("pula tentativa com worktree e com branch, mesmo sem registro", async () => {
+test("skips an attempt with a worktree and with a branch, even without a record", async () => {
   const execucao = `exec-${++n}`;
-  await createWorktree({ ...dados(execucao), tentativa: 1 });
-  assert.equal(await firstFreeAttempt(dados(execucao)), 2);
+  await createWorktree({ ...data(execucao), tentativa: 1 });
+  assert.equal(await firstFreeAttempt(data(execucao)), 2);
   await runGit(["branch", `soul-agents/${execucao}/parte-a.2`], { cwd: repo.raiz });
-  assert.equal(await firstFreeAttempt(dados(execucao)), 3);
+  assert.equal(await firstFreeAttempt(data(execucao)), 3);
   await mkdir(path.join(path.dirname(repo.raiz), "repo.worktrees", execucao, "parte-a.3"), { recursive: true });
-  assert.equal(await firstFreeAttempt(dados(execucao)), 4);
+  assert.equal(await firstFreeAttempt(data(execucao)), 4);
 });
 
-test("começa em aPartirDe e só olha dali para a frente", async () => {
+test("starts at aPartirDe and only looks forward from there", async () => {
   const execucao = `exec-${++n}`;
-  await createWorktree({ ...dados(execucao), tentativa: 1 });
-  assert.equal(await firstFreeAttempt({ ...dados(execucao), aPartirDe: 2 }), 2);
+  await createWorktree({ ...data(execucao), tentativa: 1 });
+  assert.equal(await firstFreeAttempt({ ...data(execucao), aPartirDe: 2 }), 2);
 });

@@ -1,12 +1,12 @@
-// Montadores dos testes do runPlan: repositório real com um check, e um agy falso que escreve arquivos.
+// Builders for the runPlan tests: a real repository with a check, and a fake agy that writes files.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { runGit } from "../worktrees/runGit.mjs";
 import { createRepositoryForTest } from "../worktrees/repositoryForTest.mjs";
 
 /**
- * O check do repositório de teste, guiado por arquivos na pasta: FALHA.txt o faz falhar, F1.txt com F2.txt também (só juntos),
- * LENTA.txt o faz dormir 30 s e SUJA.txt o faz deixar lixo.tmp (arquivo novo, não ignorado) no worktree.
+ * The test repository's check, driven by files in the folder: FALHA.txt makes it fail, F1.txt with F2.txt too (only together),
+ * LENTA.txt makes it sleep 30 s and SUJA.txt makes it leave lixo.tmp (a new file, not ignored) in the worktree.
  */
 export const CHECK_COMMAND = "node verificar.mjs";
 
@@ -28,28 +28,28 @@ export async function createRepositoryWithCheck() {
 }
 
 /**
- * Um adaptador no lugar do agy. `roteiro` diz, por id da parte, o que ela faz: { arquivos, status, lanca, espera, semPedido, aoRodar }. Com sinal, a espera acaba quando ele aborta (lança).
- * Quem não está no roteiro devolve PRONTO sem escrever. Mede quantas partes rodam ao mesmo tempo.
- * @param {Record<string, { arquivos?: Record<string, string>, status?: string, lanca?: string, espera?: number }>} roteiro
+ * An adapter in place of agy. `script` says, by part id, what the part does: { arquivos, status, lanca, espera, semPedido, aoRodar }. With a signal, the wait ends when it aborts (throws).
+ * Whoever is not in the script returns PRONTO without writing. It measures how many parts run at the same time.
+ * @param {Record<string, { arquivos?: Record<string, string>, status?: string, lanca?: string, espera?: number }>} script
  */
-export function createFakeAdapter(roteiro = {}) {
+export function createFakeAdapter(script = {}) {
   const estado = { chamadas: [], correcoes: [], simultaneas: 0, maximoSimultaneo: 0 };
-  const adaptador = async (parte, { pasta, sinal }) => {
-    // com `correcao` (os achados da revisão) o passo é o `correcao` do roteiro da parte
-    const passo = (parte.correcao ? roteiro[parte.id]?.correcao : roteiro[parte.id]) ?? {};
-    estado.chamadas.push(parte.id);
-    if (parte.correcao) estado.correcoes.push(parte.correcao);
+  const adaptador = async (part, { pasta: folder, sinal: signal }) => {
+    // with `correcao` (the review findings) the step is the `correcao` of the part's script
+    const step = (part.correcao ? script[part.id]?.correcao : script[part.id]) ?? {};
+    estado.chamadas.push(part.id);
+    if (part.correcao) estado.correcoes.push(part.correcao);
     estado.simultaneas++;
     estado.maximoSimultaneo = Math.max(estado.maximoSimultaneo, estado.simultaneas);
     try {
-      await esperar(passo.espera ?? 0, sinal);
-      await passo.aoRodar?.(pasta);
-      if (passo.lanca) throw new Error(passo.lanca);
-      for (const [arquivo, conteudo] of Object.entries(passo.arquivos ?? {})) {
-        await mkdir(path.dirname(path.join(pasta, arquivo)), { recursive: true });
-        await writeFile(path.join(pasta, arquivo), conteudo);
+      await wait(step.espera ?? 0, signal);
+      await step.aoRodar?.(folder);
+      if (step.lanca) throw new Error(step.lanca);
+      for (const [file, content] of Object.entries(step.arquivos ?? {})) {
+        await mkdir(path.dirname(path.join(folder, file)), { recursive: true });
+        await writeFile(path.join(folder, file), content);
       }
-      return { status: passo.status ?? "PRONTO", resumo: `feito ${parte.id}`, pendente: "", unrequestedFiles: passo.semPedido ?? [] };
+      return { status: step.status ?? "PRONTO", resumo: `done ${part.id}`, pendente: "", unrequestedFiles: step.semPedido ?? [] };
     } finally {
       estado.simultaneas--;
     }
@@ -58,38 +58,38 @@ export function createFakeAdapter(roteiro = {}) {
 }
 
 /**
- * Um reviewer no lugar do agy do Claude. `respostas` é a sequência de respostas, uma por chamada: objeto, Error (lança)
- * ou função (pedido, opcoes) => resposta. Depois da última, repete a última. Guarda os pedidos recebidos.
+ * A reviewer in place of Claude's agy. `respostas` is the sequence of answers, one per call: an object, an Error (throws)
+ * or a function (request, options) => answer. After the last one, repeats the last. Keeps the requests received.
  */
 export function createFakeReviewer(respostas = []) {
   const chamadas = [];
-  const reviewer = async (pedido, opcoes) => {
-    chamadas.push({ pedido, opcoes });
-    const resposta = respostas[Math.min(chamadas.length - 1, respostas.length - 1)] ?? veredito("NAO_PROVADO");
-    if (resposta instanceof Error) throw resposta;
-    return typeof resposta === "function" ? resposta(pedido, opcoes) : resposta;
+  const reviewer = async (request, options) => {
+    chamadas.push({ pedido: request, opcoes: options });
+    const answer = respostas[Math.min(chamadas.length - 1, respostas.length - 1)] ?? veredito("NAO_PROVADO");
+    if (answer instanceof Error) throw answer;
+    return typeof answer === "function" ? answer(request, options) : answer;
   };
   return { reviewer, chamadas };
 }
 
-export const veredito = (nome, achados = [], naoConferido = "") => ({ veredito: nome, achados, naoConferido });
+export const veredito = (name, achados = [], naoConferido = "") => ({ veredito: name, achados, naoConferido });
 
-/** Parte do gemini que escreve (papel "mecanico"), com a pasta dela. */
-export function writerPart(id, mudancas = {}) {
-  return { id, papel: "mecanico", tarefa: `Faça ${id}.`, pronto: "Feito.", arquivos: [`${id}/`], ...mudancas };
+/** A gemini part that writes (role "mecanico"), with its folder. */
+export function writerPart(id, changes = {}) {
+  return { id, papel: "mecanico", tarefa: `Do ${id}.`, pronto: "Done.", arquivos: [`${id}/`], ...changes };
 }
 
-export function readerPart(id, mudancas = {}) {
-  return { id, papel: "explorar", tarefa: `Onde fica ${id}?`, pronto: "A lista.", ...mudancas };
+export function readerPart(id, changes = {}) {
+  return { id, papel: "explorar", tarefa: `Where is ${id}?`, pronto: "The list.", ...changes };
 }
 
-export const testPlan = (partes) => ({ formato: 1, objetivo: "Teste.", check: CHECK_COMMAND, partes });
+export const testPlan = (partes) => ({ formato: 1, objetivo: "Test.", check: CHECK_COMMAND, partes });
 
-function esperar(ms, sinal) {
-  return new Promise((resolve, rejeitar) => {
-    const aoAbortar = () => { clearTimeout(temporizador); rejeitar(new Error("abortado")); };
-    const temporizador = setTimeout(() => { sinal?.removeEventListener("abort", aoAbortar); resolve(); }, ms);
-    if (sinal?.aborted) aoAbortar();
-    else sinal?.addEventListener("abort", aoAbortar, { once: true });
+function wait(ms, signal) {
+  return new Promise((resolve, reject) => {
+    const onAbort = () => { clearTimeout(timer); reject(new Error("aborted")); };
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, ms);
+    if (signal?.aborted) onAbort();
+    else signal?.addEventListener("abort", onAbort, { once: true });
   });
 }

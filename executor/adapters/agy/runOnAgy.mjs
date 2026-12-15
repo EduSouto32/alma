@@ -1,6 +1,6 @@
-// Roda uma parte do plano no Gemini pelo agy: monta o prompt e os argumentos, roda, interpreta e, em leitura, aponta o que mudou sem pedido.
-// O registro (e o esquema ao lado dele) é único por parte e por tentativa: quem chama dá um caminho novo a cada execução,
-// porque o registro anterior é sobrescrito. Ele fica FORA da pasta da parte, onde o Gemini lê, escreve e o diff enxerga.
+// Runs a plan part on Gemini through agy: builds the prompt and the arguments, runs, reads the output and, in read mode, points out what changed without being asked.
+// The log (and the schema next to it) is unique per part and per attempt: whoever calls gives a new path on each run,
+// because the previous log is overwritten. It stays OUTSIDE the part's folder, where Gemini reads, writes and the diff sees it.
 import { writeFile } from "node:fs/promises";
 import { PINNED_NOTICE } from "./pinnedNotice.mjs";
 import { attachUnrequestedFiles } from "../shared/attachUnrequestedFiles.mjs";
@@ -16,37 +16,37 @@ import { runProcess } from "../shared/runProcess.mjs";
 import { validateRecordOutsideFolder } from "../shared/validateRecordOutsideFolder.mjs";
 
 /**
- * @param {{ papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] }} parte
+ * @param {{ papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] }} part
  * @param {{
  *   pasta: string, registro: string, prazoEmMs?: number, comando?: string, sinal?: AbortSignal,
  *   executarProcesso?: typeof runProcess, readStatus?: (pasta: string) => Promise<string>
- * }} opcoes pasta é onde o Gemini trabalha; registro é o arquivo da saída inteira (o esquema vai ao lado, em <registro>.esquema.json)
+ * }} options pasta is where Gemini works; registro is the file with the full output (the schema goes next to it, in <registro>.esquema.json)
  * @returns {Promise<{ modo: string, status: string, resumo: string, pendente: string, registro: string, unrequestedFiles: string[] }>}
  * @throws {AdapterTimeoutError | AdapterOutputError | AdapterResponseError}
  */
-export async function runOnAgy(parte, {
+export async function runOnAgy(part, {
   pasta, registro, prazoEmMs, comando = "agy", sinal,
   executarProcesso = runProcess, readStatus = readFolderStatus,
 }) {
-  const modo = roleMode(parte.papel);
-  const prazo = prazoEmMs ?? (modo === "leitura" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
+  const modo = roleMode(part.papel);
+  const deadline = prazoEmMs ?? (modo === "leitura" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
   validateRecordOutsideFolder(registro, pasta, "agy");
   const arquivoDoEsquema = `${registro}.esquema.json`;
   await writeFile(arquivoDoEsquema, JSON.stringify(RESPONSE_SCHEMA));
 
-  const argumentos = buildArguments({ prompt: buildPrompt(parte, modo, PINNED_NOTICE), modo, arquivoDoEsquema });
-  const statusAntes = modo === "leitura" ? await readStatus(pasta) : null;
+  const args = buildArguments({ prompt: buildPrompt(part, modo, PINNED_NOTICE), modo, arquivoDoEsquema });
+  const statusBefore = modo === "leitura" ? await readStatus(pasta) : null;
 
-  const saida = await executarProcesso({ comando, argumentos, cwd: pasta, prazoEmMs: prazo, registro, sinal });
+  const output = await executarProcesso({ comando, argumentos: args, cwd: pasta, prazoEmMs: deadline, registro, sinal });
 
-  // Em leitura o --mode plan não impede escrita: o que mudou sem pedido vai no resultado e também no erro, se o agy falhou.
-  const mudou = async () => (modo === "leitura" ? unrequestedFiles(statusAntes, await readStatus(pasta)) : []);
-  let resposta;
+  // In read mode the --mode plan does not prevent writes: what changed without being asked goes in the result and also in the error, if agy failed.
+  const changed = async () => (modo === "leitura" ? unrequestedFiles(statusBefore, await readStatus(pasta)) : []);
+  let response;
   try {
-    resposta = parseOutput(saida, { registro, prazoEmMs: prazo });
-  } catch (erro) {
-    await attachUnrequestedFiles(erro, mudou);
-    throw erro;
+    response = parseOutput(output, { registro, prazoEmMs: deadline });
+  } catch (error) {
+    await attachUnrequestedFiles(error, changed);
+    throw error;
   }
-  return { modo, ...resposta, registro, unrequestedFiles: await mudou() };
+  return { modo, ...response, registro, unrequestedFiles: await changed() };
 }

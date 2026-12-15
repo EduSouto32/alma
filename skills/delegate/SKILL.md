@@ -1,61 +1,61 @@
 ---
 name: delegate
-description: Escreve a tarefa de um agente (explorer, implementer, tester, reviewer, Gemini, OpenCode) e confere o que ele devolve. Use antes de mandar trabalho para qualquer agente e quando ele terminar, antes de aceitar o resultado ou pedir retrabalho.
+description: Writes the task for an agent (explorer, implementer, tester, reviewer, Gemini, OpenCode) and checks what it returns. Use before sending work to any agent, and when it finishes, before accepting the result or asking for rework.
 ---
 
-# Delegar
+# Delegate
 
-A divisão do trabalho (quem faz o quê, partes pequenas, paralelo ou em sequência) está no `CLAUDE.md`, em "Fluxo de trabalho com agentes". Esta skill cobre as duas pontas de cada parte: a tarefa que sai e o resultado que volta. Uma tarefa vaga é a parte mais cara da orquestração: o agente paga por ela, e o retrabalho paga de novo.
+How the work is divided (who does what, small parts, parallel or sequential) is in `docs/orchestration.md`. This skill covers both ends of each part: the task that goes out and the result that comes back. A vague task is the most expensive part of orchestration: the agent pays for it, and the rework pays again.
 
-## 1. A tarefa está pronta para sair?
+## 1. Is the task ready to send?
 
-Dê uma nota antes de enviar:
+Score it before sending:
 
-| Parte | Nota |
+| Part | Score |
 |---|---|
-| Objetivo | 0 falta; 1 vago; 2 claro; 3 claro e verificável |
-| Resultado esperado | 0 falta; 1 vago; 2 claro; 3 conferível por um comando ou um diff |
-| Escopo | 0 nenhum; 1 uma direção; 2 o que ele pode mexer e o que não pode |
-| Restrições | 0 nenhuma; 1 algumas; 2 as regras do projeto e as decisões do dono que valem aqui |
+| Objective | 0 missing; 1 vague; 2 clear; 3 clear and verifiable |
+| Expected result | 0 missing; 1 vague; 2 clear; 3 checkable by a command or a diff |
+| Scope | 0 none; 1 a direction; 2 what it may change and what it may not |
+| Constraints | 0 none; 1 some; 2 the project's rules and the owner's decisions that apply here |
 
-Abaixo de 7, não envie: leia o que falta ou pergunte ao dono.
+Below 7, do not send: read what is missing or ask the owner.
 
-## 2. Como escrever
+## 2. How to write it
 
-Nesta ordem, em até ~15 linhas:
+In this order, in up to ~15 lines:
 
-1. Uma linha sobre onde a parte se encaixa no todo.
-2. O objetivo e o critério de pronto, escritos como verificações que passam ou falham.
-3. O que é dela e o que ela não pode tocar.
-4. As decisões já tomadas e os contratos de partes anteriores que ela não descobre sozinha.
-5. Como você resolveu cada ambiguidade que notou no pedido.
-6. A verificação a rodar, com o comando exato, e o pedido de devolver comando, código de saída e caminho do registro.
+1. One line on where the part fits in the whole.
+2. The objective and the done criterion, written as checks that pass or fail.
+3. What is its own and what it must not touch.
+4. The decisions already made and the contracts of earlier parts that it cannot discover on its own.
+5. How you resolved each ambiguity you noticed in the request.
+6. The verification to run, with the exact command, and a request to return the command, exit code and log path.
 
-A tarefa descreve uma parte, não a história da sessão. Aponte caminhos, não cole arquivos. Segredo nunca entra.
+The task describes a part, not the session's history. Point to paths; do not paste files. Secrets never go in.
 
-## 3. O que pedir de volta
+## 3. What to ask back
 
-Peça que o agente termine com estas linhas, nesta forma:
+Ask the agent to end with these lines, in this form:
 
 ```
 STATUS: PRONTO | BLOQUEADO | FALTA_CONTEXTO
-ARQUIVOS: <os criados e alterados>
-VERIFICAÇÃO: <comando> | saída <código> | <caminho do registro>
-PENDENTE: <o que ficou de fora, ou nada>
+ARQUIVOS: <created and changed files>
+VERIFICAÇÃO: <command> | output <code> | <log path>
+PENDENTE: <what was left out, or nothing>
 ```
 
-Detalhe além disso vai num arquivo, e você só lê se a conferência pedir. O que entra no seu contexto fica nele em todas as mensagens seguintes.
+Anything more goes in a file, and you read it only if the check requires it. What enters your context stays there for every following message.
 
-## 4. Conferir o que voltou
+## 4. Checking what came back
 
-- **O relatório é alegação, não prova.** Confira no repositório: o `git diff`, os arquivos novos e o fim do registro da verificação.
-- **Leia primeiro a mudança nos testes.** Um teste que ficou verde porque foi enfraquecido, apagado ou desligado é falha, não sucesso.
-- Verificação verde é necessária, não suficiente: o diff tem que fazer o que a tarefa pediu, sem nada a mais.
-- Código em que um erro perde dados passa pelo `reviewer` antes de qualquer coisa depender dele.
-- Quem integra e commita é você. O agente nunca.
+- **The report is a claim, not proof.** Check the repository: the `git diff`, the new files and the end of the verification log.
+- **Read the test changes first.** A test that turned green because it was weakened, deleted or disabled is a failure, not a success.
+- Green verification is necessary, not sufficient: the diff must do what the task asked, and nothing more.
+- Code where an error loses data goes through the `reviewer` before anything depends on it.
+- You integrate and commit. The agent never does.
 
-## 5. Retrabalho
+## 5. Rework
 
-- Mande só a diferença: o achado e o comportamento esperado, não a tarefa inteira de novo. Continue o mesmo agente, que já tem o contexto.
-- `BLOQUEADO` ou `FALTA_CONTEXTO` é uma pergunta de volta. Mude o contexto, o escopo ou o executor antes de reenviar; nunca reenvie a mesma tarefa ao mesmo modelo.
-- Depois de uma correção, peça ao `reviewer` a re-revisão só do diff da correção (ver o agente `reviewer`).
+- Send only the difference: the finding and the expected behavior, not the whole task again. Continue the same agent, which already has the context.
+- `BLOQUEADO` or `FALTA_CONTEXTO` is a question back. Change the context, the scope or the executor before resending; never resend the same task to the same model.
+- After a fix, ask the `reviewer` to re-review only the fix's diff (see the `reviewer` agent).

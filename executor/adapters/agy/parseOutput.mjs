@@ -1,24 +1,24 @@
-// Interpreta o stdout do agy (--output-format json): o structured_output no formato do esquema. Função pura.
+// Reads agy's stdout (--output-format json): the structured_output in the schema format. Pure function.
 import { AdapterTimeoutError, AdapterResponseError, AdapterOutputError } from "../shared/adapterErrors.mjs";
 import { invalidResponseReason } from "../shared/responseSchema.mjs";
 
 /**
- * @param {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} saida
- * @param {{ registro: string, prazoEmMs: number }} contexto
+ * @param {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} output
+ * @param {{ registro: string, prazoEmMs: number }} context
  * @returns {{ status: string, resumo: string, pendente: string }}
  */
-export function parseOutput(saida, { registro, prazoEmMs }) {
-  if (saida.prazoEsgotado) throw new AdapterTimeoutError("agy", prazoEmMs, registro);
-  if (saida.codigo !== 0) throw new AdapterOutputError("agy", saida.codigo, registro);
+export function parseOutput(output, { registro, prazoEmMs }) {
+  if (output.prazoEsgotado) throw new AdapterTimeoutError("agy", prazoEmMs, registro);
+  if (output.codigo !== 0) throw new AdapterOutputError("agy", output.codigo, registro);
 
-  let documento;
+  let document;
   try {
-    documento = JSON.parse(saida.stdout);
-  } catch (erro) {
-    throw new AdapterResponseError("agy", `o stdout não é JSON (${erro.message})`, registro);
+    document = JSON.parse(output.stdout);
+  } catch (error) {
+    throw new AdapterResponseError("agy", `stdout is not JSON (${error.message})`, registro);
   }
-  const resposta = documento?.structured_output;
-  const motivo = invalidResponseReason(resposta);
-  if (motivo) throw new AdapterResponseError("agy", motivo, registro);
-  return { status: resposta.status, resumo: resposta.resumo, pendente: resposta.pendente };
+  const response = document?.structured_output;
+  const reason = invalidResponseReason(response);
+  if (reason) throw new AdapterResponseError("agy", reason, registro);
+  return { status: response.status, resumo: response.resumo, pendente: response.pendente };
 }

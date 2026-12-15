@@ -1,13 +1,13 @@
-// Separa a saída de `git status --porcelain --ignored` em mudanças reais e arquivos ignorados ("!!"). Função pura.
+// Splits the output of `git status --porcelain --ignored` into real changes and ignored files ("!!"). Pure function.
 
-/** @returns {{ mudancas: string[], ignorados: string[] }} mudancas com o código ("?? x"); ignorados só com o caminho */
-export function readStatus(texto) {
+/** @returns {{ mudancas: string[], ignorados: string[] }} mudancas with the code ("?? x"); ignorados with the path only */
+export function readStatus(text) {
   const mudancas = [];
   const ignorados = [];
-  for (const linha of texto.split(/\r?\n/)) {
-    if (linha.trim() === "") continue;
-    if (linha.startsWith("!! ")) ignorados.push(linha.slice(3));
-    else mudancas.push(linha);
+  for (const line of text.split(/\r?\n/)) {
+    if (line.trim() === "") continue;
+    if (line.startsWith("!! ")) ignorados.push(line.slice(3));
+    else mudancas.push(line);
   }
   return { mudancas, ignorados };
 }

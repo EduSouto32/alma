@@ -1,38 +1,38 @@
-// Onde mora o worktree de uma parte e como se chama a branch dela. Função pura, sem tocar o disco.
+// Where a part's worktree lives and what its branch is called. Pure function, does not touch the disk.
 import path from "node:path";
 import { isInside } from "./compareFolders.mjs";
 import { WorktreeError } from "./worktreeError.mjs";
 import { BRANCH_PREFIX } from "./branchPrefix.mjs";
 
-/** Forma aceita para o id da execução e da parte ao montar pasta e branch (o plano é mais estrito com o id da parte). */
+/** Accepted form for the execution and part ids when building the folder and branch (the plan is stricter with the part id). */
 export const VALID_ID = /^[a-z0-9][a-z0-9-]*$/;
 
-function validarId(nome, valor) {
-  if (typeof valor !== "string" || !VALID_ID.test(valor)) {
-    throw new WorktreeError(`${nome} inválido (${JSON.stringify(valor)}): use só letras minúsculas, dígitos e "-", começando por letra ou dígito`);
+function validateId(label, value) {
+  if (typeof value !== "string" || !VALID_ID.test(value)) {
+    throw new WorktreeError(`${label} is invalid (${JSON.stringify(value)}): use only lowercase letters, digits and "-", starting with a letter or digit`);
   }
 }
 
 /**
- * A tentativa 1 mantém o nome da parte; da 2 em diante, pasta e branch ganham o sufixo `.<n>` (o "." não existe nos ids,
- * então nunca colide com outra parte). O worktree de uma tentativa anterior nunca é reaproveitado.
+ * Attempt 1 keeps the part's name; from 2 onward, the folder and branch get the `.<n>` suffix (the "." does not exist in the ids,
+ * so it never collides with another part). The worktree of an earlier attempt is never reused.
  * @param {{ raizDoRepo: string, execucao: string, parte: string, pastaTemporaria: string, tentativa?: number }} entrada
  * @returns {{ pasta: string, branch: string }}
  */
 export function worktreeLocation({ raizDoRepo, execucao, parte, pastaTemporaria, tentativa = 1 }) {
-  validarId("execucao", execucao);
-  validarId("parte", parte);
+  validateId("execucao", execucao);
+  validateId("parte", parte);
   if (!Number.isInteger(tentativa) || tentativa < 1) {
-    throw new WorktreeError(`tentativa inválida (${JSON.stringify(tentativa)}): use um inteiro a partir de 1`);
+    throw new WorktreeError(`invalid attempt (${JSON.stringify(tentativa)}): use an integer starting at 1`);
   }
-  const nome = tentativa === 1 ? parte : `${parte}.${tentativa}`;
+  const name = tentativa === 1 ? parte : `${parte}.${tentativa}`;
   if (typeof pastaTemporaria !== "string" || pastaTemporaria.trim() === "") {
-    throw new WorktreeError("pastaTemporaria inválida: informe o caminho da pasta temporária do sistema");
+    throw new WorktreeError("invalid pastaTemporaria: provide the path of the system temp folder");
   }
-  const raiz = path.resolve(raizDoRepo);
-  const pasta = path.join(path.dirname(raiz), `${path.basename(raiz)}.worktrees`, execucao, nome);
-  if (isInside(pastaTemporaria, pasta)) {
-    throw new WorktreeError(`a pasta ${pasta} fica dentro da pasta temporária ${pastaTemporaria}, que o sandbox libera para escrita`);
+  const root = path.resolve(raizDoRepo);
+  const folder = path.join(path.dirname(root), `${path.basename(root)}.worktrees`, execucao, name);
+  if (isInside(pastaTemporaria, folder)) {
+    throw new WorktreeError(`the folder ${folder} is inside the temp folder ${pastaTemporaria}, which the sandbox allows for writing`);
   }
-  return { pasta, branch: `${BRANCH_PREFIX}${execucao}/${nome}` };
+  return { pasta: folder, branch: `${BRANCH_PREFIX}${execucao}/${name}` };
 }

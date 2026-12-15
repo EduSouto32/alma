@@ -1,4 +1,4 @@
-// Estados de uma parte da execução e as transições permitidas entre eles. Função pura.
+// States of a part in the execution and the transitions allowed between them. Pure function.
 
 import { ExecutionError } from "./executionError.mjs";
 
@@ -11,9 +11,9 @@ export const STATE_TRANSITIONS = Object.freeze({
   pendente: Object.freeze(["rodando", "bloqueada"]),
   rodando: Object.freeze(["pronta", "falhou", "aguardando-revisao", "bloqueada"]),
   pronta: Object.freeze([]),
-  // falhou → pendente: o dono manda retomar. falhou → pronta: a junção aconteceu, mas o registro não chegou a gravá-la.
+  // falhou → pendente: the owner orders a resume. falhou → pronta: the merge happened, but the record did not manage to save it.
   falhou: Object.freeze(["rodando", "pendente", "pronta"]),
-  // aguardando-revisao → pendente: o dono manda refazer a parte do zero numa tentativa nova.
+  // aguardando-revisao → pendente: the owner orders the part redone from scratch in a new attempt.
   "aguardando-revisao": Object.freeze(["pronta", "rodando", "falhou", "pendente"]),
   bloqueada: Object.freeze(["pendente", "rodando"]),
 });
@@ -22,24 +22,24 @@ export const STATE_TRANSITIONS = Object.freeze({
 export const PART_STATES = Object.freeze(Object.keys(STATE_TRANSITIONS));
 
 /**
- * Informa se o valor é um estado conhecido de parte da execução.
- * @param {unknown} estado
- * @returns {estado is EstadoDaParte}
+ * Tells whether the value is a known state of a part of the execution.
+ * @param {unknown} state
+ * @returns {state is EstadoDaParte}
  */
-export function stateExists(estado) {
-  return typeof estado === "string" && Object.hasOwn(STATE_TRANSITIONS, estado);
+export function stateExists(state) {
+  return typeof state === "string" && Object.hasOwn(STATE_TRANSITIONS, state);
 }
 
 /**
- * Aplica a transição de estado de uma parte; lança ExecutionError com os dois estados quando inválida.
- * @param {EstadoDaParte} atual
- * @param {EstadoDaParte} proximo
+ * Applies the state transition of a part; throws ExecutionError with both states when invalid.
+ * @param {EstadoDaParte} current
+ * @param {EstadoDaParte} next
  * @returns {EstadoDaParte}
  */
-export function transitionState(atual, proximo) {
-  const permitidos = stateExists(atual) ? STATE_TRANSITIONS[atual] : null;
-  if (!permitidos || !permitidos.includes(proximo)) {
-    throw new ExecutionError(`transição de estado inválida: ${JSON.stringify(atual)} → ${JSON.stringify(proximo)}`);
+export function transitionState(current, next) {
+  const allowed = stateExists(current) ? STATE_TRANSITIONS[current] : null;
+  if (!allowed || !allowed.includes(next)) {
+    throw new ExecutionError(`invalid state transition: ${JSON.stringify(current)} → ${JSON.stringify(next)}`);
   }
-  return proximo;
+  return next;
 }

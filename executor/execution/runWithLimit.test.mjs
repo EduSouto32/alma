@@ -2,35 +2,35 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runWithLimit } from "./runWithLimit.mjs";
 
-test("nunca passa do limite ao mesmo tempo e devolve os resultados na ordem dos itens", async () => {
-  let rodando = 0;
-  let maximo = 0;
-  const resultados = await runWithLimit([1, 2, 3, 4, 5], 2, async (item) => {
-    maximo = Math.max(maximo, ++rodando);
+test("never goes past the limit at the same time, and returns the results in the order of the items", async () => {
+  let running = 0;
+  let max = 0;
+  const results = await runWithLimit([1, 2, 3, 4, 5], 2, async (item) => {
+    max = Math.max(max, ++running);
     await new Promise((resolve) => setTimeout(resolve, 10));
-    rodando--;
+    running--;
     return item * 10;
   });
-  assert.deepEqual(resultados, [10, 20, 30, 40, 50]);
-  assert.equal(maximo, 2);
+  assert.deepEqual(results, [10, 20, 30, 40, 50]);
+  assert.equal(max, 2);
 });
 
-test("lista vazia devolve lista vazia", async () => {
+test("an empty list returns an empty list", async () => {
   assert.deepEqual(await runWithLimit([], 3, async () => 1), []);
 });
 
-test("na falha, não começa item novo e relança o primeiro erro", async () => {
-  const comecou = [];
+test("on failure, no new item starts and the first error is rethrown", async () => {
+  const started = [];
   await assert.rejects(
     runWithLimit([1, 2, 3, 4], 1, async (item) => {
-      comecou.push(item);
+      started.push(item);
       if (item === 2) throw new Error("falhou 2");
     }),
     /falhou 2/,
   );
-  assert.deepEqual(comecou, [1, 2]);
+  assert.deepEqual(started, [1, 2]);
 });
 
-test("recusa limite que não é inteiro positivo", async () => {
-  for (const limite of [0, -1, 1.5, Number.NaN]) await assert.rejects(runWithLimit([1], limite, async () => 1), RangeError);
+test("refuses a limit that is not a positive integer", async () => {
+  for (const limit of [0, -1, 1.5, Number.NaN]) await assert.rejects(runWithLimit([1], limit, async () => 1), RangeError);
 });

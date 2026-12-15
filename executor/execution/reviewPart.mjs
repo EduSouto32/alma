@@ -1,7 +1,7 @@
-// A revisão automática de uma parte com `revisar: true`, depois de o check passar: reviewer → (PASSOU junta) ou
-// (FALHOU: uma única correção pelo mesmo adaptador, check de novo, re-revisão só do diff da correção).
-// Nunca junta sem PASSOU, e junta o commit que foi revisado, não a branch pelo nome.
-// NAO_PROVADO, erro do reviewer ou parte sem mudança ficam aguardando-revisao com a razão no resumo.
+// The automatic review of a part with `revisar: true`, after the check passes: reviewer → (PASSOU merges) or
+// (FALHOU: a single fix by the same adapter, check again, re-review of the fix's diff only).
+// Never merges without PASSOU, and merges the commit that was reviewed, not the branch by name.
+// NAO_PROVADO, a reviewer error or a part with no change stay in aguardando-revisao with the reason in the summary.
 import { ROLES } from "../plan/roles.mjs";
 import { verifyCheck, recordWork } from "./checkPart.mjs";
 import { awaitingReview, withPending, interrompida, mergeAndComplete, mantida } from "./partOutcomes.mjs";
@@ -11,85 +11,85 @@ import { validateReviewerResponse } from "./validateReviewerResponse.mjs";
 import { revertToRecorded } from "./revertToRecorded.mjs";
 
 /**
- * @param {object} dados os mesmos de runOnePart, mais `reviewer` e `prazoDoRevisorEmMs`
+ * @param {object} dados the same as runOnePart, plus `reviewer` and `prazoDoRevisorEmMs`
  * @param {{ resumo: string, registrado: { commitou: boolean, jaRegistrado?: boolean, sha: string } }} etapa
  * @returns {Promise<import("./partOutcomes.mjs").DesfechoDaParte>}
  */
 export async function reviewPart(dados, { resumo, registrado }) {
-  const passo = { log: dados.logs.check };
+  const step = { log: dados.logs.check };
   try {
-    return await revisar(dados, { resumo, registrado }, passo);
-  } catch (erro) {
-    // O log é o do passo em que o erro aconteceu, não o da primeira rodada.
-    if (dados.sinal?.aborted) return interrompida(dados, passo.log, erro);
-    return { ...mantida(dados, `${erro.name}: ${erro.message}`, "falhou"), log: passo.log };
+    return await review(dados, { resumo, registrado }, step);
+  } catch (error) {
+    // The log is the one of the step where the error happened, not the first round's.
+    if (dados.sinal?.aborted) return interrompida(dados, step.log, error);
+    return { ...mantida(dados, `${error.name}: ${error.message}`, "falhou"), log: step.log };
   }
 }
 
-async function revisar(dados, { resumo, registrado }, passo) {
+async function review(dados, { resumo, registrado }, step) {
   const { parte, worktree, logs } = dados;
-  // "Já estava registrado" (a revisão roda) é diferente de "nada mudou desde a base" (não há o que revisar).
+  // "Already recorded" (the review runs) is different from "nothing changed since the base" (there is nothing to review).
   if (!registrado.commitou && !registrado.jaRegistrado) {
-    return awaitingReview(dados, `${resumo}\nrevisão não rodou: a parte não mudou nada`, logs.check, registrado.sha);
+    return awaitingReview(dados, `${resumo}\nreview did not run: the part changed nothing`, logs.check, registrado.sha);
   }
-  passo.log = logs.diff;
+  step.log = logs.diff;
   const diff = await readPartDiff({ pasta: worktree.pasta, de: worktree.base, ate: registrado.sha, arquivo: logs.diff });
-  const modo = ROLES[parte.papel].revisaoObrigatoria ? "adversarial" : "normal";
-  passo.log = logs.revisao;
-  const primeira = await consultarRevisor(dados, { parte, diff, modo, achadosAnteriores: [] }, logs.revisao, registrado.sha);
-  if (primeira.desfecho) return primeira.desfecho;
+  const mode = ROLES[parte.papel].revisaoObrigatoria ? "adversarial" : "normal";
+  step.log = logs.revisao;
+  const first = await askReviewer(dados, { parte, diff, modo: mode, achadosAnteriores: [] }, logs.revisao, registrado.sha);
+  if (first.desfecho) return first.desfecho;
 
-  const resumoDaRevisao = `${resumo}\n${describeReview("revisão", primeira.revisao)}`;
-  if (primeira.revisao.veredito === "PASSOU") return mergeAndComplete(dados, resumoDaRevisao, logs.revisao, registrado.sha);
-  if (primeira.revisao.veredito !== "FALHOU") return awaitingReview(dados, resumoDaRevisao, logs.revisao, registrado.sha);
-  return corrigirEReverRevisar(dados, { resumo: resumoDaRevisao, shaAnterior: registrado.sha, achados: bloqueantes(primeira.revisao) }, passo);
+  const reviewSummary = `${resumo}\n${describeReview("review", first.revisao)}`;
+  if (first.revisao.veredito === "PASSOU") return mergeAndComplete(dados, reviewSummary, logs.revisao, registrado.sha);
+  if (first.revisao.veredito !== "FALHOU") return awaitingReview(dados, reviewSummary, logs.revisao, registrado.sha);
+  return fixAndReReview(dados, { resumo: reviewSummary, shaAnterior: registrado.sha, achados: blockingFindings(first.revisao) }, step);
 }
 
-const bloqueantes = ({ achados }) => achados.filter((achado) => achado.bloqueia);
+const blockingFindings = ({ achados }) => achados.filter((finding) => finding.bloqueia);
 
-async function corrigirEReverRevisar(dados, { resumo, shaAnterior, achados }, passo) {
+async function fixAndReReview(dados, { resumo, shaAnterior, achados }, step) {
   const { parte, worktree, logs } = dados;
-  passo.log = logs.correcao;
+  step.log = logs.correcao;
   await revertToRecorded({ pasta: worktree.pasta, sha: shaAnterior });
-  const resposta = await dados.adaptador({ ...parte, correcao: achados }, {
+  const response = await dados.adaptador({ ...parte, correcao: achados }, {
     pasta: worktree.pasta, registro: logs.correcao, prazoEmMs: dados.prazoDoAdaptadorEmMs, sinal: dados.sinal,
   });
   if (dados.sinal?.aborted) return interrompida(dados, logs.correcao);
-  if (resposta.status !== "PRONTO") {
-    return { ...mantida(dados, `${resumo}\ncorreção ${resposta.status}: ${withPending(resposta)}`, "bloqueada"), log: logs.correcao };
+  if (response.status !== "PRONTO") {
+    return { ...mantida(dados, `${resumo}\nfix ${response.status}: ${withPending(response)}`, "bloqueada"), log: logs.correcao };
   }
-  if (resposta.unrequestedFiles.length > 0) {
-    return { ...mantida(dados, `${resumo}\na correção mexeu fora do pedido: ${resposta.unrequestedFiles.join(", ")}`, "falhou"), log: logs.correcao };
+  if (response.unrequestedFiles.length > 0) {
+    return { ...mantida(dados, `${resumo}\nthe fix changed outside the request: ${response.unrequestedFiles.join(", ")}`, "falhou"), log: logs.correcao };
   }
   const registrado = await recordWork(dados);
-  if (!registrado.commitou) return awaitingReview(dados, `${resumo}\ncorreção: não mudou nada`, logs.correcao, shaAnterior);
-  passo.log = logs.checkDaCorrecao;
-  const falhaDoCheck = await verifyCheck(dados, logs.checkDaCorrecao, registrado.sha);
-  if (falhaDoCheck) return { ...falhaDoCheck, resumo: `${resumo}\ncorreção: ${falhaDoCheck.resumo}` };
+  if (!registrado.commitou) return awaitingReview(dados, `${resumo}\nfix: changed nothing`, logs.correcao, shaAnterior);
+  step.log = logs.checkDaCorrecao;
+  const checkFailure = await verifyCheck(dados, logs.checkDaCorrecao, registrado.sha);
+  if (checkFailure) return { ...checkFailure, resumo: `${resumo}\nfix: ${checkFailure.resumo}` };
 
-  passo.log = logs.diffDaCorrecao;
+  step.log = logs.diffDaCorrecao;
   const diff = await readPartDiff({ pasta: worktree.pasta, de: shaAnterior, ate: registrado.sha, arquivo: logs.diffDaCorrecao });
-  passo.log = logs.reRevisao;
-  const segunda = await consultarRevisor(dados, { parte, diff, modo: "re-revisao", achadosAnteriores: achados }, logs.reRevisao, registrado.sha);
-  if (segunda.desfecho) return { ...segunda.desfecho, resumo: `${resumo}\n${segunda.desfecho.resumo}` };
-  const resumoFinal = `${resumo}\n${describeReview("re-revisão", segunda.revisao)}`;
-  if (segunda.revisao.veredito === "PASSOU") return mergeAndComplete(dados, resumoFinal, logs.reRevisao, registrado.sha);
-  return awaitingReview(dados, resumoFinal, logs.reRevisao, registrado.sha);
+  step.log = logs.reRevisao;
+  const second = await askReviewer(dados, { parte, diff, modo: "re-revisao", achadosAnteriores: achados }, logs.reRevisao, registrado.sha);
+  if (second.desfecho) return { ...second.desfecho, resumo: `${resumo}\n${second.desfecho.resumo}` };
+  const finalSummary = `${resumo}\n${describeReview("re-review", second.revisao)}`;
+  if (second.revisao.veredito === "PASSOU") return mergeAndComplete(dados, finalSummary, logs.reRevisao, registrado.sha);
+  return awaitingReview(dados, finalSummary, logs.reRevisao, registrado.sha);
 }
 
 /** @returns {Promise<{ revisao: object } | { desfecho: import("./partOutcomes.mjs").DesfechoDaParte }>} */
-async function consultarRevisor(dados, pedido, log, sha) {
+async function askReviewer(dados, request, log, sha) {
   let revisao;
   try {
-    revisao = await dados.reviewer(pedido, { pasta: dados.worktree.pasta, registro: log, prazoEmMs: dados.prazoDoRevisorEmMs, sinal: dados.sinal });
-  } catch (erro) {
-    if (dados.sinal?.aborted) return { desfecho: interrompida(dados, log, erro) };
-    return { desfecho: awaitingReview(dados, `erro do reviewer (${pedido.modo}): ${erro.name}: ${erro.message}`, log, sha) };
+    revisao = await dados.reviewer(request, { pasta: dados.worktree.pasta, registro: log, prazoEmMs: dados.prazoDoRevisorEmMs, sinal: dados.sinal });
+  } catch (error) {
+    if (dados.sinal?.aborted) return { desfecho: interrompida(dados, log, error) };
+    return { desfecho: awaitingReview(dados, `reviewer error (${request.modo}): ${error.name}: ${error.message}`, log, sha) };
   }
   if (dados.sinal?.aborted) return { desfecho: interrompida(dados, log) };
-  const problema = validateReviewerResponse(revisao);
-  if (problema) {
-    return { desfecho: awaitingReview(dados, `resposta inválida do reviewer (${pedido.modo}): ${problema}`, log, sha) };
+  const problem = validateReviewerResponse(revisao);
+  if (problem) {
+    return { desfecho: awaitingReview(dados, `invalid reviewer response (${request.modo}): ${problem}`, log, sha) };
   }
   return { revisao };
 }

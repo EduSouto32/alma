@@ -2,18 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PRIVATE_CONFIG, PRIVATE_MODEL } from "./privateConfig.mjs";
 
-test("o modelo privado é o do provedor que não guarda os dados", () => {
+test("the private model is the one from the provider that does not store the data", () => {
   assert.equal(PRIVATE_MODEL, "opencode/deepseek-v4.1-flash-free");
 });
 
-test("a leitura nega cada tipo de arquivo de segredo, e só eles", () => {
-  const negados = Object.entries(PRIVATE_CONFIG.permission.read).filter(([, regra]) => regra === "deny").map(([padrao]) => padrao);
-  assert.deepEqual(negados, [
+test("reading denies each type of secret file, and only them", () => {
+  const denied = Object.entries(PRIVATE_CONFIG.permission.read).filter(([, rule]) => rule === "deny").map(([pattern]) => pattern);
+  assert.deepEqual(denied, [
     "*.env", "*.env.*", "**/.env", "**/.env.*", "*.local", "*.pem", "*.key", "*.pfx", "*.p12", "**/appsettings.*.json", "**/secrets*",
   ]);
 });
 
-test("nega escrita, terminal, busca, web e leitura de segredos", () => {
+test("denies write, terminal, search, web and reading secrets", () => {
   assert.equal(PRIVATE_CONFIG.share, "disabled");
   assert.equal(PRIVATE_CONFIG.permission.edit, "deny");
   assert.equal(PRIVATE_CONFIG.permission.bash, "deny");

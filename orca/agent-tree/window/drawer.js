@@ -6,145 +6,145 @@ import {
   stateLabelText,
 } from "./format.js";
 
-function criarSecao(rotuloTexto, conteudoEl) {
-  const secao = document.createElement("section");
-  secao.className = "gaveta-secao";
+function createSection(labelText, contentEl) {
+  const section = document.createElement("section");
+  section.className = "gaveta-secao";
 
-  const rotulo = document.createElement("h3");
-  rotulo.className = "gaveta-rotulo";
-  rotulo.textContent = rotuloTexto;
+  const label = document.createElement("h3");
+  label.className = "gaveta-rotulo";
+  label.textContent = labelText;
 
-  secao.append(rotulo, conteudoEl);
-  return secao;
+  section.append(label, contentEl);
+  return section;
 }
 
-function atualizarBlocoPre(elemento, valor, textoVazio) {
-  const temConteudo = typeof valor === "string" && valor.trim() !== "";
-  const texto = temConteudo ? valor : textoVazio;
-  elemento.classList.toggle("gaveta-vazio", !temConteudo);
-  if (elemento.textContent !== texto) {
-    elemento.textContent = texto;
+function updatePre(element, value, emptyText) {
+  const hasContent = typeof value === "string" && value.trim() !== "";
+  const text = hasContent ? value : emptyText;
+  element.classList.toggle("gaveta-vazio", !hasContent);
+  if (element.textContent !== text) {
+    element.textContent = text;
   }
 }
 
-export function createDrawer(elemento, { aoFechar }) {
-  let origemFoco = null;
+export function createDrawer(element, { aoFechar }) {
+  let originFocus = null;
 
-  const topo = document.createElement("div");
-  topo.className = "gaveta-topo";
+  const topBar = document.createElement("div");
+  topBar.className = "gaveta-topo";
 
-  const tituloBloco = document.createElement("div");
-  tituloBloco.className = "gaveta-titulo-bloco";
+  const titleBlock = document.createElement("div");
+  titleBlock.className = "gaveta-titulo-bloco";
 
-  const ponto = document.createElement("span");
-  ponto.setAttribute("aria-hidden", "true");
+  const dot = document.createElement("span");
+  dot.setAttribute("aria-hidden", "true");
 
-  const titulo = document.createElement("h2");
-  titulo.className = "gaveta-titulo";
+  const title = document.createElement("h2");
+  title.className = "gaveta-titulo";
 
-  tituloBloco.append(ponto, titulo);
+  titleBlock.append(dot, title);
 
-  const botaoFechar = document.createElement("button");
-  botaoFechar.type = "button";
-  botaoFechar.className = "gaveta-fechar";
-  botaoFechar.setAttribute("aria-label", "Fechar detalhes");
-  botaoFechar.textContent = "×";
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "gaveta-fechar";
+  closeButton.setAttribute("aria-label", "Close details");
+  closeButton.textContent = "×";
 
-  topo.append(tituloBloco, botaoFechar);
+  topBar.append(titleBlock, closeButton);
 
   const meta = document.createElement("div");
   meta.className = "gaveta-meta";
-  const elEstado = document.createElement("span");
-  const elModelo = document.createElement("span");
-  const elDuracao = document.createElement("span");
-  const elFerramentas = document.createElement("span");
-  meta.append(elEstado, elModelo, elDuracao, elFerramentas);
+  const stateEl = document.createElement("span");
+  const modelEl = document.createElement("span");
+  const durationEl = document.createElement("span");
+  const toolsEl = document.createElement("span");
+  meta.append(stateEl, modelEl, durationEl, toolsEl);
 
-  const corpo = document.createElement("div");
-  corpo.className = "gaveta-corpo";
+  const body = document.createElement("div");
+  body.className = "gaveta-corpo";
 
-  const elDescricao = document.createElement("p");
-  elDescricao.className = "gaveta-descricao";
+  const descriptionEl = document.createElement("p");
+  descriptionEl.className = "gaveta-descricao";
 
-  const elTarefa = document.createElement("pre");
-  elTarefa.className = "gaveta-pre";
+  const taskEl = document.createElement("pre");
+  taskEl.className = "gaveta-pre";
 
-  const elRetorno = document.createElement("pre");
-  elRetorno.className = "gaveta-pre";
+  const outputEl = document.createElement("pre");
+  outputEl.className = "gaveta-pre";
 
-  corpo.append(
-    criarSecao("Descrição", elDescricao),
-    criarSecao("Tarefa", elTarefa),
-    criarSecao("Retorno", elRetorno),
+  body.append(
+    createSection("Description", descriptionEl),
+    createSection("Task", taskEl),
+    createSection("Output", outputEl),
   );
 
-  elemento.replaceChildren(topo, meta, corpo);
+  element.replaceChildren(topBar, meta, body);
 
-  function preencher(agente, agoraMs) {
-    const ia = normalizeAi(agente.ia);
-    const rodando = agente.estado === "rodando";
+  function fill(agente, nowMs) {
+    const ai = normalizeAi(agente.ia);
+    const running = agente.estado === "rodando";
 
-    ponto.className = `ponto ponto-${ia}`;
-    titulo.textContent = agente.tipo || "Agente";
+    dot.className = `ponto ponto-${ai}`;
+    title.textContent = agente.tipo || "Agent";
 
-    elEstado.textContent = stateLabelText(agente.estado);
-    elEstado.className = isErrorState(agente.estado) ? "gaveta-estado-erro" : "";
+    stateEl.textContent = stateLabelText(agente.estado);
+    stateEl.className = isErrorState(agente.estado) ? "gaveta-estado-erro" : "";
 
-    const modeloTexto = agente.modelo ? `${ia} · ${agente.modelo}` : ia;
-    elModelo.textContent = modeloTexto;
+    const modelText = agente.modelo ? `${ai} · ${agente.modelo}` : ai;
+    modelEl.textContent = modelText;
 
-    elDuracao.textContent = formatDuration(agente.inicio, rodando ? null : agente.fim, agoraMs);
+    durationEl.textContent = formatDuration(agente.inicio, running ? null : agente.fim, nowMs);
 
-    const resumo = toolsSummary(agente.ferramentas);
-    elFerramentas.textContent = resumo;
-    elFerramentas.hidden = resumo === "";
+    const summary = toolsSummary(agente.ferramentas);
+    toolsEl.textContent = summary;
+    toolsEl.hidden = summary === "";
 
-    elDescricao.textContent = agente.descricao || "Sem descrição.";
-    atualizarBlocoPre(elTarefa, agente.tarefa, "Sem tarefa registrada.");
-    atualizarBlocoPre(
-      elRetorno,
+    descriptionEl.textContent = agente.descricao || "No description.";
+    updatePre(taskEl, agente.tarefa, "No task recorded.");
+    updatePre(
+      outputEl,
       agente.retorno,
-      rodando ? "Em execução..." : "Sem retorno registrado.",
+      running ? "Running..." : "No output recorded.",
     );
   }
 
   function fechar({ devolverFoco = false } = {}) {
-    if (elemento.hidden) return;
-    elemento.hidden = true;
-    const alvo = origemFoco;
-    origemFoco = null;
+    if (element.hidden) return;
+    element.hidden = true;
+    const target = originFocus;
+    originFocus = null;
     aoFechar();
-    if (devolverFoco && alvo && alvo.isConnected) {
-      alvo.focus();
+    if (devolverFoco && target && target.isConnected) {
+      target.focus();
     }
   }
 
-  botaoFechar.addEventListener("click", () => fechar({ devolverFoco: true }));
+  closeButton.addEventListener("click", () => fechar({ devolverFoco: true }));
 
-  document.addEventListener("keydown", (evento) => {
-    if (evento.key === "Escape" && !elemento.hidden) {
-      evento.preventDefault();
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !element.hidden) {
+      event.preventDefault();
       fechar({ devolverFoco: true });
     }
   });
 
   return {
-    abrir(agente, agoraMs, origem = null) {
-      origemFoco = origem;
-      preencher(agente, agoraMs);
-      elemento.hidden = false;
+    abrir(agente, nowMs, origin = null) {
+      originFocus = origin;
+      fill(agente, nowMs);
+      element.hidden = false;
     },
-    atualizar(agente, agoraMs) {
-      if (elemento.hidden) return;
-      preencher(agente, agoraMs);
+    atualizar(agente, nowMs) {
+      if (element.hidden) return;
+      fill(agente, nowMs);
     },
-    atualizarTempo(agente, agoraMs) {
-      if (elemento.hidden || agente.estado !== "rodando") return;
-      elDuracao.textContent = formatDuration(agente.inicio, null, agoraMs);
+    atualizarTempo(agente, nowMs) {
+      if (element.hidden || agente.estado !== "rodando") return;
+      durationEl.textContent = formatDuration(agente.inicio, null, nowMs);
     },
     fechar,
     obterLarguraVisivel() {
-      return elemento.hidden ? 0 : elemento.getBoundingClientRect().width;
+      return element.hidden ? 0 : element.getBoundingClientRect().width;
     },
   };
 }

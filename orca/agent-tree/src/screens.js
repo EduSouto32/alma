@@ -1,93 +1,93 @@
 /**
- * Controla os estados de tela do painel (carregando, vazio, erro e sucesso),
- * o resumo do cabeçalho e a preservação de foco e rolagem dos detalhes.
+ * Controls the panel's screen states (loading, empty, error and success),
+ * the header summary, and the preservation of focus and scroll of the details.
  */
 
 import { errorMessage, overallSummaryText } from "./panelTexts.js";
 
 /**
- * Captura posição de rolagem dos blocos de detalhe antes de re-renderizar.
+ * Captures the scroll position of the detail blocks before re-rendering.
  *
- * @param {ParentNode} listaSessoes
+ * @param {ParentNode} sessionList
  * @returns {Map<string, number>}
  */
-function capturarRolagensDeDetalhe(listaSessoes) {
-  const rolagens = new Map();
-  const blocos = listaSessoes.querySelectorAll("[data-rolagem-bloco]");
+function captureDetailScrolls(sessionList) {
+  const scrolls = new Map();
+  const blocks = sessionList.querySelectorAll("[data-rolagem-bloco]");
 
-  for (const bloco of blocos) {
-    rolagens.set(bloco.dataset.rolagemBloco, bloco.scrollTop);
+  for (const block of blocks) {
+    scrolls.set(block.dataset.rolagemBloco, block.scrollTop);
   }
 
-  return rolagens;
+  return scrolls;
 }
 
 /**
- * Restaura posição de rolagem dos blocos de detalhe após re-renderizar.
+ * Restores the scroll position of the detail blocks after re-rendering.
  *
- * @param {ParentNode} listaSessoes
- * @param {Map<string, number>} rolagens
+ * @param {ParentNode} sessionList
+ * @param {Map<string, number>} scrolls
  */
-function restaurarRolagensDeDetalhe(listaSessoes, rolagens) {
-  if (rolagens.size === 0) {
+function restoreDetailScrolls(sessionList, scrolls) {
+  if (scrolls.size === 0) {
     return;
   }
 
-  const blocos = listaSessoes.querySelectorAll("[data-rolagem-bloco]");
-  for (const bloco of blocos) {
-    const topo = rolagens.get(bloco.dataset.rolagemBloco);
-    if (typeof topo === "number" && topo > 0) {
-      bloco.scrollTop = topo;
+  const blocks = sessionList.querySelectorAll("[data-rolagem-bloco]");
+  for (const block of blocks) {
+    const top = scrolls.get(block.dataset.rolagemBloco);
+    if (typeof top === "number" && top > 0) {
+      block.scrollTop = top;
     }
   }
 }
 
 /**
- * Restaura o foco no elemento identificado por `data-foco-id`, se ainda existir.
+ * Restores focus to the element identified by `data-foco-id`, if it still exists.
  *
- * @param {ParentNode} listaSessoes
- * @param {string|null} focoAnterior
+ * @param {ParentNode} sessionList
+ * @param {string|null} previousFocus
  */
-function restaurarFoco(listaSessoes, focoAnterior) {
-  if (focoAnterior === null) {
+function restoreFocus(sessionList, previousFocus) {
+  if (previousFocus === null) {
     return;
   }
 
-  const alvo = listaSessoes.querySelector(
-    `[data-foco-id="${CSS.escape(focoAnterior)}"]`
+  const target = sessionList.querySelector(
+    `[data-foco-id="${CSS.escape(previousFocus)}"]`
   );
-  if (alvo instanceof HTMLElement) {
-    alvo.focus({ preventScroll: true });
+  if (target instanceof HTMLElement) {
+    target.focus({ preventScroll: true });
   }
 }
 
 /**
- * Cria o controlador de telas vinculado ao documento do painel.
+ * Creates the screen controller bound to the panel's document.
  *
- * @param {Document} [documento]
+ * @param {Document} [doc]
  */
-export function createScreenController(documento = document) {
+export function createScreenController(doc = document) {
   const elementos = {
-    resumoGeral: documento.getElementById("resumo-geral"),
-    estadoCarregando: documento.getElementById("estado-carregando"),
-    estadoVazio: documento.getElementById("estado-vazio"),
-    estadoErro: documento.getElementById("estado-erro"),
-    erroMensagem: documento.getElementById("erro-mensagem"),
-    botaoTentarNovamente: documento.getElementById("botao-tentar-novamente"),
-    estadoSucesso: documento.getElementById("estado-sucesso"),
-    listaSessoes: documento.getElementById("lista-sessoes"),
+    resumoGeral: doc.getElementById("resumo-geral"),
+    estadoCarregando: doc.getElementById("estado-carregando"),
+    estadoVazio: doc.getElementById("estado-vazio"),
+    estadoErro: doc.getElementById("estado-erro"),
+    erroMensagem: doc.getElementById("erro-mensagem"),
+    botaoTentarNovamente: doc.getElementById("botao-tentar-novamente"),
+    estadoSucesso: doc.getElementById("estado-sucesso"),
+    listaSessoes: doc.getElementById("lista-sessoes"),
   };
 
   /**
-   * Alterna qual seção de estado de tela fica visível.
+   * Switches which screen-state section is visible.
    *
-   * @param {"carregando"|"vazio"|"erro"|"sucesso"} tela
+   * @param {"carregando"|"vazio"|"erro"|"sucesso"} screen
    */
-  function mostrarTela(tela) {
-    elementos.estadoCarregando.hidden = tela !== "carregando";
-    elementos.estadoVazio.hidden = tela !== "vazio";
-    elementos.estadoErro.hidden = tela !== "erro";
-    elementos.estadoSucesso.hidden = tela !== "sucesso";
+  function showScreen(screen) {
+    elementos.estadoCarregando.hidden = screen !== "carregando";
+    elementos.estadoVazio.hidden = screen !== "vazio";
+    elementos.estadoErro.hidden = screen !== "erro";
+    elementos.estadoSucesso.hidden = screen !== "sucesso";
   }
 
   function atualizarResumo(sessoes) {
@@ -95,40 +95,40 @@ export function createScreenController(documento = document) {
   }
 
   function mostrarCarregando() {
-    mostrarTela("carregando");
+    showScreen("carregando");
   }
 
   function mostrarVazio() {
     elementos.listaSessoes.replaceChildren();
-    mostrarTela("vazio");
+    showScreen("vazio");
   }
 
   /**
-   * Exibe o estado de erro com mensagem segura e botão de nova tentativa.
+   * Shows the error state with a safe message and a retry button.
    *
-   * @param {unknown} erro
+   * @param {unknown} error
    */
-  function mostrarErro(erro) {
+  function mostrarErro(error) {
     elementos.resumoGeral.textContent = "";
-    elementos.erroMensagem.textContent = errorMessage(erro);
-    mostrarTela("erro");
+    elementos.erroMensagem.textContent = errorMessage(error);
+    showScreen("erro");
   }
 
   /**
-   * Substitui o conteúdo da árvore preservando foco e rolagem dos detalhes.
+   * Replaces the tree content while preserving the focus and scroll of the details.
    *
-   * @param {DocumentFragment} fragmento
+   * @param {DocumentFragment} fragment
    */
-  function mostrarSucesso(fragmento) {
-    const focoAnterior = documento.activeElement?.dataset?.focoId ?? null;
-    const rolagensAnteriores = capturarRolagensDeDetalhe(
+  function mostrarSucesso(fragment) {
+    const previousFocus = doc.activeElement?.dataset?.focoId ?? null;
+    const previousScrolls = captureDetailScrolls(
       elementos.listaSessoes
     );
 
-    elementos.listaSessoes.replaceChildren(fragmento);
-    mostrarTela("sucesso");
-    restaurarRolagensDeDetalhe(elementos.listaSessoes, rolagensAnteriores);
-    restaurarFoco(elementos.listaSessoes, focoAnterior);
+    elementos.listaSessoes.replaceChildren(fragment);
+    showScreen("sucesso");
+    restoreDetailScrolls(elementos.listaSessoes, previousScrolls);
+    restoreFocus(elementos.listaSessoes, previousFocus);
   }
 
   function aoTentarNovamente(callback) {

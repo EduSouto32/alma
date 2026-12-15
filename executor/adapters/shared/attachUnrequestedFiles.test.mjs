@@ -3,22 +3,22 @@ import { test } from "node:test";
 import { attachUnrequestedFiles } from "./attachUnrequestedFiles.mjs";
 import { AdapterOutputError } from "./adapterErrors.mjs";
 
-test("põe no erro do adaptador o que mudou sem pedido", async () => {
-  const erro = new AdapterOutputError("claude", 1, "r.log");
-  await attachUnrequestedFiles(erro, async () => ["a.js"]);
-  assert.deepEqual(erro.unrequestedFiles, ["a.js"]);
+test("puts what changed without being asked into the adapter error", async () => {
+  const error = new AdapterOutputError("claude", 1, "r.log");
+  await attachUnrequestedFiles(error, async () => ["a.js"]);
+  assert.deepEqual(error.unrequestedFiles, ["a.js"]);
 });
 
-test("se ler o status falha, a causa vai na mensagem e o erro original continua o mesmo", async () => {
-  const erro = new AdapterOutputError("agy", 7, "r.log");
-  await attachUnrequestedFiles(erro, async () => { throw new Error("git quebrou"); });
-  assert.match(erro.message, /código 7/);
-  assert.match(erro.message, /git quebrou/);
-  assert.deepEqual(erro.unrequestedFiles, []);
+test("if reading the status fails, the cause goes in the message and the original error stays the same", async () => {
+  const error = new AdapterOutputError("agy", 7, "r.log");
+  await attachUnrequestedFiles(error, async () => { throw new Error("git failed"); });
+  assert.match(error.message, /code 7/);
+  assert.match(error.message, /git failed/);
+  assert.deepEqual(error.unrequestedFiles, []);
 });
 
-test("erro que não é do adaptador fica intacto e nem consulta o status", async () => {
-  const erro = new Error("outro");
-  await attachUnrequestedFiles(erro, async () => assert.fail("não deveria consultar"));
-  assert.equal(erro.message, "outro");
+test("an error that is not from the adapter stays intact and does not even read the status", async () => {
+  const error = new Error("other");
+  await attachUnrequestedFiles(error, async () => assert.fail("should not read the status"));
+  assert.equal(error.message, "other");
 });

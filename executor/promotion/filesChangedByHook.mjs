@@ -1,9 +1,9 @@
-// Os arquivos em que a árvore commitada difere do candidato que o check provou (um hook reescreveu algo).
+// The files where the committed tree differs from the candidate the check proved (a hook rewrote something).
 import { runGit } from "../worktrees/runGit.mjs";
 
-/** @returns {Promise<string[]>} vazio quando as árvores são iguais */
+/** @returns {Promise<string[]>} empty when the trees are equal */
 export async function filesChangedByHook({ raizDoRepo, arvoreDoCandidato, arvoreCommitada, git = runGit }) {
   if (arvoreDoCandidato === arvoreCommitada) return [];
-  const saida = await git(["diff-tree", "-r", "--name-only", "-z", arvoreDoCandidato, arvoreCommitada], { cwd: raizDoRepo });
-  return saida.split("\0").filter((caminho) => caminho !== "");
+  const output = await git(["diff-tree", "-r", "--name-only", "-z", arvoreDoCandidato, arvoreCommitada], { cwd: raizDoRepo });
+  return output.split("\0").filter((filePath) => filePath !== "");
 }

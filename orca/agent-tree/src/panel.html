@@ -1,27 +1,27 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Árvore de agentes</title>
+    <title>Agent tree</title>
     <link rel="stylesheet" href="./panel.css" />
     <script type="module" src="./panel.js"></script>
   </head>
   <body>
     <div class="painel">
       <header class="painel-cabecalho">
-        <h1 class="painel-titulo">Árvore de agentes</h1>
+        <h1 class="painel-titulo">Agent tree</h1>
         <p id="resumo-geral" class="painel-resumo" aria-live="polite"></p>
       </header>
 
-      <main class="painel-conteudo" aria-label="Sessões e agentes">
+      <main class="painel-conteudo" aria-label="Sessions and agents">
         <section
           id="estado-carregando"
           class="estado-tela"
           role="status"
           aria-live="polite"
         >
-          <p class="estado-titulo">Carregando sessões...</p>
+          <p class="estado-titulo">Loading sessions...</p>
         </section>
 
         <section
@@ -31,7 +31,7 @@
           aria-live="polite"
           hidden
         >
-          <p class="estado-titulo">Nenhuma sessão nas últimas 6 horas</p>
+          <p class="estado-titulo">No sessions in the last 6 hours</p>
         </section>
 
         <section
@@ -42,7 +42,7 @@
           hidden
         >
           <p class="estado-titulo estado-titulo--erro">
-            Não foi possível carregar a árvore
+            Could not load the tree
           </p>
           <p id="erro-mensagem" class="estado-detalhe"></p>
           <button
@@ -50,14 +50,14 @@
             id="botao-tentar-novamente"
             class="botao-acao"
           >
-            Tentar de novo
+            Try again
           </button>
         </section>
 
         <section
           id="estado-sucesso"
           class="estado-sucesso"
-          aria-label="Lista de sessões"
+          aria-label="Session list"
           hidden
         >
           <div id="lista-sessoes" class="lista-sessoes"></div>

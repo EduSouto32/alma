@@ -1,30 +1,30 @@
-# Número: mudança de valor
+# Number: value change
 
-## Quando usar
+## When to use
 
-Um valor numérico atualiza e a transição existe para o leitor perceber que ele mudou. Há dois casos, e tratá-los igual é o erro mais comum:
+A numeric value updates and the transition exists so the reader notices it changed. There are two cases, and treating them the same is the most common mistake:
 
-- **Evento** — o número é um marco e merece ser notado no instante da mudança: pontos ganhos, nível alcançado, resultado de um cálculo, saldo após uma operação. Acontece raramente e pode ter presença.
-- **Frequente** — o número acompanha dados ao vivo: dashboard, cronômetro, ticker de mercado, contagem que sobe sozinha. A mudança é discreta, quase silenciosa; o movimento só evita o salto seco do dígito.
+- **Event** — the number is a milestone and deserves to be noticed at the moment it changes: points earned, level reached, a calculation result, balance after an operation. It happens rarely and can have presence.
+- **Frequent** — the number follows live data: dashboard, stopwatch, market ticker, a count that climbs by itself. The change is discreet, almost silent; the motion only avoids the abrupt jump of the digit.
 
-Se o número não muda por ação nem por dado novo, não anime. Primeira renderização entra estática.
+If the number changes neither from an action nor from new data, do not animate it. The first render enters static.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-- `data-tipo="evento|frequente"` escolhe a coreografia; `data-tendencia="sobe|desce"` define a direção do movimento e a cor opcional, nunca só a cor.
-- `font-variant-numeric: tabular-nums` no valor, para todo dígito ocupar a mesma largura e o layout não pular quando 9 vira 10.
-- No caso frequente, cada dígito tem a sua casa (`.casa`), onde o que sai e o que entra se sobrepõem: só o dígito que mudou anima, o resto fica parado.
-- Os dígitos soltos são `aria-hidden`; o valor inteiro vai num texto só para o leitor de tela (`.so-leitor`), atualizado junto.
-- `data-mudou` marca a mudança do caso evento: entra pelo JS, nunca no primeiro render, e sai no fim da animação.
-- `aria-live` só no caso evento, e só quando o valor importa e não muda a cada segundo.
+- `data-tipo="evento|frequente"` (type) picks the choreography; `data-tendencia="sobe|desce"` (trend: up|down) sets the direction of the motion and an optional color, never color alone.
+- `font-variant-numeric: tabular-nums` on the value, so every digit takes the same width and the layout does not jump when 9 becomes 10.
+- In the frequent case, each digit has its own slot (`.casa`), where the outgoing and incoming digits overlap: only the digit that changed animates, the rest stays still.
+- The loose digits are `aria-hidden`; the whole value goes in a single text for the screen reader (`.so-leitor`), updated together.
+- `data-mudou` (changed) marks the change in the event case: it is set by JS, never on the first render, and removed when the animation ends.
+- `aria-live` only in the event case, and only when the value matters and does not change every second.
 
 ```html
-<!-- evento: o valor inteiro entra -->
+<!-- event: the whole value enters -->
 <span class="numero" data-tipo="evento" data-tendencia="sobe" role="status" aria-live="polite">
   <span class="valor">1.240</span>
 </span>
 
-<!-- frequente: sem live; 88 acabou de virar 87 -->
+<!-- frequent: no live region; 88 has just become 87 -->
 <span class="numero" data-tipo="frequente" data-tendencia="desce">
   <span class="so-leitor">87</span>
   <span class="digitos" aria-hidden="true">
@@ -37,11 +37,11 @@ Se o número não muda por ação nem por dado novo, não anime. Primeira render
 </span>
 ```
 
-## Como (com os tokens)
+## How (with the tokens)
 
-Evento: o valor entra deslocado e cresce com leve overshoot. `--mov-ease-mola` dá o quique contido; a distância é `--mov-distancia-base`, a duração `--mov-duracao-enfase`. O sinal vem de `data-tendencia`.
+Event: the value enters displaced and grows with a slight overshoot. `--mov-ease-mola` gives the contained bounce; the distance is `--mov-distancia-base`, the duration `--mov-duracao-enfase`. The sign comes from `data-tendencia`.
 
-Frequente: o dígito que mudou sai por um lado e o novo entra pelo outro, com `--mov-duracao-rapida` e `--mov-distancia-curta`, curva `--mov-ease-suave`, sem mola. É um cross-fade curto, não um rolo de cassino.
+Frequent: the digit that changed exits one way and the new one enters from the other, with `--mov-duracao-rapida` and `--mov-distancia-curta`, curve `--mov-ease-suave`, no spring. It is a short cross-fade, not a casino reel.
 
 ```css
 .numero { --sinal: 1; font-variant-numeric: tabular-nums; }
@@ -49,7 +49,7 @@ Frequente: o dígito que mudou sai por um lado e o novo entra pelo outro, com `-
 .numero .digito { display: inline-block; }
 .numero[data-tendencia="desce"] { --sinal: -1; }
 
-/* evento */
+/* event */
 .numero[data-tipo="evento"] .valor[data-mudou] {
   animation: numero-evento var(--mov-duracao-enfase) var(--mov-ease-mola);
 }
@@ -58,8 +58,8 @@ Frequente: o dígito que mudou sai por um lado e o novo entra pelo outro, com `-
   to   { opacity: 1; transform: none; }
 }
 
-/* frequente: só o dígito trocado se move */
-.numero .digitos { display: inline-flex; } /* sem o espaço do HTML entre os dígitos */
+/* frequent: only the swapped digit moves */
+.numero .digitos { display: inline-flex; } /* no HTML whitespace between the digits */
 .numero .casa { display: inline-grid; }
 .numero .casa > .digito { grid-area: 1 / 1; }
 .numero[data-tipo="frequente"] .digito[data-fase="saindo"] {
@@ -78,32 +78,32 @@ Frequente: o dígito que mudou sai por um lado e o novo entra pelo outro, com `-
 }
 ```
 
-No frequente, o JS marca o dígito antigo como `saindo`, põe o novo como `entrando` na mesma casa e remove o antigo no `animationend`. No evento, mudar o texto não recomeça a animação; quem recomeça é o atributo:
+In the frequent case, JS marks the old digit as `saindo` (leaving), puts the new one as `entrando` (entering) in the same slot, and removes the old one on `animationend`. In the event case, changing the text does not restart the animation; the attribute does:
 
 ```js
 function marcarMudanca(valor, texto) {
   valor.textContent = texto;
   valor.removeAttribute('data-mudou');
-  void valor.offsetWidth; // sem isto, a segunda mudança não anima
+  void valor.offsetWidth; // without this, the second change does not animate
   valor.setAttribute('data-mudou', '');
   valor.addEventListener('animationend', () => valor.removeAttribute('data-mudou'), { once: true });
 }
 ```
 
-## Não faça
+## Don't
 
-- Tambor 3D, roleta ou coluna girando no dashboard; em número frequente isso é ruído e atrapalha a leitura.
-- Reanimar a cada tick rápido; acima de ~1 mudança por segundo o movimento vira pisca-pisca.
-- Deixar a largura do número variar sem `tabular-nums`; o texto vizinho pula junto.
-- Usar o pop de evento em contador ao vivo, ou o fade discreto num marco que deveria ser notado.
-- Animar a primeira renderização; o primeiro valor aparece parado.
+- A 3D drum, roulette or column spinning on the dashboard; on a frequent number this is noise and hurts reading.
+- Re-animating on every fast tick; above ~1 change per second the motion turns into flicker.
+- Letting the number's width vary without `tabular-nums`; the neighboring text jumps with it.
+- Using the event pop on a live counter, or the discreet fade on a milestone that should be noticed.
+- Animating the first render; the first value appears still.
 
-## Acessibilidade
+## Accessibility
 
-- `tabular-nums` mantém o valor estável e legível enquanto muda.
-- `aria-live="polite"` só no evento, para não tagarelar em cada atualização frequente; um contador ao vivo fica fora da região viva e é lido quando a pessoa quiser.
-- O valor final precisa estar legível no fim da animação; não esconda o número atrás de opacidade baixa por tempo demais.
-- Com `prefers-reduced-motion`, troque rolagem e overshoot por um fade curto, sem deslocamento:
+- `tabular-nums` keeps the value stable and readable while it changes.
+- `aria-live="polite"` only on the event, so it does not chatter on every frequent update; a live counter stays outside the live region and is read when the person wants it.
+- The final value must be readable at the end of the animation; do not hide the number behind low opacity for too long.
+- With `prefers-reduced-motion`, replace scrolling and overshoot with a short fade, no displacement:
 
 ```css
 @media (prefers-reduced-motion: reduce) {

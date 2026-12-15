@@ -1,9 +1,9 @@
-// A frase que o registro guarda quando o check não passou. Função pura.
+// The sentence the record keeps when the check did not pass. Pure function.
 
 /** @param {{ codigo: number | null, prazoEsgotado: boolean, abortado?: boolean }} resultado  @param {string} log  @param {number} prazoEmMs */
 export function describeCheckFailure({ codigo, prazoEsgotado, abortado = false }, log, prazoEmMs) {
-  const motivo = abortado
-    ? "foi interrompido"
-    : prazoEsgotado ? `passou do prazo de ${prazoEmMs} ms e foi encerrado` : `terminou com código ${codigo}`;
-  return `o check ${motivo}; log em ${log}`;
+  const reason = abortado
+    ? "was interrupted"
+    : prazoEsgotado ? `exceeded the time limit of ${prazoEmMs} ms and was stopped` : `exited with code ${codigo}`;
+  return `the check ${reason}; log at ${log}`;
 }

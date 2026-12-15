@@ -5,7 +5,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test \"standards/*.test.mjs\" \"orca/**/*.test.mjs\" \"executor/**/*.test.mjs\"",
-    "instalar": "node instalar.mjs",
+    "setup": "node install.mjs",
     "sincronizar": "node standards/sync.mjs"
   }
 }

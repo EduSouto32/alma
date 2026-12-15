@@ -1,6 +1,6 @@
-// Roda um git na árvore do dono, com a identidade e os hooks dele, sem shell: a saída inteira vai para um log.
-// Passado o prazo, ou abortado o sinal, a árvore de processos é morta e só se devolve depois da morte confirmada:
-// `mortoConfirmado: false` quer dizer que pode haver git ou hook vivo escrevendo na árvore.
+// Runs git in the owner's tree, with their identity and hooks, without a shell: the whole output goes to a log.
+// Past the deadline, or once the signal aborts, the process tree is killed and only returns after the death is confirmed:
+// `mortoConfirmado: false` means git or a hook may still be alive writing to the tree.
 import { spawn } from "node:child_process";
 import { closeSync, openSync, writeSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -9,86 +9,86 @@ import { killTree } from "../adapters/shared/killTree.mjs";
 import { gitEnvironment, LONG_TIMEOUT_MS } from "../worktrees/runGit.mjs";
 
 export const SHUTDOWN_TIMEOUT_MS = 5_000;
-const EH_WINDOWS = process.platform === "win32";
+const IS_WINDOWS = process.platform === "win32";
 
 /**
- * @param {string[]} argumentos
+ * @param {string[]} args
  * @param {{ cwd: string, log: string, prazoEmMs?: number, sinal?: AbortSignal, matar?: typeof killTree, prazoDeEncerramentoEmMs?: number }} opcoes
- * @returns {Promise<{ codigo: number | null, prazoEsgotado: boolean, abortado: boolean, mortoConfirmado: boolean }>} rejeita só se o git não nasceu
+ * @returns {Promise<{ codigo: number | null, prazoEsgotado: boolean, abortado: boolean, mortoConfirmado: boolean }>} rejects only when git was never born
  */
-export async function runOwnerGit(argumentos, {
+export async function runOwnerGit(args, {
   cwd, log, prazoEmMs = LONG_TIMEOUT_MS, sinal, matar = killTree, prazoDeEncerramentoEmMs = SHUTDOWN_TIMEOUT_MS,
 }) {
   if (sinal?.aborted) return { codigo: null, prazoEsgotado: false, abortado: true, mortoConfirmado: true };
   await mkdir(path.dirname(log), { recursive: true });
-  const arquivo = openSync(log, "w");
-  return new Promise((resolver, rejeitar) => {
-    let concluido = false;
+  const logFile = openSync(log, "w");
+  return new Promise((resolve, reject) => {
+    let concluded = false;
     let prazoEsgotado = false;
     let abortado = false;
-    let saiu = false;
-    let codigoDaSaida = null;
-    let aoSair = () => {};
-    let temporizador = null;
-    let filho;
+    let exited = false;
+    let exitCode = null;
+    let onExit = () => {};
+    let timer = null;
+    let child;
 
-    const concluir = (acao) => {
-      if (concluido) return;
-      concluido = true;
-      clearTimeout(temporizador);
-      sinal?.removeEventListener("abort", aoAbortar);
-      closeSync(arquivo);
-      acao();
+    const conclude = (action) => {
+      if (concluded) return;
+      concluded = true;
+      clearTimeout(timer);
+      sinal?.removeEventListener("abort", onAbort);
+      closeSync(logFile);
+      action();
     };
-    const resultado = (mortoConfirmado) => ({ codigo: codigoDaSaida, prazoEsgotado, abortado, mortoConfirmado });
-    let matando = false;
-    async function encerrar() {
-      if (saiu || matando) return;
-      matando = true;
-      let confirmado = false;
+    const result = (mortoConfirmado) => ({ codigo: exitCode, prazoEsgotado, abortado, mortoConfirmado });
+    let killing = false;
+    async function shutDown() {
+      if (exited || killing) return;
+      killing = true;
+      let confirmed = false;
       try {
-        confirmado = (await matar(filho)) === true;
+        confirmed = (await matar(child)) === true;
       } catch {
-        confirmado = false;
+        confirmed = false;
       }
-      if (confirmado && !saiu) {
-        // Árvore morta: o "exit" do git é questão de instantes; se não vier, não dá para garantir nada.
-        await new Promise((pronto) => {
-          aoSair = pronto;
-          setTimeout(pronto, prazoDeEncerramentoEmMs).unref();
+      if (confirmed && !exited) {
+        // Tree dead: git's "exit" is a matter of moments; if it does not come, nothing can be guaranteed.
+        await new Promise((ready) => {
+          onExit = ready;
+          setTimeout(ready, prazoDeEncerramentoEmMs).unref();
         });
       }
-      concluir(() => resolver(resultado(confirmado && saiu)));
+      conclude(() => resolve(result(confirmed && exited)));
     }
-    function aoAbortar() {
+    function onAbort() {
       abortado = true;
-      encerrar();
+      shutDown();
     }
 
     try {
-      writeSync(arquivo, `$ git ${argumentos.join(" ")}\n`);
-      filho = spawn("git", argumentos, {
+      writeSync(logFile, `$ git ${args.join(" ")}\n`);
+      child = spawn("git", args, {
         cwd,
         env: gitEnvironment({ comIdentidadeDoDono: true }),
-        detached: !EH_WINDOWS,
-        stdio: ["ignore", arquivo, arquivo],
+        detached: !IS_WINDOWS,
+        stdio: ["ignore", logFile, logFile],
         windowsHide: true,
       });
-    } catch (erro) {
-      concluir(() => rejeitar(erro));
+    } catch (error) {
+      conclude(() => reject(error));
       return;
     }
-    temporizador = setTimeout(() => {
+    timer = setTimeout(() => {
       prazoEsgotado = true;
-      encerrar();
+      shutDown();
     }, prazoEmMs);
-    sinal?.addEventListener("abort", aoAbortar, { once: true });
-    filho.on("error", (erro) => concluir(() => rejeitar(erro)));
-    filho.on("exit", (codigo) => {
-      saiu = true;
-      codigoDaSaida = codigo;
-      aoSair();
-      if (!matando) concluir(() => resolver(resultado(true)));
+    sinal?.addEventListener("abort", onAbort, { once: true });
+    child.on("error", (error) => conclude(() => reject(error)));
+    child.on("exit", (code) => {
+      exited = true;
+      exitCode = code;
+      onExit();
+      if (!killing) conclude(() => resolve(result(true)));
     });
   });
 }

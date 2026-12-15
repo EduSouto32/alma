@@ -1,12 +1,12 @@
-// Arquivos de segredo (.env, chaves, certificados): o CLAUDE.md proíbe que cheguem a um agente. Função pura.
+// Secret files (.env, keys, certificates): CLAUDE.md forbids them from reaching an agent. Pure function.
 
-const MODELOS_VERSIONADOS = /^\.env\.(example|sample|template)$/;
-const NOMES = /^(\.env(\..+)?|\.envrc|\.npmrc|\.pypirc|\.netrc|id_(rsa|dsa|ecdsa|ed25519))$/;
-const EXTENSOES = /\.(pem|key|pfx|p12|p8|jks|keystore)$/;
+const VERSIONED_TEMPLATES = /^\.env\.(example|sample|template)$/;
+const NAMES = /^(\.env(\..+)?|\.envrc|\.npmrc|\.pypirc|\.netrc|id_(rsa|dsa|ecdsa|ed25519))$/;
+const EXTENSIONS = /\.(pem|key|pfx|p12|p8|jks|keystore)$/;
 
-/** @param {string} caminhoNormal caminho com "/" */
-export function looksLikeSecretFile(caminhoNormal) {
-  const nome = caminhoNormal.replace(/\/$/, "").split("/").pop().toLowerCase();
-  if (MODELOS_VERSIONADOS.test(nome)) return false;
-  return NOMES.test(nome) || EXTENSOES.test(nome);
+/** @param {string} normalizedPath path with "/" */
+export function looksLikeSecretFile(normalizedPath) {
+  const name = normalizedPath.replace(/\/$/, "").split("/").pop().toLowerCase();
+  if (VERSIONED_TEMPLATES.test(name)) return false;
+  return NAMES.test(name) || EXTENSIONS.test(name);
 }

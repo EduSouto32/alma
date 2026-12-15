@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// node executor/call.mjs <gemini|opencode> --modo <leitura|implementacao|publico> --tarefa <arquivo> [--pasta <pasta>]
-// Faz uma chamada avulsa a uma IA, sem agente no meio. Saída: 0 PRONTO, 1 a IA falhou ou não terminou, 2 uso errado ou recusada antes de rodar.
+// node executor/call.mjs <gemini|opencode> --modo <leitura|implementacao|publico> --tarefa <file> [--pasta <folder>]
+// Makes a one-off call to an AI, with no agent in between. Exit: 0 PRONTO, 1 the AI failed or did not finish, 2 wrong usage or refused before running.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -10,50 +10,50 @@ import { CallError } from "./call/callError.mjs";
 import { responseText } from "./call/responseText.mjs";
 import { linkInterruption } from "./execution/linkInterruption.mjs";
 
-const USO = "Uso: node executor/call.mjs <gemini|opencode> --modo <leitura|implementacao|publico> --tarefa <arquivo> [--pasta <pasta>]";
+const USAGE = "Usage: node executor/call.mjs <gemini|opencode> --modo <leitura|implementacao|publico> --tarefa <file> [--pasta <folder>]";
 
-function recusar(mensagem) {
-  console.error(mensagem);
+function refuse(message) {
+  console.error(message);
   process.exitCode = 2;
 }
 
-async function principal() {
-  let argumentos;
+async function main() {
+  let args;
   try {
-    argumentos = parseArgs({ allowPositionals: true, options: { modo: { type: "string" }, pasta: { type: "string" }, tarefa: { type: "string" } } });
-  } catch (erro) {
-    return recusar(`${erro.message}\n${USO}`);
+    args = parseArgs({ allowPositionals: true, options: { modo: { type: "string" }, pasta: { type: "string" }, tarefa: { type: "string" } } });
+  } catch (error) {
+    return refuse(`${error.message}\n${USAGE}`);
   }
-  const [ia, ...sobra] = argumentos.positionals;
-  const { modo, pasta, tarefa: arquivoDaTarefa } = argumentos.values;
-  if (!ia || sobra.length > 0 || !arquivoDaTarefa) return recusar(USO);
+  const [ia, ...extra] = args.positionals;
+  const { modo, pasta, tarefa: taskFile } = args.values;
+  if (!ia || extra.length > 0 || !taskFile) return refuse(USAGE);
 
   let tarefa;
   try {
-    tarefa = await readFile(arquivoDaTarefa, "utf8");
-  } catch (erro) {
-    return recusar(`não deu para ler a tarefa: ${erro.message}`);
+    tarefa = await readFile(taskFile, "utf8");
+  } catch (error) {
+    return refuse(`could not read the task: ${error.message}`);
   }
 
-  const controle = new AbortController();
-  const desligar = linkInterruption(controle);
+  const controller = new AbortController();
+  const detach = linkInterruption(controller);
   try {
-    const resposta = await callAi({ ia, modo, pasta: pasta && path.resolve(pasta), tarefa, sinal: controle.signal });
-    console.log(responseText({ ...resposta, ia, modo }));
-    process.exitCode = resposta.status === "PRONTO" ? 0 : 1;
-  } catch (erro) {
-    if (erro instanceof CallError) return recusar(erro.message);
-    if (!(erro instanceof AdapterError)) {
-      console.error(`${erro.name}: ${erro.message}`);
+    const response = await callAi({ ia, modo, pasta: pasta && path.resolve(pasta), tarefa, sinal: controller.signal });
+    console.log(responseText({ ...response, ia, modo }));
+    process.exitCode = response.status === "PRONTO" ? 0 : 1;
+  } catch (error) {
+    if (error instanceof CallError) return refuse(error.message);
+    if (!(error instanceof AdapterError)) {
+      console.error(`${error.name}: ${error.message}`);
       process.exitCode = 1;
       return;
     }
-    const { message: pendente, registro = "sem registro", unrequestedFiles } = erro;
+    const { message: pendente, registro = "no record", unrequestedFiles } = error;
     console.log(responseText({ ia, modo, status: "BLOQUEADO", resumo: "", pendente, registro, arquivos: unrequestedFiles.join(", ") }));
     process.exitCode = 1;
   } finally {
-    desligar();
+    detach();
   }
 }
 
-await principal();
+await main();

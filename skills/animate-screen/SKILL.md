@@ -1,41 +1,41 @@
 ---
 name: animate-screen
-description: Define como uma interação de UI se move (menu que abre, modal, gaveta, notificação/toast, esqueleto de carregamento, troca de abas, gesto de arrastar, transição de página) e quando não animar. Use ao implementar transição de componente, abertura/fechamento de superfície ou troca de estado visual. Para auditar movimento que já existe, use review-motion.
+description: Defines how a UI interaction moves (menu opening, modal, drawer, notification/toast, loading skeleton, tab switch, drag gesture, page transition) and when not to animate. Use when implementing a component transition, opening or closing a surface, or changing a visual state. To audit existing motion, use review-motion.
 ---
 
-# Mover tela
+# Animate a screen
 
-O roteiro para animar UMA interação. A estrutura do código é da `frontend-feature`, o desenho da `design-screen`, a revisão da tela da `review-screen` e a auditoria do movimento que já existe da `review-motion`.
+The playbook for animating ONE interaction. Code structure comes from `frontend-feature`, the design from `design-screen`, the screen review from `review-screen`, and the audit of existing motion from `review-motion`.
 
-## 1. Movimento com função
+## 1. Motion with a function
 
-Toda animação responde a uma pergunta: o que ela comunica? De onde veio, para onde foi, o que mudou, o que está carregando. Movimento sem função não entra.
+Every animation answers a question: what does it communicate? Where it came from, where it went, what changed, what is loading. Motion without a function stays out.
 
-A mesma superfície se comporta igual em todo o produto. Não anime dois elementos sem relação ao mesmo tempo: eles competem pela atenção e nenhum vence. Elementos da mesma relação espacial se movem juntos (§5).
+The same surface behaves the same way across the product. Do not animate two unrelated elements at the same time: they compete for attention and neither wins. Elements with the same spatial relationship move together (§5).
 
-## 2. Escala de tokens de movimento
+## 2. Motion token scale
 
-Os valores são de **exemplo**. Se o projeto já tem tokens de movimento, valem os do projeto; reuse, não duplique.
+The values are **examples**. If the project already has motion tokens, those apply; reuse them, do not duplicate.
 
-| nome | valor | uso |
+| name | value | use |
 |---|---|---|
-| `--mov-duracao-micro` | 80ms | atraso de intenção (tooltip), desmarcar, fade sob movimento reduzido |
-| `--mov-duracao-rapida` | 150ms | fechar menu/modal/notificação, hover, troca de texto/ícone, tooltip aparecer |
-| `--mov-duracao-base` | 250ms | abrir menu/modal, fechar gaveta, abas, acordeão, transição de página, revelar texto |
-| `--mov-duracao-lenta` | 400ms | abrir gaveta, notificação entrar, revelar o conteúdo do esqueleto |
-| `--mov-duracao-enfase` | 500ms | momento de destaque (sucesso, selo, número de evento) |
-| `--mov-stagger` | 40ms | atraso por item em cascata |
-| `--mov-ease-suave` | cubic-bezier(0.22, 1, 0.36, 1) | abrir superfícies, gaveta nos dois sentidos, deslize, hover |
-| `--mov-ease-padrao` | ease-in-out | fechar menu/modal, troca de ícone/texto, revelar |
+| `--mov-duracao-micro` | 80ms | intent delay (tooltip), uncheck, fade under reduced motion |
+| `--mov-duracao-rapida` | 150ms | closing menu/modal/notification, hover, text/icon swap, tooltip appearing |
+| `--mov-duracao-base` | 250ms | opening menu/modal, closing drawer, tabs, accordion, page transition, text reveal |
+| `--mov-duracao-lenta` | 400ms | opening drawer, notification entering, revealing skeleton content |
+| `--mov-duracao-enfase` | 500ms | emphasis moment (success, badge, event number) |
+| `--mov-stagger` | 40ms | per-item delay in a cascade |
+| `--mov-ease-suave` | cubic-bezier(0.22, 1, 0.36, 1) | opening surfaces, drawer in both directions, slide, hover |
+| `--mov-ease-padrao` | ease-in-out | closing menu/modal, icon/text swap, reveal |
 | `--mov-ease-saida` | ease-out | tooltip |
-| `--mov-ease-mola` | cubic-bezier(0.34, 1.36, 0.64, 1) | pouso com overshoot: selo, número de evento, polegar do alternar |
-| `--mov-distancia-curta` | 4px | texto, dígito, tooltip, selo, shake |
-| `--mov-distancia-base` | 8px | número de evento, saída da notificação |
-| `--mov-distancia-media` | 12px | transição de página, entrada da notificação, revelar texto |
-| `--mov-escala-abertura` | 0.96 | escala inicial de menu, modal e bloco de resultado |
-| `--mov-blur` | 2px | blur de troca (texto, ícone, esqueleto, notificação) |
+| `--mov-ease-mola` | cubic-bezier(0.34, 1.36, 0.64, 1) | landing with overshoot: badge, event number, toggle thumb |
+| `--mov-distancia-curta` | 4px | text, digit, tooltip, badge, shake |
+| `--mov-distancia-base` | 8px | event number, notification exit |
+| `--mov-distancia-media` | 12px | page transition, notification entry, text reveal |
+| `--mov-escala-abertura` | 0.96 | initial scale of menu, modal and result block |
+| `--mov-blur` | 2px | swap blur (text, icon, skeleton, notification) |
 
-As referências usam também as cores abaixo, só para o trecho funcionar sozinho: troque pelas do projeto. O bloco inteiro, com a classe de apoio que o esqueleto e o número usam:
+The references also use the colors below, only so the snippet works on its own: replace them with the project's. The full block, with the helper class the skeleton and number use:
 
 ```css
 :root {
@@ -77,107 +77,107 @@ As referências usam também as cores abaixo, só para o trecho funcionar sozinh
 }
 ```
 
-## 3. Regras de tempo
+## 3. Timing rules
 
-O valor certo não é o mais próximo de um número; é o que combina com **o que o movimento faz**.
+The right value is not the one nearest a number; it is the one that fits **what the motion does**.
 
-- **Abrir devagar, fechar rápido.** A abertura explica; o fechamento livra o caminho. Menu e modal: `--mov-duracao-base` e `--mov-duracao-rapida`. Gaveta: `--mov-duracao-lenta` e `--mov-duracao-base`. Notificação: `--mov-duracao-lenta` e `--mov-duracao-rapida`.
-- **Simétricos não se partem.** Um movimento reversível só usa a mesma duração e a mesma curva nos dois sentidos: transição de página, abas e acordeão em `--mov-duracao-base`; troca de ícone, troca de texto e alternar em `--mov-duracao-rapida`.
-- **Overshoot só no pouso.** `--mov-ease-mola` é para o que chega e assenta: selo, número de evento, polegar do alternar. Nunca ao fechar ou sumir: balança e parece brinquedo.
-- **Hover: entrada direta, saída macia.** Entra em `--mov-duracao-rapida`; sai em `--mov-duracao-base`, para assentar em vez de cortar. Os dois sentidos usam `--mov-ease-suave`, nunca mola. A duração que vale é a do estado de chegada:
+- **Open slowly, close fast.** Opening explains; closing clears the way. Menu and modal: `--mov-duracao-base` and `--mov-duracao-rapida`. Drawer: `--mov-duracao-lenta` and `--mov-duracao-base`. Notification: `--mov-duracao-lenta` and `--mov-duracao-rapida`.
+- **Symmetric motions stay symmetric.** A reversible motion uses the same duration and curve in both directions: page transition, tabs and accordion in `--mov-duracao-base`; icon swap, text swap and toggle in `--mov-duracao-rapida`.
+- **Overshoot only on landing.** `--mov-ease-mola` is for what arrives and settles: badge, event number, toggle thumb. Never when closing or disappearing: it wobbles and looks like a toy.
+- **Hover: direct in, soft out.** Enter in `--mov-duracao-rapida`; leave in `--mov-duracao-base`, so it settles instead of cutting. Both directions use `--mov-ease-suave`, never a spring. The duration that applies is the one of the arriving state:
 
 ```css
 .cartao { transition: background-color var(--mov-duracao-base) var(--mov-ease-suave); }
 .cartao:hover { background-color: var(--cor-superficie); transition-duration: var(--mov-duracao-rapida); }
 ```
 
-- **Stagger contido.** `--mov-stagger` por item, com o total (atraso × itens) abaixo de ~300ms, senão o último parece atrasado. Em lista longa, limite quantos itens escalonam.
-- **Atraso só com motivo.** Filtra o gatilho acidental (`--mov-duracao-micro` no tooltip) ou encadeia dois momentos. Se parece lento, encurte a duração. Nunca atrase fechar nem a saída do hover.
-- **Distância segue a frequência.** Quanto mais frequente o movimento, menor a distância. Acima de ~40px, só gaveta e painel.
+- **Contained stagger.** `--mov-stagger` per item, with the total (delay × items) under ~300ms, or the last one looks late. In long lists, limit how many items stagger.
+- **Delay only with a reason.** Filter an accidental trigger (`--mov-duracao-micro` on tooltip) or chain two moments. If it feels slow, shorten the duration. Never delay closing or the hover exit.
+- **Distance follows frequency.** The more often a motion happens, the shorter its distance. Above ~40px, only drawers and panels.
 
-## 4. Molas, gesto e interrupção
+## 4. Springs, gestures and interruption
 
-O que a pessoa agarra, arrasta ou arremessa (gaveta, sheet, puxar para atualizar, swipe) se comporta como física: tem inércia, é interrompível e responde à velocidade do dedo. Aí duração e curva fixas dão lugar a uma mola de verdade, em JS.
+What the person grabs, drags or flicks (drawer, sheet, pull to refresh, swipe) behaves like physics: it has inertia, can be interrupted, and responds to finger speed. Here, fixed duration and curve give way to a real spring, in JS.
 
-- **Enquanto arrasta, 1:1.** `transform` igual ao delta do ponteiro, com `transition: none`: easing durante o arrasto faz parecer que a tela resiste.
-- **Ao soltar, decida pela velocidade e pela distância.** O arremesso manda, no sentido em que foi; sem arremesso, manda quanto já andou.
-- **A mola parte do valor e da velocidade atuais.** Use a mola da biblioteca de animação do projeto, com *response* (tempo até assentar) de cerca de 0,32s e *damping* 1, sem quique; abaixo de 1 só quando houve arremesso. `--mov-ease-mola` e `linear()` só desenham uma mola: interrompidos, recomeçam com velocidade zero.
-- **Interrompível.** Tocou em pleno voo, a superfície volta a seguir o dedo, do ponto onde está. A transição de CSS já parte do valor computado; em JS, leia `getComputedStyle` antes de cancelar a animação.
-- **Com alternativa sem arrasto.** Todo gesto tem um botão ou uma tecla que faz o mesmo (WCAG 2.5.7).
+- **While dragging, 1:1.** `transform` equal to the pointer delta, with `transition: none`: easing during the drag makes the screen feel like it resists.
+- **On release, decide by speed and distance.** A flick decides, in the direction it went; without a flick, the distance already travelled decides.
+- **The spring starts from the current value and velocity.** Use the spring from the project's animation library, with *response* (time to settle) of about 0.32s and *damping* 1, no bounce; below 1 only when there was a flick. `--mov-ease-mola` and `linear()` only approximate a spring: interrupted, they restart at zero velocity.
+- **Interruptible.** Touched mid-flight, the surface follows the finger again from where it is. A CSS transition already starts from the computed value; in JS, read `getComputedStyle` before cancelling the animation.
+- **With a non-drag alternative.** Every gesture has a button or key that does the same (WCAG 2.5.7).
 
 ```js
 const VELOCIDADE_DE_ARREMESSO = 0.5; // px/ms
-const PROGRESSO_QUE_CONCLUI = 0.35;  // fração da distância total
+const PROGRESSO_QUE_CONCLUI = 0.35;  // fraction of the total distance
 
-/** velocidade > 0 vai no sentido de concluir; < 0, no de voltar. */
+/** velocity > 0 goes toward completing; < 0, toward reverting. */
 function concluiGesto({ velocidade, progresso }) {
   if (Math.abs(velocidade) >= VELOCIDADE_DE_ARREMESSO) return velocidade > 0;
   return progresso >= PROGRESSO_QUE_CONCLUI;
 }
 ```
 
-## 5. Coreografia
+## 5. Choreography
 
-A direção do movimento conta de onde vim e para onde fui. Três relações:
+The direction of motion tells where something came from and where it went. Three relationships:
 
-- **Eixo compartilhado.** Estados irmãos entram e saem pelo mesmo eixo, em lados opostos e distância curta: X para irmãos laterais e passos, Y para fluxo vertical, Z (escala pequena e fade) para resumo → detalhe. É o modelo da transição de página.
-- **Elemento que vira a superfície.** A linha ou o card cresce e se torna o detalhe. Use a View Transitions API, com o mesmo `view-transition-name` nos dois estados, ou FLIP. Sem elemento compartilhado, não é este caso.
-- **Fade.** Estados sem relação espacial só trocam de opacidade. Deslizar conteúdo sem relação mente sobre a direção.
+- **Shared axis.** Sibling states enter and leave along the same axis, from opposite sides, with a short distance: X for lateral siblings and steps, Y for vertical flow, Z (small scale and fade) for summary → detail. This is the page-transition model.
+- **Element that becomes the surface.** The row or card grows and becomes the detail. Use the View Transitions API, with the same `view-transition-name` in both states, or FLIP. Without a shared element, this is not the case.
+- **Fade.** States with no spatial relationship only change opacity. Sliding unrelated content lies about direction.
 
-**FLIP** move um elemento entre dois lugares do layout (reordenar lista, grade → lista) sem animar `width`, `height`, `top` ou `left`, que refluem a página: meça a posição antiga, aplique o layout novo, meça de novo, devolva o elemento ao lugar antigo com `transform` e transicione o `transform` até zero.
+**FLIP** moves an element between two places in the layout (reordering a list, grid → list) without animating `width`, `height`, `top` or `left`, which reflow the page: measure the old position, apply the new layout, measure again, put the element back at the old place with `transform`, and transition `transform` to zero.
 
-**Intensidade por superfície.** Uso frequente é produtivo: `--mov-duracao-rapida` ou `--mov-duracao-base`, sem overshoot nem cascata. Momento raro (sucesso, primeira vez) pode ser expressivo: `--mov-duracao-enfase`, cascata. Se tudo é destaque, nada é.
+**Intensity per surface.** Frequent use is productive: `--mov-duracao-rapida` or `--mov-duracao-base`, with no overshoot or cascade. A rare moment (success, first time) can be expressive: `--mov-duracao-enfase`, cascade. If everything is emphasis, nothing is.
 
-## 6. Acessibilidade de movimento
+## 6. Motion accessibility
 
-- **`prefers-reduced-motion: reduce` troca o movimento, não só acelera.** Deslize, escala, blur e mola viram fade curto (até `--mov-duracao-rapida`) ou troca na hora. O deslocamento que é o próprio estado, como o polegar do alternar, fica, curto e sem mola. Vale no JS também (`matchMedia`).
-- **A regra de movimento reduzido precisa vencer.** `@media` não soma especificidade: o seletor dela repete o atributo do estado que anula (`.x[data-estado]`, não `.x`). Confira com a preferência ligada, em cada estado.
-- **O que se move sozinho por mais de 5s** (carrossel, marquee, feed) tem controle visível de pausar, mesmo para quem não pediu menos movimento (WCAG 2.2.2).
-- **Nunca só o movimento informa.** Pareie com foco, texto ou `aria-live`.
-- **Nunca bloqueie a entrada.** A superfície nova aceita foco e clique assim que aparece, não no último quadro. Única exceção: o clique na região capturada por uma View Transition, que o navegador segura até o fim (referência 17).
-- **Sem piscar:** nada acima de 3 flashes por segundo (WCAG 2.3.1).
+- **`prefers-reduced-motion: reduce` replaces the motion, it does not just speed it up.** Slide, scale, blur and spring become a short fade (up to `--mov-duracao-rapida`) or an instant swap. A displacement that is the state itself, like the toggle thumb, stays, short and without a spring. Apply this in JS too (`matchMedia`).
+- **The reduced-motion rule must win.** `@media` adds no specificity: its selector repeats the state attribute it overrides (`.x[data-estado]`, not `.x`). Check with the preference on, in each state.
+- **Anything that moves on its own for more than 5s** (carousel, marquee, feed) has a visible pause control, even for people who did not ask for less motion (WCAG 2.2.2).
+- **Motion never carries information alone.** Pair it with focus, text or `aria-live`.
+- **Never block input.** The new surface accepts focus and clicks as soon as it appears, not on the last frame. Only exception: a click on the region captured by a View Transition, which the browser holds until the end (reference 17).
+- **No flashing:** nothing above 3 flashes per second (WCAG 2.3.1).
 
-## 7. Qual transição usar
+## 7. Which transition to use
 
-| elemento/verbo | referência | arquivo |
+| element/verb | reference | file |
 |---|---|---|
-| trigger + superfície que cresce dele | menu suspenso | references/01-dropdown-menu.md |
-| superfície centralizada, sem âncora | modal | references/02-modal.md |
-| superfície que desliza de uma borda | gaveta | references/03-drawer.md |
-| aviso temporário que entra e sai sozinho | notificação (toast) | references/04-notification.md |
-| conteúdo carregando | esqueleto | references/05-skeleton.md |
-| troca de aba/segmento | abas | references/06-tabs.md |
-| ação concluída (pago, enviado, salvo) | sucesso | references/07-success.md |
-| controle ligado/desligado persistente | alternar | references/08-toggle.md |
-| rótulo curto de um controle sem texto | tooltip | references/09-tooltip.md |
-| seção que abre/fecha no lugar | acordeão | references/10-accordion.md |
-| valor numérico que atualiza | número | references/11-number.md |
-| contador/indicador sobre um ícone | selo de notificação | references/12-notification-badge.md |
-| seleção múltipla marcável | checkbox | references/13-checkbox.md |
-| mesmo slot troca de ícone | troca de ícone | references/14-icon-swap.md |
-| texto de um controle muda no lugar | troca de texto | references/15-text-swap.md |
-| campo inválido ao sair ou submeter | erro de campo | references/16-field-error.md |
-| lista↔detalhe, passo 1↔2 | transição de página | references/17-page-transition.md |
-| bloco de texto entra em cascata | revelar texto | references/18-reveal-text.md |
+| trigger + surface that grows from it | dropdown menu | references/01-dropdown-menu.md |
+| centered surface, no anchor | modal | references/02-modal.md |
+| surface that slides from an edge | drawer | references/03-drawer.md |
+| temporary notice that enters and leaves by itself | notification (toast) | references/04-notification.md |
+| content loading | skeleton | references/05-skeleton.md |
+| tab/segment switch | tabs | references/06-tabs.md |
+| completed action (paid, sent, saved) | success | references/07-success.md |
+| persistent on/off control | toggle | references/08-toggle.md |
+| short label for a control without text | tooltip | references/09-tooltip.md |
+| section that opens/closes in place | accordion | references/10-accordion.md |
+| numeric value that updates | number | references/11-number.md |
+| counter/indicator over an icon | notification badge | references/12-notification-badge.md |
+| multiple selection that can be checked | checkbox | references/13-checkbox.md |
+| same slot swaps its icon | icon swap | references/14-icon-swap.md |
+| a control's text changes in place | text swap | references/15-text-swap.md |
+| invalid field on blur or submit | field error | references/16-field-error.md |
+| list ↔ detail, step 1 ↔ 2 | page transition | references/17-page-transition.md |
+| text block enters in a cascade | text reveal | references/18-reveal-text.md |
 
-Cada referência traz quando usar, gatilhos, como (com os tokens), o que não fazer e acessibilidade. Abra só a que o caso pede. Uma transição que não está aqui entra como novo arquivo em `references/`, no mesmo formato.
+Each reference covers when to use it, triggers, how (with the tokens), what not to do, and accessibility. Open only the one the case needs. A transition not listed here is added as a new file in `references/`, in the same format.
 
-## 8. Formato de saída
+## 8. Output format
 
-1. Instale os tokens uma vez no estilo global do projeto, ou reuse os que já existem.
-2. Aplique a transição com os gatilhos `data-*`/`aria-*` da referência, sem inventar outra convenção.
-3. Defina o estado inicial antes de animar, para não haver salto de layout nem animação no primeiro render.
-4. Inclua sempre o bloco de movimento reduzido (§6).
-5. No JS, siga `transitionend`/`animationend` ou leia a duração do token com `getComputedStyle`; nunca repita o número.
-6. Diff pequeno; não renomeie variáveis que já existem.
+1. Install the tokens once in the project's global styles, or reuse the ones that already exist.
+2. Apply the transition with the `data-*`/`aria-*` triggers from the reference, without inventing another convention.
+3. Set the initial state before animating, so there is no layout jump and no animation on first render.
+4. Always include the reduced-motion block (§6).
+5. In JS, follow `transitionend`/`animationend`, or read the duration from the token with `getComputedStyle`; never repeat the number.
+6. Keep the diff small; do not rename existing variables.
 
-## 9. Quando NÃO animar
+## 9. When NOT to animate
 
-- Resposta a clique que precisa ser instantânea.
-- Dado que se atualiza mais de uma vez por segundo.
-- Primeira renderização.
-- O que é só decorativo.
+- A click response that must be instant.
+- Data that updates more than once per second.
+- First render.
+- Anything purely decorative.
 
-## 10. Pronto quando
+## 10. Done when
 
-O movimento tem função, segue as regras de tempo, usa os tokens, não dá salto de layout, é interrompível quando é de gesto, e foi visto rodando: abrir, fechar, o estado de erro, só com o teclado e com `prefers-reduced-motion` ligado.
+The motion has a function, follows the timing rules, uses the tokens, causes no layout jump, is interruptible when it is a gesture, and was seen running: open, close, the error state, keyboard only, and with `prefers-reduced-motion` on.

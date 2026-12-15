@@ -1,12 +1,12 @@
-# Sucesso: confirmação de ação concluída
+# Success: confirming a completed action
 
-## Quando usar
+## When to use
 
-Quando uma ação terminou e merece um instante curto de confirmação: pagamento processado, arquivo enviado, alteração salva. É a transição de "processando" para "pronto", não uma celebração que fica na tela. Terminado o momento, a tela volta ao repouso e o resultado permanece legível — o texto e o estado dizem "concluído"; a animação só reforça a mudança. Se a ação é trivial e o retorno já fica visível (um campo que aparece, uma linha que some), não adicione check animado por cima.
+When an action has finished and deserves a short moment of confirmation: payment processed, file sent, change saved. It is the transition from "processing" to "done", not a celebration that stays on screen. Once the moment passes, the screen returns to rest and the result stays readable — the text and the state say "done"; the animation only reinforces the change. If the action is trivial and the feedback is already visible (a field appears, a row disappears), do not add an animated check on top.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-Um contêiner com `data-estado="processando|sucesso|erro"` concentra a máquina de estados; o CSS reage ao atributo, não a classes avulsas. O texto do resultado vai num elemento com `role="status"` e `aria-live="polite"`, para que a mudança seja anunciada sem interromper. O SVG tem um traço para cada resultado, o check e o X, e só o do estado atual aparece; `pathLength` normaliza o comprimento para 100 por risco (o X tem dois, daí 200), então `stroke-dasharray` e `stroke-dashoffset` valem 100 em qualquer desenho. O ícone, com posição relativa, hospeda o anel de destaque opcional; numa tela que já abre em `sucesso`, renderize sem o anel.
+A container with `data-estado="processando|sucesso|erro"` (processing|success|error) holds the state machine; CSS reacts to the attribute, not to loose classes. The result text goes in an element with `role="status"` and `aria-live="polite"`, so the change is announced without interrupting. The SVG has one stroke per result, the check and the X, and only the current state's one shows; `pathLength` normalizes the length to 100 per stroke (the X has two, hence 200), so `stroke-dasharray` and `stroke-dashoffset` work as 100 in any drawing. The icon, with relative positioning, hosts the optional highlight ring; on a screen that already opens in `sucesso`, render it without the ring.
 
 ```html
 <div class="resultado" data-estado="processando">
@@ -21,9 +21,9 @@ Um contêiner com `data-estado="processando|sucesso|erro"` concentra a máquina 
 </div>
 ```
 
-## Como (com os tokens)
+## How (with the tokens)
 
-A entrada do bloco é um fade mais uma leve escala: `opacity` de 0 a 1 e `transform: scale(var(--mov-escala-abertura))` a `1`, com `--mov-ease-suave` em `--mov-duracao-base`. O traço se desenha junto, com `stroke-dashoffset` de `100` a `0` em `--mov-duracao-enfase` (ou `--mov-duracao-base` em telas mais contidas), mesma curva suave. O anel de destaque, só no sucesso, parte do tamanho do ícone, cresce e some uma única vez, sem quique. O texto troca de "processando" para o resultado no instante em que o estado muda, não ao fim da animação, para o leitor de tela não esperar.
+The block enters with a fade plus a light scale: `opacity` from 0 to 1 and `transform: scale(var(--mov-escala-abertura))` to `1`, with `--mov-ease-suave` over `--mov-duracao-base`. The stroke draws along with it, with `stroke-dashoffset` from `100` to `0` over `--mov-duracao-enfase` (or `--mov-duracao-base` on more restrained screens), same soft curve. The highlight ring, success only, starts at the icon's size, grows and fades once, without bounce. The text changes from "processing" to the result at the moment the state changes, not at the end of the animation, so the screen reader does not wait.
 
 ```css
 .resultado { transition: opacity var(--mov-duracao-base) var(--mov-ease-suave),
@@ -66,17 +66,17 @@ A entrada do bloco é um fade mais uma leve escala: `opacity` de 0 a 1 e `transf
 }
 ```
 
-## Não faça
+## Don't
 
-- Confete, explosão de partículas ou fogos em toda ação concluída; em ação pequena isso vira ruído.
-- Repetir a animação a cada re-render ou a cada mudança de estado não relacionada; dispare só na transição real para `sucesso`/`erro`.
-- Bloquear a tela ou desabilitar a interface enquanto o check se desenha; o momento é decorativo e não deve segurar o usuário.
-- Bounce ou quique decorativo no check; confirmação séria, não brinquedo.
-- Deixar o estado `sucesso` piscando em loop; ele repousa no resultado até o próximo estado.
+- Confetti, particle bursts or fireworks on every completed action; on a small action this is noise.
+- Replay the animation on every re-render or on unrelated state changes; trigger only on the real transition to `sucesso`/`erro`.
+- Block the screen or disable the interface while the check draws; the moment is decorative and must not hold the person.
+- Bounce or decorative wobble on the check; confirmation is serious, not a toy.
+- Leave the `sucesso` state blinking in a loop; it rests on the result until the next state.
 
-## Acessibilidade
+## Accessibility
 
-Anuncie o resultado pela região `role="status"` com `aria-live="polite"`, sem roubar o foco de onde o usuário está. Não use só a cor (verde/vermelho) para comunicar: o texto carrega o resultado. Sob `prefers-reduced-motion: reduce`, o check aparece estático, sem traço animado e sem anel, sem movimento nenhum; a confirmação continua clara pelo texto e pelo ícone já desenhado.
+Announce the result through the `role="status"` region with `aria-live="polite"`, without stealing focus from where the person is. Do not rely on color alone (green/red) to communicate: the text carries the result. Under `prefers-reduced-motion: reduce`, the check appears static, with no animated stroke and no ring, no motion at all; the confirmation stays clear through the text and the icon already drawn.
 
 ```css
 @media (prefers-reduced-motion: reduce) {

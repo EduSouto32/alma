@@ -1,46 +1,46 @@
 ---
 name: frontend-feature
-description: Cria ou altera uma funcionalidade de frontend (tela, seção, formulário, lista) na organização por feature. Use ao criar uma tela nova, ligar uma tela a um endpoint, ou quebrar um componente grande em partes.
+description: Creates or changes a front-end feature (screen, section, form, list) in the feature-based organization. Use when creating a new screen, connecting a screen to an endpoint, or splitting a large component into parts.
 ---
 
-# Feature de frontend
+# Front-end feature
 
-As regras estão no `CLAUDE.md` global, em "Frontend: pastas e componentização". Esta skill é o roteiro.
+The rules are in the global `CLAUDE.md`, under "Frontend: folders and componentization". This skill is the checklist.
 
-## 1. Antes de escrever
+## 1. Before writing
 
-- Abra a feature mais recente do projeto e use-a como molde: cliente HTTP, padrão de hook, primitivos de `components/ui`, tokens, como os testes montam a tela. Onde o projeto diverge desta skill, vale o projeto.
-- Liste os primitivos de UI e os tokens que já existem. Componente novo em `components/ui` só se não houver um que sirva e se for usado por mais de uma feature.
-- Escreva os estados da tela antes do código: carregando, vazio, erro, sucesso, e o que muda com permissão ou tela estreita.
+- Open the project's most recent feature and use it as the model: HTTP client, hook pattern, `components/ui` primitives, tokens, how tests build the screen. Where the project diverges from this skill, the project wins.
+- List the UI primitives and tokens that already exist. A new component goes in `components/ui` only if none fits and it is used by more than one feature.
+- Write the screen's states before the code: loading, empty, error, success, and what changes with permissions or on a narrow screen.
 
-## 2. A ordem de construção
+## 2. Build order
 
-1. **`types.ts`**: o formato que a API devolve e o que a tela usa.
-2. **`api/`**: uma função tipada por endpoint, usando o cliente HTTP do projeto.
-3. **Funções puras** (`<regra>.ts`): textos, formatação, ordenação, cálculos, cada uma com teste.
-4. **`hooks/`**: busca, estado e efeitos, um hook por arquivo (`use<Algo>`).
-5. **`components/`**: um componente por arquivo, só com props e JSX. Uma tela (`TelaDe<Algo>`) compõe e orquestra; seções e linhas só exibem.
-6. **Rota**: o arquivo em `app/`, ou a página do roteador, só renderiza a tela.
+1. **`types.ts`**: the shape the API returns and the screen uses.
+2. **`api/`**: one typed function per endpoint, using the project's HTTP client.
+3. **Pure functions** (`<regra>.ts`): texts, formatting, sorting, calculations, each with a test.
+4. **`hooks/`**: fetching, state and effects, one hook per file (`use<Thing>`).
+5. **`components/`**: one component per file, with props and JSX only. A screen (`TelaDe<Algo>`) composes and orchestrates; sections and rows only display.
+6. **Route**: the file in `app/`, or the router page, only renders the screen.
 
-Nenhuma importação do interior de outra feature. Se duas features precisam da mesma coisa, ela sobe (ver o `CLAUDE.md`).
+No import from another feature's internals. If two features need the same thing, it moves up (see `CLAUDE.md`).
 
-## 3. Cada estado, de verdade
+## 3. Each state, for real
 
-- **Carregando:** um esqueleto no formato do conteúdo, sem pulo de layout quando os dados chegam.
-- **Vazio:** diz por que está vazio e qual é o próximo passo.
-- **Erro:** diz o que aconteceu e o que fazer, com como tentar de novo. Nunca um erro cru da API.
-- **Sucesso:** o conteúdo. Ações com retorno visível em menos de 100 ms (estado de envio, botão desabilitado).
+- **Loading:** a skeleton in the shape of the content, with no layout jump when the data arrives.
+- **Empty:** says why it is empty and what the next step is.
+- **Error:** says what happened and what to do, including how to retry. Never a raw API error.
+- **Success:** the content. Actions with visible feedback in under 100 ms (sending state, disabled button).
 
-## 4. Acessibilidade e tela estreita
+## 4. Accessibility and narrow screens
 
-Tudo funciona no teclado, o foco é visível, todo campo e todo ícone-botão tem rótulo. Sem rolagem horizontal em 390 px.
+Everything works with the keyboard, focus is visible, and every field and icon button has a label. No horizontal scrolling at 390 px.
 
-## 5. Testes
+## 5. Tests
 
-Em `__tests__/`, espelhando o caminho do arquivo testado: as funções puras, cada hook (sucesso, erro, vazio) e cada componente com regra visível (o que aparece em cada estado, o que acontece no clique). Dados e montadores de teste ficam ali também.
+In `__tests__/`, mirroring the path of the tested file: the pure functions, each hook (success, error, empty) and each component with visible rules (what appears in each state, what happens on click). Test data and builders live there too.
 
-## 6. Pronto quando
+## 6. Done when
 
-- Typecheck, lint e testes do projeto rodaram agora e a saída foi lida.
-- A tela foi vista rodando nos quatro estados, larga e estreita, sem erro novo no console.
-- Para a qualidade visual, use a skill `review-screen`.
+- The project's typecheck, lint and tests ran now, and the output was read.
+- The screen was seen running in the four states, wide and narrow, with no new console errors.
+- For visual quality, use the `review-screen` skill.

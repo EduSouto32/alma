@@ -3,18 +3,18 @@ import { test } from "node:test";
 import { ExecutionError } from "./executionError.mjs";
 import { planReconciliation } from "./reconcileWithIntegration.mjs";
 
-const partes = (...pares) => pares.map(([id, estado]) => ({ id, estado }));
+const parts = (...pairs) => pairs.map(([id, estado]) => ({ id, estado }));
 
-test("parte juntada e não pronta vira pronta; rodando sem junção vira falhou; o resto fica", () => {
-  const mudancas = planReconciliation(
-    partes(["a", "falhou"], ["b", "rodando"], ["c", "aguardando-revisao"], ["d", "pendente"], ["e", "pronta"], ["f", "rodando"]),
+test("a merged part that is not ready becomes ready; running without a merge becomes failed; the rest stays", () => {
+  const changes = planReconciliation(
+    parts(["a", "falhou"], ["b", "rodando"], ["c", "aguardando-revisao"], ["d", "pendente"], ["e", "pronta"], ["f", "rodando"]),
     new Set(["a", "c", "e", "f"]),
   );
-  assert.deepEqual([...mudancas], [["a", "pronta"], ["b", "falhou"], ["c", "pronta"], ["f", "pronta"]]);
+  assert.deepEqual([...changes], [["a", "pronta"], ["b", "falhou"], ["c", "pronta"], ["f", "pronta"]]);
 });
 
-test("parte pendente ou bloqueada com junção é registro inconsistente", () => {
+test("a pending or blocked part with a merge is an inconsistent record", () => {
   for (const estado of ["pendente", "bloqueada"]) {
-    assert.throws(() => planReconciliation(partes(["a", estado]), new Set(["a"])), (erro) => erro instanceof ExecutionError && /inconsistente/.test(erro.message));
+    assert.throws(() => planReconciliation(parts(["a", estado]), new Set(["a"])), (error) => error instanceof ExecutionError && /inconsistent/.test(error.message));
   }
 });

@@ -1,30 +1,30 @@
-// Compara o `git status --porcelain=v1 -z` de antes e depois de uma execução em leitura e devolve os caminhos que mudaram. Função pura.
-// Renomeação e cópia ("R  novo\0antigo\0") contam os dois lados.
-// Limite: arquivo já modificado antes e modificado de novo mantém a mesma linha de status e não aparece.
+// Compares the `git status --porcelain=v1 -z` from before and after a read-mode run and returns the paths that changed. Pure function.
+// Rename and copy ("R  new\0old") count both sides.
+// Limit: a file already modified before and modified again keeps the same status line and does not appear.
 
 /** @returns {{ chave: string, caminhos: string[] }[]} */
-function lerEntradas(texto) {
-  const campos = texto.split("\0");
-  const entradas = [];
-  for (let i = 0; i < campos.length; i++) {
-    const campo = campos[i];
-    if (campo === "") continue;
-    const caminhos = [campo.slice(3)];
-    if (/[RC]/.test(campo.slice(0, 2)) && campos[i + 1]) caminhos.push(campos[++i]);
-    entradas.push({ chave: `${campo.slice(0, 2)}\0${caminhos.join("\0")}`, caminhos });
+function readEntries(text) {
+  const fields = text.split("\0");
+  const entries = [];
+  for (let i = 0; i < fields.length; i++) {
+    const field = fields[i];
+    if (field === "") continue;
+    const caminhos = [field.slice(3)];
+    if (/[RC]/.test(field.slice(0, 2)) && fields[i + 1]) caminhos.push(fields[++i]);
+    entries.push({ chave: `${field.slice(0, 2)}\0${caminhos.join("\0")}`, caminhos });
   }
-  return entradas;
+  return entries;
 }
 
-/** @param {string} antes @param {string} depois @returns {string[]} caminhos, sem repetição, em ordem */
-export function unrequestedFiles(antes, depois) {
-  const entradasAntes = lerEntradas(antes);
-  const entradasDepois = lerEntradas(depois);
-  const chavesAntes = new Set(entradasAntes.map((e) => e.chave));
-  const chavesDepois = new Set(entradasDepois.map((e) => e.chave));
-  const mudadas = [
-    ...entradasDepois.filter((e) => !chavesAntes.has(e.chave)),
-    ...entradasAntes.filter((e) => !chavesDepois.has(e.chave)),
+/** @param {string} before @param {string} after @returns {string[]} paths, without repetition, in order */
+export function unrequestedFiles(before, after) {
+  const entriesBefore = readEntries(before);
+  const entriesAfter = readEntries(after);
+  const keysBefore = new Set(entriesBefore.map((e) => e.chave));
+  const keysAfter = new Set(entriesAfter.map((e) => e.chave));
+  const changed = [
+    ...entriesAfter.filter((e) => !keysBefore.has(e.chave)),
+    ...entriesBefore.filter((e) => !keysAfter.has(e.chave)),
   ];
-  return [...new Set(mudadas.flatMap((e) => e.caminhos))];
+  return [...new Set(changed.flatMap((e) => e.caminhos))];
 }

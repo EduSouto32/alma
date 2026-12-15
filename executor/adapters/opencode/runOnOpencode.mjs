@@ -1,6 +1,6 @@
-// Roda uma parte de leitura no OpenCode, no perfil privado salvo se outro for pedido: valida que o papel não escreve, isola XDG_CONFIG_HOME
-// numa pasta temporária vazia apagada no fim, limpa OPENCODE_* herdadas, roda sem shell com entrada fechada,
-// interpreta a resposta JSON e aponta o que mudou sem pedido.
+// Runs a read-mode part on OpenCode, in the private profile unless another is asked: checks that the role does not write, isolates XDG_CONFIG_HOME
+// in an empty temporary folder deleted at the end, clears inherited OPENCODE_* variables, runs without a shell with stdin closed,
+// reads the JSON response and points out what changed without being asked.
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -20,59 +20,59 @@ import { PRIVATE_PROFILE } from "./opencodeProfiles.mjs";
 import { READ_TIMEOUT_MS } from "../shared/timeouts.mjs";
 
 const COTA_GRATIS_ACABOU = "Free usage limit reached";
-// No Windows um antivírus ou indexador pode segurar a pasta por instantes: tenta de novo antes de desistir.
-const OPCOES_DA_REMOCAO = Object.freeze({ recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+// On Windows an antivirus or indexer may hold the folder for a moment: it tries again before giving up.
+const REMOVAL_OPTIONS = Object.freeze({ recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
 /**
- * @param {{ papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] }} parte
+ * @param {{ papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] }} part
  * @param {{
  *   pasta: string, registro: string, prazoEmMs?: number, comando?: string, sinal?: AbortSignal,
  *   executarProcesso?: typeof runProcess, readStatus?: (pasta: string) => Promise<string>,
  *   localizar?: typeof findOpencode, ambienteBase?: NodeJS.ProcessEnv,
  *   perfil?: import("./opencodeProfiles.mjs").PerfilDoOpencode,
- * }} opcoes pasta é onde o OpenCode lê; registro fica fora dela e guarda a saída inteira
+ * }} options pasta is where OpenCode reads; registro stays outside it and keeps the full output
  * @returns {Promise<{ modo: "leitura", status: string, resumo: string, pendente: string, registro: string, unrequestedFiles: string[] }>}
  * @throws {OpencodeWriteRoleError | OpencodeNotFoundError | import("../shared/adapterErrors.mjs").AdapterError}
  */
-export async function runOnOpencode(parte, {
+export async function runOnOpencode(part, {
   pasta, registro, prazoEmMs = READ_TIMEOUT_MS, comando, sinal,
   executarProcesso = runProcess, readStatus = readFolderStatus,
   localizar = findOpencode, ambienteBase = process.env, perfil = PRIVATE_PROFILE,
 }) {
-  const modo = roleMode(parte.papel);
-  if (modo !== "leitura") throw new OpencodeWriteRoleError(parte.papel);
+  const modo = roleMode(part.papel);
+  if (modo !== "leitura") throw new OpencodeWriteRoleError(part.papel);
   validateRecordOutsideFolder(registro, pasta, "opencode");
 
-  const argumentos = buildArguments({ prompt: buildOpencodePrompt(parte, perfil), perfil });
-  const executavel = comando ?? localizar();
-  if (!executavel) throw new OpencodeNotFoundError();
+  const args = buildArguments({ prompt: buildOpencodePrompt(part, perfil), perfil });
+  const executable = comando ?? localizar();
+  if (!executable) throw new OpencodeNotFoundError();
 
-  const statusAntes = await readStatus(pasta);
+  const statusBefore = await readStatus(pasta);
   const pastaDeConfig = await mkdtemp(path.join(tmpdir(), "soul-agents-opencode-config-"));
-  let saida;
-  const desistencia = new AbortController();
-  let fimDoStderr = "";
-  const aoLerStderr = (pedaco) => {
-    fimDoStderr += pedaco;
-    if (fimDoStderr.includes(COTA_GRATIS_ACABOU)) desistencia.abort();
-    fimDoStderr = fimDoStderr.slice(-COTA_GRATIS_ACABOU.length); // a mensagem pode chegar partida em dois pedaços
+  let output;
+  const giveUp = new AbortController();
+  let stderrTail = "";
+  const aoLerStderr = (chunk) => {
+    stderrTail += chunk;
+    if (stderrTail.includes(COTA_GRATIS_ACABOU)) giveUp.abort();
+    stderrTail = stderrTail.slice(-COTA_GRATIS_ACABOU.length); // the message can arrive split across two chunks
   };
   try {
-    const ambiente = buildEnvironment({ pasta, pastaDeConfig, ambienteBase, perfil });
-    saida = await executarProcesso({ comando: executavel, argumentos, cwd: pasta, prazoEmMs, registro, ambiente, aoLerStderr, sinal: sinal ? AbortSignal.any([sinal, desistencia.signal]) : desistencia.signal });
+    const environment = buildEnvironment({ pasta, pastaDeConfig, ambienteBase, perfil });
+    output = await executarProcesso({ comando: executable, argumentos: args, cwd: pasta, prazoEmMs, registro, ambiente: environment, aoLerStderr, sinal: sinal ? AbortSignal.any([sinal, giveUp.signal]) : giveUp.signal });
   } finally {
-    await rm(pastaDeConfig, OPCOES_DA_REMOCAO);
+    await rm(pastaDeConfig, REMOVAL_OPTIONS);
   }
 
-  // As permissões do OpenCode são só configuração (sem sandbox do sistema): o que mudou sem pedido vai no resultado e no erro.
-  const mudou = async () => unrequestedFiles(statusAntes, await readStatus(pasta));
-  let resposta;
+  // OpenCode's permissions are configuration only (no system sandbox): what changed without being asked goes in the result and in the error.
+  const changed = async () => unrequestedFiles(statusBefore, await readStatus(pasta));
+  let response;
   try {
-    if (desistencia.signal.aborted && saida.codigo !== 0) throw new OpencodeFreeLimitError(registro);
-    resposta = parseOutput(saida, { registro, prazoEmMs });
-  } catch (erro) {
-    await attachUnrequestedFiles(erro, mudou);
-    throw erro;
+    if (giveUp.signal.aborted && output.codigo !== 0) throw new OpencodeFreeLimitError(registro);
+    response = parseOutput(output, { registro, prazoEmMs });
+  } catch (error) {
+    await attachUnrequestedFiles(error, changed);
+    throw error;
   }
-  return { modo, ...resposta, registro, unrequestedFiles: await mudou() };
+  return { modo, ...response, registro, unrequestedFiles: await changed() };
 }

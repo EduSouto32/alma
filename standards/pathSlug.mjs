@@ -1,11 +1,11 @@
-// O Claude guarda cada projeto em `projects/<slug>/`: o caminho com tudo que não é letra ou número trocado por `-`.
+// Claude stores each project in `projects/<slug>/`: the path with every character that is not a letter or digit replaced by `-`.
 
-/** O slug do Claude para um caminho (`C:\Projetos\soul-agents` vira `C--Projetos-alma`). Função pura. */
-export function pathSlug(caminho) {
-  return caminho.replace(/[^A-Za-z0-9]/g, "-");
+/** The Claude slug for a path (`C:\Projetos\soul-agents` becomes `C--Projetos-soul-agents`). Pure function. */
+export function pathSlug(path) {
+  return path.replace(/[^A-Za-z0-9]/g, "-");
 }
 
-/** Dois slugs são o mesmo projeto mesmo com maiúsculas diferentes (existem `C--Projetos-x` e `c--Projetos-x`). */
+/** Two slugs are the same project even with different capitalization (`C--Projetos-x` and `c--Projetos-x` both exist). */
 export function sameSlug(a, b) {
   return a.toLowerCase() === b.toLowerCase();
 }

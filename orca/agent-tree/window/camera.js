@@ -1,173 +1,173 @@
 const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 1.5;
-const ZOOM_AJUSTAR_MAX = 1;
-const MARGEM = 48;
-const PASSO_GRADE = 24;
-const LIMIAR_ARRASTO = 5;
+const ZOOM_FIT_MAX = 1;
+const MARGIN = 48;
+const GRID_STEP = 24;
+const DRAG_THRESHOLD = 5;
 
-function limitar(valor, min, max) {
-  return Math.min(max, Math.max(min, valor));
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
 }
 
 export function createCamera({ quadro, palco, aoRedimensionar = null }) {
   let x = 0;
   let y = 0;
-  let escala = 1;
-  let ponteiroId = null;
-  let arrastando = false;
-  let inicioX = 0;
-  let inicioY = 0;
-  let origemX = 0;
-  let origemY = 0;
-  let suprimirClique = false;
-  const rectInicial = quadro.getBoundingClientRect();
-  let ultimaLargura = rectInicial.width;
-  let ultimaAltura = rectInicial.height;
+  let scale = 1;
+  let pointerId = null;
+  let dragging = false;
+  let startX = 0;
+  let startY = 0;
+  let originX = 0;
+  let originY = 0;
+  let suppressClick = false;
+  const initialRect = quadro.getBoundingClientRect();
+  let lastWidth = initialRect.width;
+  let lastHeight = initialRect.height;
   let rafResize = 0;
 
-  function aplicar() {
-    palco.style.transform = `translate(${x}px, ${y}px) scale(${escala})`;
-    const passo = PASSO_GRADE * escala;
-    quadro.style.backgroundSize = `${passo}px ${passo}px`;
+  function apply() {
+    palco.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    const step = GRID_STEP * scale;
+    quadro.style.backgroundSize = `${step}px ${step}px`;
     quadro.style.backgroundPosition = `${x}px ${y}px`;
   }
 
-  function aoPressionar(evento) {
-    if (evento.button !== 0) return;
-    if (evento.target.closest("[data-sem-pan], .estado-tela, .aviso-erro")) return;
+  function onPointerDown(event) {
+    if (event.button !== 0) return;
+    if (event.target.closest("[data-sem-pan], .estado-tela, .aviso-erro")) return;
 
-    ponteiroId = evento.pointerId;
-    inicioX = evento.clientX;
-    inicioY = evento.clientY;
-    origemX = x;
-    origemY = y;
-    arrastando = false;
-    suprimirClique = false;
+    pointerId = event.pointerId;
+    startX = event.clientX;
+    startY = event.clientY;
+    originX = x;
+    originY = y;
+    dragging = false;
+    suppressClick = false;
 
-    if (!evento.target.closest("button")) {
-      arrastando = true;
-      quadro.setPointerCapture(ponteiroId);
+    if (!event.target.closest("button")) {
+      dragging = true;
+      quadro.setPointerCapture(pointerId);
       quadro.classList.add("arrastando");
     }
   }
 
-  function aoMover(evento) {
-    if (ponteiroId !== evento.pointerId) return;
-    const dx = evento.clientX - inicioX;
-    const dy = evento.clientY - inicioY;
+  function onPointerMove(event) {
+    if (pointerId !== event.pointerId) return;
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
 
-    if (!arrastando) {
-      if (Math.hypot(dx, dy) < LIMIAR_ARRASTO) return;
-      arrastando = true;
-      suprimirClique = true;
-      quadro.setPointerCapture(ponteiroId);
+    if (!dragging) {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      dragging = true;
+      suppressClick = true;
+      quadro.setPointerCapture(pointerId);
       quadro.classList.add("arrastando");
     }
 
-    x = origemX + dx;
-    y = origemY + dy;
-    aplicar();
+    x = originX + dx;
+    y = originY + dy;
+    apply();
   }
 
-  function encerrarArrasto(evento) {
-    if (ponteiroId !== evento.pointerId) return;
-    if (quadro.hasPointerCapture(ponteiroId)) {
-      quadro.releasePointerCapture(ponteiroId);
+  function endDrag(event) {
+    if (pointerId !== event.pointerId) return;
+    if (quadro.hasPointerCapture(pointerId)) {
+      quadro.releasePointerCapture(pointerId);
     }
-    ponteiroId = null;
-    arrastando = false;
+    pointerId = null;
+    dragging = false;
     quadro.classList.remove("arrastando");
-    if (suprimirClique) {
-      setTimeout(() => { suprimirClique = false; }, 0);
+    if (suppressClick) {
+      setTimeout(() => { suppressClick = false; }, 0);
     }
   }
 
-  function aoClicarCaptura(evento) {
-    if (!suprimirClique) return;
-    evento.preventDefault();
-    evento.stopPropagation();
-    suprimirClique = false;
+  function onCaptureClick(event) {
+    if (!suppressClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick = false;
   }
 
-  function aoRolar(evento) {
-    if (evento.target.closest("[data-sem-pan], .estado-tela")) return;
-    evento.preventDefault();
+  function onWheel(event) {
+    if (event.target.closest("[data-sem-pan], .estado-tela")) return;
+    event.preventDefault();
 
     const rect = quadro.getBoundingClientRect();
-    const cx = evento.clientX - rect.left;
-    const cy = evento.clientY - rect.top;
-    const delta = evento.deltaMode === 1 ? evento.deltaY * 16 : evento.deltaY;
-    const novaEscala = limitar(escala * Math.exp(-delta * 0.0016), ZOOM_MIN, ZOOM_MAX);
-    if (novaEscala === escala) return;
+    const cx = event.clientX - rect.left;
+    const cy = event.clientY - rect.top;
+    const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+    const newScale = clamp(scale * Math.exp(-delta * 0.0016), ZOOM_MIN, ZOOM_MAX);
+    if (newScale === scale) return;
 
-    const wx = (cx - x) / escala;
-    const wy = (cy - y) / escala;
-    escala = novaEscala;
-    x = cx - wx * escala;
-    y = cy - wy * escala;
-    aplicar();
+    const wx = (cx - x) / scale;
+    const wy = (cy - y) / scale;
+    scale = newScale;
+    x = cx - wx * scale;
+    y = cy - wy * scale;
+    apply();
   }
 
-  function aoRedimensionarQuadro() {
+  function onQuadroResize() {
     if (!aoRedimensionar || rafResize) return;
     rafResize = requestAnimationFrame(() => {
       rafResize = 0;
       const rect = quadro.getBoundingClientRect();
       if (rect.width <= 0 && rect.height <= 0) return;
-      if (rect.width === ultimaLargura && rect.height === ultimaAltura) return;
-      const tinhaTamanho = ultimaLargura > 0 || ultimaAltura > 0;
-      ultimaLargura = rect.width;
-      ultimaAltura = rect.height;
-      if (tinhaTamanho) aoRedimensionar();
+      if (rect.width === lastWidth && rect.height === lastHeight) return;
+      const hadSize = lastWidth > 0 || lastHeight > 0;
+      lastWidth = rect.width;
+      lastHeight = rect.height;
+      if (hadSize) aoRedimensionar();
     });
   }
 
-  quadro.addEventListener("pointerdown", aoPressionar);
-  quadro.addEventListener("pointermove", aoMover);
-  quadro.addEventListener("pointerup", encerrarArrasto);
-  quadro.addEventListener("pointercancel", encerrarArrasto);
-  quadro.addEventListener("click", aoClicarCaptura, true);
-  quadro.addEventListener("wheel", aoRolar, { passive: false });
+  quadro.addEventListener("pointerdown", onPointerDown);
+  quadro.addEventListener("pointermove", onPointerMove);
+  quadro.addEventListener("pointerup", endDrag);
+  quadro.addEventListener("pointercancel", endDrag);
+  quadro.addEventListener("click", onCaptureClick, true);
+  quadro.addEventListener("wheel", onWheel, { passive: false });
 
   if (aoRedimensionar) {
     if (typeof ResizeObserver === "function") {
-      new ResizeObserver(aoRedimensionarQuadro).observe(quadro);
+      new ResizeObserver(onQuadroResize).observe(quadro);
     } else {
-      window.addEventListener("resize", aoRedimensionarQuadro);
+      window.addEventListener("resize", onQuadroResize);
     }
   }
 
-  aplicar();
+  apply();
 
   return {
     obterLarguraUtil() {
-      const largura = quadro.getBoundingClientRect().width || window.innerWidth;
-      return Math.max(1, largura - MARGEM * 2);
+      const width = quadro.getBoundingClientRect().width || window.innerWidth;
+      return Math.max(1, width - MARGIN * 2);
     },
-    ajustar(caixa, deslocamentoDireita = 0) {
-      if (!caixa) return;
+    ajustar(box, rightOffset = 0) {
+      if (!box) return;
       const rect = quadro.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
 
-      const larguraUtil = Math.max(120, rect.width - deslocamentoDireita);
-      const alturaUtil = rect.height;
-      const dispX = Math.max(80, larguraUtil - MARGEM * 2);
-      const dispY = Math.max(80, alturaUtil - MARGEM * 2);
+      const usableWidth = Math.max(120, rect.width - rightOffset);
+      const usableHeight = rect.height;
+      const availX = Math.max(80, usableWidth - MARGIN * 2);
+      const availY = Math.max(80, usableHeight - MARGIN * 2);
 
-      escala = limitar(
-        Math.min(dispX / caixa.largura, dispY / caixa.altura, ZOOM_AJUSTAR_MAX),
+      scale = clamp(
+        Math.min(availX / box.largura, availY / box.altura, ZOOM_FIT_MAX),
         ZOOM_MIN,
-        ZOOM_AJUSTAR_MAX,
+        ZOOM_FIT_MAX,
       );
-      const larguraEscalada = caixa.largura * escala;
-      const alturaEscalada = caixa.altura * escala;
-      x = larguraEscalada <= larguraUtil
-        ? Math.round((larguraUtil - larguraEscalada) / 2)
-        : MARGEM;
-      y = alturaEscalada <= alturaUtil
-        ? Math.round((alturaUtil - alturaEscalada) / 2)
-        : MARGEM;
-      aplicar();
+      const scaledWidth = box.largura * scale;
+      const scaledHeight = box.altura * scale;
+      x = scaledWidth <= usableWidth
+        ? Math.round((usableWidth - scaledWidth) / 2)
+        : MARGIN;
+      y = scaledHeight <= usableHeight
+        ? Math.round((usableHeight - scaledHeight) / 2)
+        : MARGIN;
+      apply();
     },
   };
 }

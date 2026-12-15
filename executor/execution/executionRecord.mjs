@@ -1,4 +1,4 @@
-// Cria o registro inicial de uma execução a partir do plano e aplica transições de estado de forma pura.
+// Creates the initial record of an execution from the plan and applies state transitions in a pure way.
 
 import { validatePlan } from "../plan/validatePlan.mjs";
 import { ExecutionError } from "./executionError.mjs";
@@ -49,48 +49,48 @@ export const RECORD_FILE = "execucao.json";
  * }} RegistroDaExecucao
  */
 
-function textoPreenchido(valor) {
-  return typeof valor === "string" && valor.trim() !== "";
+function filledText(value) {
+  return typeof value === "string" && value.trim() !== "";
 }
 
-/** @param {Date | string} valor  @param {string} campo */
-function normalizarInstante(valor, campo) {
-  if (valor instanceof Date) {
-    if (Number.isNaN(valor.getTime())) throw new ExecutionError(`${campo} inválido: data inválida`);
-    return valor.toISOString();
+/** @param {Date | string} value  @param {string} field */
+function normalizeInstant(value, field) {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) throw new ExecutionError(`${field} invalid: invalid date`);
+    return value.toISOString();
   }
-  if (textoPreenchido(valor)) {
-    const data = new Date(valor);
-    if (!Number.isNaN(data.getTime())) return data.toISOString();
+  if (filledText(value)) {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime())) return date.toISOString();
   }
-  throw new ExecutionError(`${campo} inválido: informe um Date ou texto ISO válido (${JSON.stringify(valor)})`);
+  throw new ExecutionError(`${field} invalid: provide a Date or a valid ISO text (${JSON.stringify(value)})`);
 }
 
-function clonarHistorico(historico) {
-  return Array.isArray(historico) ? historico.map((entrada) => ({ ...entrada })) : [];
+function cloneHistory(history) {
+  return Array.isArray(history) ? history.map((entry) => ({ ...entry })) : [];
 }
 
 /**
- * Monta o registro inicial de uma execução a partir do plano, com todas as partes em "pendente".
+ * Builds the initial record of an execution from the plan, with all parts in "pendente".
  * @param {{ id: string, plano: Plano, base: string, seguirNoLimite?: boolean, inicio: Date | string }} entrada
  * @returns {RegistroDaExecucao}
  */
 export function createExecutionRecord({ id, plano, base, seguirNoLimite = false, inicio }) {
   if (typeof id !== "string" || !ID_FORMAT.test(id)) {
-    throw new ExecutionError(`id inválido (${JSON.stringify(id)}): use minúsculas, dígitos e hífens`);
+    throw new ExecutionError(`invalid id (${JSON.stringify(id)}): use lowercase letters, digits and hyphens`);
   }
-  const validacaoDoPlano = validatePlan(plano);
-  if (!validacaoDoPlano.valido) {
-    throw new ExecutionError(`plano inválido: ${validacaoDoPlano.erros.join("; ")}`);
+  const planValidation = validatePlan(plano);
+  if (!planValidation.valido) {
+    throw new ExecutionError(`invalid plan: ${planValidation.erros.join("; ")}`);
   }
-  if (!textoPreenchido(base)) {
-    throw new ExecutionError("base inválida: informe a branch, tag ou commit de base");
+  if (!filledText(base)) {
+    throw new ExecutionError("invalid base: provide the branch, tag or commit to base on");
   }
   if (typeof seguirNoLimite !== "boolean") {
-    throw new ExecutionError(`seguirNoLimite inválido: esperado booleano, veio ${JSON.stringify(seguirNoLimite)}`);
+    throw new ExecutionError(`invalid seguirNoLimite: expected a boolean, got ${JSON.stringify(seguirNoLimite)}`);
   }
 
-  const inicioNormalizado = normalizarInstante(inicio, "inicio");
+  const normalizedStart = normalizeInstant(inicio, "inicio");
   const partes = plano.partes.map((parte) => ({
     id: parte.id,
     papel: parte.papel,
@@ -114,112 +114,112 @@ export function createExecutionRecord({ id, plano, base, seguirNoLimite = false,
     check: plano.check,
     base,
     seguirNoLimite,
-    inicio: inicioNormalizado,
+    inicio: normalizedStart,
     partes,
   };
 }
 
 /**
- * Aplica uma mudança de estado de uma parte e devolve um registro novo, sem alterar o original.
+ * Applies a state change to one part and returns a new record, without altering the original.
  * @param {RegistroDaExecucao} registro
  * @param {{ parte: string, estado: EstadoDaParte, instante: Date | string, resumo?: string | null, log?: string | null, worktree?: WorktreeDaParte | null, sha?: string | null, executor?: string | null, motivoDaTroca?: string | null }} mudanca
- *   worktree e sha, quando omitidos, ficam como estavam; ao reiniciar a tentativa (rodando ou pendente) vão para o histórico e começam zerados.
- *   executor (quem rodou a tentativa) e motivoDaTroca (null se não houve troca) só entram quando a parte vai para "rodando" e
- *   acompanham a tentativa até o histórico.
- *   Registro antigo, sem esses campos, é lido como null.
+ *   worktree and sha, when omitted, stay as they were; when the attempt restarts (running or pending) they go to the history and start zeroed.
+ *   executor (who ran the attempt) and motivoDaTroca (null if there was no switch) only enter when the part goes to "rodando" and
+ *   follow the attempt into the history.
+ *   An old record without these fields is read as null.
  * @returns {RegistroDaExecucao}
  */
 export function updatePartState(registro, { parte, estado, instante, resumo, log, worktree, sha, executor, motivoDaTroca }) {
   if (typeof registro !== "object" || registro === null || !Array.isArray(registro.partes)) {
-    throw new ExecutionError("registro inválido: informe o registro da execução");
+    throw new ExecutionError("invalid record: provide the execution record");
   }
-  const indice = registro.partes.findIndex((item) => item.id === parte);
-  if (indice === -1) {
-    throw new ExecutionError(`parte ${JSON.stringify(parte)} não existe na execução ${JSON.stringify(registro.id)}`);
+  const index = registro.partes.findIndex((item) => item.id === parte);
+  if (index === -1) {
+    throw new ExecutionError(`part ${JSON.stringify(parte)} does not exist in execution ${JSON.stringify(registro.id)}`);
   }
 
-  const atual = registro.partes[indice];
-  const proximoEstado = transitionState(atual.estado, estado);
-  const instanteNormalizado = normalizarInstante(instante, "instante");
+  const current = registro.partes[index];
+  const nextState = transitionState(current.estado, estado);
+  const normalizedInstant = normalizeInstant(instante, "instante");
 
   if (resumo !== undefined && resumo !== null && typeof resumo !== "string") {
-    throw new ExecutionError(`resumo inválido para parte ${JSON.stringify(parte)}: esperado texto ou null`);
+    throw new ExecutionError(`invalid summary for part ${JSON.stringify(parte)}: expected text or null`);
   }
-  if (log !== undefined && log !== null && !textoPreenchido(log)) {
-    throw new ExecutionError(`log inválido para parte ${JSON.stringify(parte)}: informe um caminho preenchido ou null`);
+  if (log !== undefined && log !== null && !filledText(log)) {
+    throw new ExecutionError(`invalid log for part ${JSON.stringify(parte)}: provide a filled path or null`);
   }
 
-  const historico = clonarHistorico(atual.historico);
-  const entrandoEmRodando = proximoEstado === "rodando";
-  const voltandoParaPendente = proximoEstado === "pendente";
-  const reiniciandoTentativa = entrandoEmRodando || voltandoParaPendente;
+  const historico = cloneHistory(current.historico);
+  const enteringRunning = nextState === "rodando";
+  const returningToPending = nextState === "pendente";
+  const restartingAttempt = enteringRunning || returningToPending;
 
-  for (const [campo, valor] of Object.entries({ executor, motivoDaTroca })) {
-    if (valor === undefined || valor === null) continue;
-    if (!entrandoEmRodando) {
-      throw new ExecutionError(`${campo} inválido para parte ${JSON.stringify(parte)}: só entra quando a parte vai para "rodando"`);
+  for (const [field, value] of Object.entries({ executor, motivoDaTroca })) {
+    if (value === undefined || value === null) continue;
+    if (!enteringRunning) {
+      throw new ExecutionError(`${field} invalid for part ${JSON.stringify(parte)}: only applies when the part goes to "rodando"`);
     }
-    if (!textoPreenchido(valor)) {
-      throw new ExecutionError(`${campo} inválido para parte ${JSON.stringify(parte)}: informe um texto preenchido ou null`);
+    if (!filledText(value)) {
+      throw new ExecutionError(`${field} invalid for part ${JSON.stringify(parte)}: provide filled text or null`);
     }
   }
 
-  if (reiniciandoTentativa && atual.inicio !== null) {
+  if (restartingAttempt && current.inicio !== null) {
     historico.push({
-      estado: atual.estado,
-      inicio: atual.inicio,
-      fim: atual.fim,
-      resumo: atual.resumo,
-      log: atual.log,
-      worktree: atual.worktree ?? null,
-      sha: atual.sha ?? null,
-      executor: atual.executor ?? null,
-      motivoDaTroca: atual.motivoDaTroca ?? null,
+      estado: current.estado,
+      inicio: current.inicio,
+      fim: current.fim,
+      resumo: current.resumo,
+      log: current.log,
+      worktree: current.worktree ?? null,
+      sha: current.sha ?? null,
+      executor: current.executor ?? null,
+      motivoDaTroca: current.motivoDaTroca ?? null,
     });
   }
 
-  const tentativasAtuais = atual.tentativas ?? 0;
-  const atualizada = {
-    ...atual,
-    estado: proximoEstado,
-    tentativas: entrandoEmRodando ? tentativasAtuais + 1 : tentativasAtuais,
-    inicio: entrandoEmRodando ? instanteNormalizado : voltandoParaPendente ? null : atual.inicio,
-    fim: reiniciandoTentativa ? null : atual.inicio !== null ? instanteNormalizado : null,
-    atualizadoEm: instanteNormalizado,
-    resumo: reiniciandoTentativa ? (resumo ?? null) : (resumo !== undefined ? resumo : atual.resumo),
-    log: reiniciandoTentativa ? (log ?? null) : (log !== undefined ? log : atual.log),
-    worktree: reiniciandoTentativa ? (worktree ?? null) : (worktree !== undefined ? worktree : (atual.worktree ?? null)),
-    sha: reiniciandoTentativa ? (sha ?? null) : (sha !== undefined ? sha : (atual.sha ?? null)),
-    executor: reiniciandoTentativa ? (executor ?? null) : (atual.executor ?? null),
-    motivoDaTroca: reiniciandoTentativa ? (motivoDaTroca ?? null) : (atual.motivoDaTroca ?? null),
+  const currentAttempts = current.tentativas ?? 0;
+  const updated = {
+    ...current,
+    estado: nextState,
+    tentativas: enteringRunning ? currentAttempts + 1 : currentAttempts,
+    inicio: enteringRunning ? normalizedInstant : returningToPending ? null : current.inicio,
+    fim: restartingAttempt ? null : current.inicio !== null ? normalizedInstant : null,
+    atualizadoEm: normalizedInstant,
+    resumo: restartingAttempt ? (resumo ?? null) : (resumo !== undefined ? resumo : current.resumo),
+    log: restartingAttempt ? (log ?? null) : (log !== undefined ? log : current.log),
+    worktree: restartingAttempt ? (worktree ?? null) : (worktree !== undefined ? worktree : (current.worktree ?? null)),
+    sha: restartingAttempt ? (sha ?? null) : (sha !== undefined ? sha : (current.sha ?? null)),
+    executor: restartingAttempt ? (executor ?? null) : (current.executor ?? null),
+    motivoDaTroca: restartingAttempt ? (motivoDaTroca ?? null) : (current.motivoDaTroca ?? null),
     historico,
   };
 
   return {
     ...registro,
-    partes: registro.partes.map((item, i) => (i === indice ? atualizada : { ...item, historico: clonarHistorico(item.historico) })),
+    partes: registro.partes.map((item, i) => (i === index ? updated : { ...item, historico: cloneHistory(item.historico) })),
   };
 }
 
 /**
- * Grava o motivo pelo qual uma parte continua pendente (cota, dependência adiada). Não é transição: o estado
- * fica "pendente", a tentativa não conta e o resumo é limpo quando a parte passa a rodar.
+ * Records the reason a part stays pending (quota, postponed dependency). It is not a transition: the state
+ * stays "pendente", the attempt does not count and the summary is cleared when the part starts running.
  * @param {RegistroDaExecucao} registro
  * @param {{ parte: string, motivo: string, instante: Date | string }} espera
  * @returns {RegistroDaExecucao}
  */
 export function noteWaitingPart(registro, { parte, motivo, instante }) {
-  const indice = registro.partes.findIndex((item) => item.id === parte);
-  if (indice === -1) {
-    throw new ExecutionError(`parte ${JSON.stringify(parte)} não existe na execução ${JSON.stringify(registro.id)}`);
+  const index = registro.partes.findIndex((item) => item.id === parte);
+  if (index === -1) {
+    throw new ExecutionError(`part ${JSON.stringify(parte)} does not exist in execution ${JSON.stringify(registro.id)}`);
   }
-  if (registro.partes[indice].estado !== "pendente") {
-    throw new ExecutionError(`só parte pendente espera: a parte ${JSON.stringify(parte)} está ${JSON.stringify(registro.partes[indice].estado)}`);
+  if (registro.partes[index].estado !== "pendente") {
+    throw new ExecutionError(`only a pending part can wait: part ${JSON.stringify(parte)} is ${JSON.stringify(registro.partes[index].estado)}`);
   }
-  if (!textoPreenchido(motivo)) throw new ExecutionError(`motivo da espera inválido para a parte ${JSON.stringify(parte)}: informe um texto`);
-  const atualizadoEm = normalizarInstante(instante, "instante");
+  if (!filledText(motivo)) throw new ExecutionError(`invalid wait reason for part ${JSON.stringify(parte)}: provide text`);
+  const updatedAt = normalizeInstant(instante, "instante");
   return {
     ...registro,
-    partes: registro.partes.map((item, i) => (i === indice ? { ...item, resumo: motivo, atualizadoEm } : item)),
+    partes: registro.partes.map((item, i) => (i === index ? { ...item, resumo: motivo, atualizadoEm: updatedAt } : item)),
   };
 }

@@ -1,32 +1,32 @@
-// Roda um passo com a trava da execução na mão, do começo ao fim, e a solta sempre. Falha ao soltar a trava vira aviso:
-// nunca troca o resultado nem o erro do passo.
+// Runs a step holding the execution's lock by hand, from start to end, and always releases it. A failure to release the lock becomes a warning:
+// it never changes the result nor the error of the step.
 import path from "node:path";
 import { ExecutionError } from "./executionError.mjs";
 import { lockExecution } from "./lockExecution.mjs";
 
 /**
  * @template T
- * @param {string} pastaDaExecucao
- * @param {() => Promise<T>} passo
- * @param {(linha: string) => void} [avisar]
+ * @param {string} executionFolder
+ * @param {() => Promise<T>} step
+ * @param {(line: string) => void} [warn]
  * @returns {Promise<T>}
- * @throws {import("./executionError.mjs").ExecutionError} a pasta da execução não existe, ou outro processo vivo tem a trava
+ * @throws {import("./executionError.mjs").ExecutionError} the execution folder does not exist, or another live process holds the lock
  */
-export async function withLockedExecution(pastaDaExecucao, passo, avisar = () => {}) {
-  let trava;
+export async function withLockedExecution(executionFolder, step, warn = () => {}) {
+  let lock;
   try {
-    trava = await lockExecution(pastaDaExecucao);
-  } catch (erro) {
-    if (erro.code !== "ENOENT") throw erro;
-    throw new ExecutionError(`a execução ${path.basename(pastaDaExecucao)} não existe em ${path.dirname(pastaDaExecucao)}`, { cause: erro });
+    lock = await lockExecution(executionFolder);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    throw new ExecutionError(`execution ${path.basename(executionFolder)} does not exist in ${path.dirname(executionFolder)}`, { cause: error });
   }
   try {
-    return await passo();
+    return await step();
   } finally {
     try {
-      await trava.liberar();
-    } catch (erro) {
-      avisar(`Aviso: não deu para soltar a trava da execução em ${pastaDaExecucao} (${erro.message}); apague execucao.trava à mão se nenhuma execução estiver rodando.`);
+      await lock.liberar();
+    } catch (error) {
+      warn(`Warning: could not release the lock of the execution at ${executionFolder} (${error.message}); delete execucao.trava by hand if no execution is running.`);
     }
   }
 }

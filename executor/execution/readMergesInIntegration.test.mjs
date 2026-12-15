@@ -9,30 +9,30 @@ import { partMergeMessage } from "./mergeMessage.mjs";
 const repos = [];
 after(() => Promise.all(repos.map((repo) => repo.limpar())));
 
-async function repositorioComIntegracao() {
+async function repoWithIntegration() {
   const repo = await createRepositoryForTest();
   repos.push(repo);
-  const git = (...argumentos) => runGit(argumentos, { cwd: repo.raiz });
+  const git = (...args) => runGit(args, { cwd: repo.raiz });
   await git("branch", "integracao", "main");
   return { repo, git };
 }
 
-async function criarBranchDaParte(git, nome) {
-  await git("checkout", "-q", "-b", nome, "main");
-  await git("commit", "--allow-empty", "-q", "-m", `parte ${nome}`);
+async function createPartBranch(git, name) {
+  await git("checkout", "-q", "-b", name, "main");
+  await git("commit", "--allow-empty", "-q", "-m", `part ${name}`);
   await git("checkout", "-q", "main");
 }
 
-test("acha a parte juntada pelo commit de junção, e só ela", async () => {
-  const { repo, git } = await repositorioComIntegracao();
-  await criarBranchDaParte(git, "a");
+test("finds the part merged by the merge commit, and only it", async () => {
+  const { repo, git } = await repoWithIntegration();
+  await createPartBranch(git, "a");
   await mergePartIntoIntegration({ raizDoRepo: repo.raiz, branchDaIntegracao: "integracao", branchDaParte: "a", mensagem: partMergeMessage("a") });
-  const achadas = await readMergesInIntegration({ raizDoRepo: repo.raiz, base: "main", branchDaIntegracao: "integracao", idsDasPartes: ["a", "b"] });
-  assert.deepEqual([...achadas], ["a"]);
+  const found = await readMergesInIntegration({ raizDoRepo: repo.raiz, base: "main", branchDaIntegracao: "integracao", idsDasPartes: ["a", "b"] });
+  assert.deepEqual([...found], ["a"]);
 });
 
-test("junção por outro autor, ou sem os dois pais, não conta", async () => {
-  const { repo, git } = await repositorioComIntegracao();
+test("a merge by another author, or without the two parents, does not count", async () => {
+  const { repo, git } = await repoWithIntegration();
   await git("checkout", "-q", "integracao");
   await git("commit", "--allow-empty", "-q", "-m", partMergeMessage("a"));
   await git("checkout", "-q", "-b", "lateral", "main");
@@ -40,12 +40,12 @@ test("junção por outro autor, ou sem os dois pais, não conta", async () => {
   await git("checkout", "-q", "integracao");
   await git("merge", "--no-ff", "-q", "-m", partMergeMessage("b"), "lateral");
   await git("checkout", "-q", "main");
-  const achadas = await readMergesInIntegration({ raizDoRepo: repo.raiz, base: "main", branchDaIntegracao: "integracao", idsDasPartes: ["a", "b"] });
-  assert.equal(achadas.size, 0);
+  const found = await readMergesInIntegration({ raizDoRepo: repo.raiz, base: "main", branchDaIntegracao: "integracao", idsDasPartes: ["a", "b"] });
+  assert.equal(found.size, 0);
 });
 
-test("sem nenhuma junção, devolve vazio", async () => {
-  const { repo } = await repositorioComIntegracao();
-  const achadas = await readMergesInIntegration({ raizDoRepo: repo.raiz, base: "main", branchDaIntegracao: "integracao", idsDasPartes: ["a"] });
-  assert.equal(achadas.size, 0);
+test("without any merge, returns empty", async () => {
+  const { repo } = await repoWithIntegration();
+  const found = await readMergesInIntegration({ raizDoRepo: repo.raiz, base: "main", branchDaIntegracao: "integracao", idsDasPartes: ["a"] });
+  assert.equal(found.size, 0);
 });

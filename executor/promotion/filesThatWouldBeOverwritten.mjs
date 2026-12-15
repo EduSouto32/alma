@@ -1,46 +1,46 @@
-// Os caminhos que a árvore nova traz e que já existem no disco sem estar rastreados no HEAD (em geral, arquivo ignorado
-// pelo .gitignore): o `read-tree -u` os sobrescreveria em silêncio. Cobre arquivo no lugar de pasta e pasta no lugar de arquivo.
+// The paths the new tree brings and that already exist on disk without being tracked at HEAD (usually a file ignored
+// by .gitignore): `read-tree -u` would overwrite them silently. Covers a file in place of a folder and a folder in place of a file.
 import { lstat } from "node:fs/promises";
 import path from "node:path";
 import { runGit } from "../worktrees/runGit.mjs";
 
-async function tipoNoDisco(caminho) {
+async function diskKind(filePath) {
   try {
-    return (await lstat(caminho)).isDirectory() ? "pasta" : "arquivo";
-  } catch (erro) {
-    if (erro.code === "ENOENT" || erro.code === "ENOTDIR") return null;
-    throw erro;
+    return (await lstat(filePath)).isDirectory() ? "folder" : "file";
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
+    throw error;
   }
 }
 
-/** Rastreado no HEAD (índice == HEAD, a árvore está limpa): o próprio caminho ou algo dentro dele. `icase` cobre o Windows. */
-async function estaRastreado(git, raizDoRepo, caminho) {
-  const saida = await git(["ls-files", "-z", "--", `:(icase,literal)${caminho}`], { cwd: raizDoRepo });
-  return saida !== "";
+/** Tracked at HEAD (index == HEAD, the tree is clean): the path itself or something inside it. `icase` covers Windows. */
+async function isTracked(git, raizDoRepo, filePath) {
+  const output = await git(["ls-files", "-z", "--", `:(icase,literal)${filePath}`], { cwd: raizDoRepo });
+  return output !== "";
 }
 
-/** Os caminhos a verificar: cada arquivo que entra e as pastas acima dele. */
-function caminhosEnvolvidos(arquivo) {
-  const partes = arquivo.split("/");
-  return partes.map((_, indice) => partes.slice(0, indice + 1).join("/"));
+/** The paths to check: each file that comes in and the folders above it. */
+function pathsInvolved(file) {
+  const segments = file.split("/");
+  return segments.map((_, index) => segments.slice(0, index + 1).join("/"));
 }
 
-/** @returns {Promise<string[]>} vazio quando nada seria sobrescrito */
+/** @returns {Promise<string[]>} empty when nothing would be overwritten */
 export async function filesThatWouldBeOverwritten({ raizDoRepo, head, arvore, git = runGit }) {
-  const saida = await git(["diff-tree", "-r", "--name-only", "--diff-filter=A", "-z", head, arvore], { cwd: raizDoRepo });
-  const entram = saida.split("\0").filter((caminho) => caminho !== "");
-  const conflitos = new Set();
-  const vistos = new Map();
-  for (const arquivo of entram) {
-    for (const caminho of caminhosEnvolvidos(arquivo)) {
-      if (!vistos.has(caminho)) {
-        const tipo = await tipoNoDisco(path.join(raizDoRepo, caminho));
-        // uma pasta no caminho de um arquivo que entra é normal; já o próprio arquivo, ou um arquivo no lugar da pasta, não
-        const incomoda = tipo === "arquivo" || (tipo === "pasta" && caminho === arquivo);
-        vistos.set(caminho, incomoda && !(await estaRastreado(git, raizDoRepo, caminho)));
+  const output = await git(["diff-tree", "-r", "--name-only", "--diff-filter=A", "-z", head, arvore], { cwd: raizDoRepo });
+  const entering = output.split("\0").filter((filePath) => filePath !== "");
+  const conflicts = new Set();
+  const seen = new Map();
+  for (const file of entering) {
+    for (const filePath of pathsInvolved(file)) {
+      if (!seen.has(filePath)) {
+        const kind = await diskKind(path.join(raizDoRepo, filePath));
+        // a folder in the path of an incoming file is normal; but the file itself, or a file in place of a folder, is not
+        const bothers = kind === "file" || (kind === "folder" && filePath === file);
+        seen.set(filePath, bothers && !(await isTracked(git, raizDoRepo, filePath)));
       }
-      if (vistos.get(caminho)) conflitos.add(caminho);
+      if (seen.get(filePath)) conflicts.add(filePath);
     }
   }
-  return [...conflitos];
+  return [...conflicts];
 }

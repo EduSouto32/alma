@@ -1,18 +1,18 @@
-// Toda gravação de arquivo da soulAgents passa por aqui: nunca deixa um arquivo pela metade.
+// Every file write in soul-agents goes through here: it never leaves a file half-written.
 import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 
 /**
- * Grava num arquivo temporário ao lado e só então troca o definitivo. Se o processo cair no meio, o arquivo antigo
- * fica inteiro (um settings.json pela metade quebra a conta do Claude). Na falha, o temporário é apagado e o erro sobe.
+ * Writes to a temporary file next to it and only then replaces the final one. If the process falls in the middle, the old file
+ * stays whole (a settings.json cut in half breaks the Claude account). On failure, the temporary file is deleted and the error rises.
  */
-export function writeFile(caminho, texto) {
-  const temporario = `${caminho}.soul-agents-${process.pid}-${randomBytes(4).toString("hex")}.tmp`;
+export function writeFile(path, text) {
+  const temporary = `${path}.soul-agents-${process.pid}-${randomBytes(4).toString("hex")}.tmp`;
   try {
-    writeFileSync(temporario, texto, "utf8");
-    renameSync(temporario, caminho);
-  } catch (erro) {
-    rmSync(temporario, { force: true });
-    throw erro;
+    writeFileSync(temporary, text, "utf8");
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
   }
 }

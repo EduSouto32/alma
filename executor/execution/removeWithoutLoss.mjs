@@ -1,13 +1,13 @@
-// Remove o worktree de uma parte que já terminou bem. Se o removeWorktree recusar (mudança solta, commit sem outra
-// referência), o worktree fica e o motivo volta como nota para o registro: o trabalho já está na integração.
+// Removes the worktree of a part that already finished well. If removeWorktree refuses (loose change, commit with no other
+// reference), the worktree stays and the reason comes back as a note for the record: the work is already in the integration.
 import { removeWorktree } from "../worktrees/removeWorktree.mjs";
 
-/** @returns {Promise<string | null>} nota se o worktree ficou; null se saiu */
-export async function removeWithoutLoss(dados) {
+/** @returns {Promise<string | null>} note if the worktree stayed; null if it was removed */
+export async function removeWithoutLoss(data) {
   try {
-    await removeWorktree(dados);
+    await removeWorktree(data);
     return null;
-  } catch (erro) {
-    return `worktree mantido para inspeção: ${erro.message}`;
+  } catch (error) {
+    return `worktree kept for inspection: ${error.message}`;
   }
 }

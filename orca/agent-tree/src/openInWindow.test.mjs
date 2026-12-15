@@ -2,36 +2,36 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { openInWindow, findBrowser, NO_BROWSER_MESSAGE } from "./openInWindow.mjs";
 
-test("falha com mensagem clara quando não há navegador", () => {
+test("fails with a clear message when there is no browser", () => {
   assert.throws(() => openInWindow("http://127.0.0.1:1/", { localizar: () => null }), { message: NO_BROWSER_MESSAGE });
 });
 
-test("abre em modo app sem shell", () => {
-  let chamada;
-  const processo = { on() {}, unref() {} };
+test("opens in app mode without a shell", () => {
+  let call;
+  const child = { on() {}, unref() {} };
   openInWindow("http://127.0.0.1:1/?t=x", {
     localizar: () => "C:\\chrome\\chrome.exe",
-    iniciar: (...args) => ((chamada = args), processo),
+    iniciar: (...args) => ((call = args), child),
   });
-  assert.equal(chamada[0], "C:\\chrome\\chrome.exe");
-  assert.deepEqual(chamada[1], ["--app=http://127.0.0.1:1/?t=x", "--new-window"]);
-  assert.equal(chamada[2].shell, false);
+  assert.equal(call[0], "C:\\chrome\\chrome.exe");
+  assert.deepEqual(call[1], ["--app=http://127.0.0.1:1/?t=x", "--new-window"]);
+  assert.equal(call[2].shell, false);
 });
 
-test("sem nenhum navegador, devolve null", () => {
+test("without any browser, returns null", () => {
   assert.equal(findBrowser({}, () => false), null);
 });
 
-test("prefere o Edge quando os dois existem", () => {
+test("prefers Edge when both exist", () => {
   assert.match(findBrowser({ ProgramFiles: "C:\\PF" }, () => true), /msedge\.exe$/);
 });
 
-test("sem Edge, acha o Chrome, inclusive instalado só para o usuário", () => {
-  const achado = findBrowser({ ProgramFiles: "C:\\PF", LOCALAPPDATA: "C:\\U\\L" }, (c) => c.startsWith("C:\\U\\L") && c.endsWith("chrome.exe"));
-  assert.match(achado, /chrome\.exe$/);
+test("without Edge, finds Chrome, including one installed only for the user", () => {
+  const found = findBrowser({ ProgramFiles: "C:\\PF", LOCALAPPDATA: "C:\\U\\L" }, (c) => c.startsWith("C:\\U\\L") && c.endsWith("chrome.exe"));
+  assert.match(found, /chrome\.exe$/);
 });
 
-test("sem as variáveis do Windows, usa os caminhos padrão", () => {
-  const achado = findBrowser({}, (c) => c === "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
-  assert.equal(achado, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
+test("without the Windows variables, uses the default paths", () => {
+  const found = findBrowser({}, (c) => c === "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
+  assert.equal(found, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
 });

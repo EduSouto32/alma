@@ -7,8 +7,8 @@
   --linha-estrutura: #3a3a42;
   --texto: #ececef;
   --texto-secundario: #9a9aa3;
-  --alma-gemini: #5b8def;
-  --alma-claude: #d97757;
+  --soul-gemini: #5b8def;
+  --soul-claude: #d97757;
   --erro: #e5484d;
   --ativo: #3dd68c;
   --fonte-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -19,7 +19,7 @@
 html, body { height: 100%; margin: 0; background: var(--fundo); color: var(--texto); font-family: var(--fonte-ui); font-size: 13px; line-height: 1.4; -webkit-font-smoothing: antialiased; overflow: hidden; }
 body { display: flex; flex-direction: column; }
 button { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--alma-gemini); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--soul-gemini); outline-offset: 2px; }
 
 .barra {
   height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
@@ -42,8 +42,8 @@ button { font: inherit; color: inherit; }
 
 .ponto { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--texto-secundario); }
 .ponto-trabalhando { background: var(--ativo); box-shadow: 0 0 0 3px rgba(61, 214, 140, 0.16); }
-.ponto-gemini { background: var(--alma-gemini); }
-.ponto-claude { background: var(--alma-claude); }
+.ponto-gemini { background: var(--soul-gemini); }
+.ponto-claude { background: var(--soul-claude); }
 
 .area-principal { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .quadro {
@@ -59,8 +59,8 @@ button { font: inherit; color: inherit; }
 
 .linha-estrutura { fill: none; stroke: var(--linha-estrutura); stroke-width: 1.5; stroke-linecap: round; }
 .curva-agente { fill: none; stroke-width: 2; stroke-linecap: round; }
-.curva-gemini { stroke: var(--alma-gemini); }
-.curva-claude { stroke: var(--alma-claude); }
+.curva-gemini { stroke: var(--soul-gemini); }
+.curva-claude { stroke: var(--soul-claude); }
 .curva-rodando { stroke-dasharray: 5 5; animation: fluir-traco 0.9s linear infinite; }
 .curva-concluida { opacity: 0.55; }
 @keyframes fluir-traco { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }

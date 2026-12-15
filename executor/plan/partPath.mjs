@@ -1,33 +1,33 @@
-// Os caminhos que uma parte declara (arquivos dela e pontos de partida): forma e sobreposição. Funções puras.
+// The paths a part declares (its files and starting points): shape and overlap. Pure functions.
 
 import { looksLikeSecretFile } from "./secretFile.mjs";
 
-/** Caminho relativo à raiz do repositório, com "/", sem espaços nas pontas e sem segmentos "." ou vazios. */
-export function normalizePath(caminho) {
-  const segmentos = caminho.trim().replaceAll("\\", "/").split("/");
-  const absoluto = segmentos[0] === "";
-  const limpos = segmentos.filter((segmento) => segmento !== "" && segmento !== ".");
-  return (absoluto ? "/" : "") + limpos.join("/");
+/** Path relative to the repository root, with "/", no spaces at the ends and no "." or empty segments. */
+export function normalizePath(filePath) {
+  const segments = filePath.trim().replaceAll("\\", "/").split("/");
+  const absolute = segments[0] === "";
+  const clean = segments.filter((segment) => segment !== "" && segment !== ".");
+  return (absolute ? "/" : "") + clean.join("/");
 }
 
 /**
- * Motivo de o caminho não servir num plano, ou null se serve.
- * @param {unknown} caminho
+ * Reason the path is not usable in a plan, or null if it is.
+ * @param {unknown} filePath
  * @returns {string | null}
  */
-export function invalidPathReason(caminho) {
-  if (typeof caminho !== "string" || caminho.trim() === "") return "caminho vazio";
-  const normal = normalizePath(caminho);
-  if (/^([a-zA-Z]:|\/|~)/.test(normal)) return "use um caminho relativo à raiz do repositório";
-  if (normal === "") return "a raiz inteira não é um caminho de parte";
-  if (normal.split("/").includes("..")) return "caminho com '..' sai do repositório";
-  if (looksLikeSecretFile(normal)) return "arquivo de segredo não entra num plano";
+export function invalidPathReason(filePath) {
+  if (typeof filePath !== "string" || filePath.trim() === "") return "empty path";
+  const normal = normalizePath(filePath);
+  if (/^([a-zA-Z]:|\/|~)/.test(normal)) return "use a path relative to the repository root";
+  if (normal === "") return "the whole root is not a part path";
+  if (normal.split("/").includes("..")) return "path with '..' leaves the repository";
+  if (looksLikeSecretFile(normal)) return "secret file does not belong in a plan";
   return null;
 }
 
 /**
- * Os dois caminhos tocam o mesmo arquivo? Um caminho cobre tudo abaixo dele, com ou sem "/" no fim.
- * Compara sem caixa: no Windows e no Mac, "A.ts" e "a.ts" são o mesmo arquivo.
+ * Do the two paths touch the same file? A path covers everything below it, with or without a "/" at the end.
+ * Compares without case: on Windows and Mac, "A.ts" and "a.ts" are the same file.
  */
 export function pathsOverlap(a, b) {
   const x = normalizePath(a).toLowerCase();
@@ -36,12 +36,12 @@ export function pathsOverlap(a, b) {
 }
 
 /**
- * O item de `arquivos` cobre o caminho? O item cobre ele mesmo e tudo abaixo dele, com ou sem "/" no fim.
- * Mesma comparação sem caixa de pathsOverlap. A raiz (".", "") não cobre nada.
+ * Does the item of `arquivos` cover the path? The item covers itself and everything below it, with or without a "/" at the end.
+ * Same case-insensitive comparison as pathsOverlap. The root (".", "") covers nothing.
  */
-export function pathCovers(item, caminho) {
+export function pathCovers(item, filePath) {
   const base = normalizePath(item).toLowerCase();
   if (base === "") return false;
-  const alvo = normalizePath(caminho).toLowerCase();
-  return alvo === base || alvo.startsWith(`${base}/`);
+  const target = normalizePath(filePath).toLowerCase();
+  return target === base || target.startsWith(`${base}/`);
 }

@@ -1,16 +1,16 @@
-// Monta a lista de argumentos do agy (sem shell). Sempre --sandbox; nunca --mode auto. Função pura.
-// O terminal fica liberado (--dangerously-skip-permissions) porque sem ele o agy não lista nem busca, e lista de permissões não funciona sem
-// interação; o --sandbox é o que o prende à pasta (decisão do dono, 2026-12-12).
-// O agy só aceita o prompt como argumento (-p; por stdin só no modo stream-json). O Windows limita a linha de comando
-// a 32767 caracteres, medida depois de escapar aspas e barras, então o teto vale para a linha montada, não para o prompt.
+// Builds the agy argument list (no shell). Always --sandbox; never --mode auto. Pure function.
+// The terminal is released (--dangerously-skip-permissions) because without it agy cannot list or search, and a permission list does not work without
+// interaction; --sandbox is what keeps it inside the folder (owner's decision, 2026-12-12).
+// agy only accepts the prompt as an argument (-p; through stdin only in stream-json mode). Windows limits the command line
+// to 32767 characters, measured after escaping quotes and backslashes, so the cap applies to the assembled line, not to the prompt.
 import { validateLineSize } from "../shared/validateLineSize.mjs";
 import { AGY_MODEL } from "./agyModels.mjs";
 import { AGY_MODE } from "./agyModes.mjs";
 
-/** @param {{ prompt: string, modo: "leitura" | "implementacao", arquivoDoEsquema: string }} entrada @returns {string[]} */
+/** @param {{ prompt: string, modo: "leitura" | "implementacao", arquivoDoEsquema: string }} input @returns {string[]} */
 export function buildArguments({ prompt, modo, arquivoDoEsquema }) {
-  if (!Object.hasOwn(AGY_MODE, modo)) throw new Error(`modo desconhecido: ${modo}`);
-  const argumentos = [
+  if (!Object.hasOwn(AGY_MODE, modo)) throw new Error(`unknown mode: ${modo}`);
+  const args = [
     "-p", prompt,
     "--model", AGY_MODEL[modo],
     "--mode", AGY_MODE[modo],
@@ -19,6 +19,6 @@ export function buildArguments({ prompt, modo, arquivoDoEsquema }) {
     "--output-format", "json",
     "--json-schema", arquivoDoEsquema,
   ];
-  validateLineSize("agy", argumentos);
-  return argumentos;
+  validateLineSize("agy", args);
+  return args;
 }

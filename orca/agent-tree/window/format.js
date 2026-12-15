@@ -1,98 +1,98 @@
-const ROTULOS_ESTADO = {
-  rodando: "Rodando",
-  pronto: "Pronto",
-  bloqueado: "Bloqueado",
-  "falta-contexto": "Falta contexto",
-  interrompido: "Interrompido",
+const STATE_LABELS = {
+  rodando: "Running",
+  pronto: "Ready",
+  bloqueado: "Blocked",
+  "falta-contexto": "Missing context",
+  interrompido: "Interrupted",
 };
 
-export function toMs(valor) {
-  if (typeof valor === "number" && Number.isFinite(valor)) {
-    return valor > 0 && valor < 1e11 ? valor * 1000 : valor;
+export function toMs(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value > 0 && value < 1e11 ? value * 1000 : value;
   }
-  if (typeof valor === "string" && valor.trim() !== "") {
-    const ms = Date.parse(valor);
+  if (typeof value === "string" && value.trim() !== "") {
+    const ms = Date.parse(value);
     return Number.isFinite(ms) ? ms : null;
   }
   return null;
 }
 
-export function formatDuration(inicio, fim, agoraMs = Date.now()) {
-  const inicioMs = toMs(inicio);
-  if (inicioMs === null) return "—";
-  const fimMs = fim !== null && fim !== undefined ? toMs(fim) : agoraMs;
-  if (fimMs === null) return "—";
+export function formatDuration(start, end, nowMs = Date.now()) {
+  const startMs = toMs(start);
+  if (startMs === null) return "—";
+  const endMs = end !== null && end !== undefined ? toMs(end) : nowMs;
+  if (endMs === null) return "—";
 
-  const totalSeg = Math.max(0, Math.floor((fimMs - inicioMs) / 1000));
-  if (totalSeg < 60) return `${totalSeg}s`;
-  if (totalSeg < 3600) {
-    const min = Math.floor(totalSeg / 60);
-    const seg = String(totalSeg % 60).padStart(2, "0");
-    return `${min}m ${seg}s`;
+  const totalSec = Math.max(0, Math.floor((endMs - startMs) / 1000));
+  if (totalSec < 60) return `${totalSec}s`;
+  if (totalSec < 3600) {
+    const min = Math.floor(totalSec / 60);
+    const sec = String(totalSec % 60).padStart(2, "0");
+    return `${min}m ${sec}s`;
   }
-  const horas = Math.floor(totalSeg / 3600);
-  const min = String(Math.floor((totalSeg % 3600) / 60)).padStart(2, "0");
-  return `${horas}h ${min}m`;
+  const hours = Math.floor(totalSec / 3600);
+  const min = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+  return `${hours}h ${min}m`;
 }
 
-export function formatAction(acao) {
-  if (!acao || typeof acao !== "object") return "";
-  const ferramenta = String(acao.ferramenta ?? "").trim();
-  const alvo = String(acao.alvo ?? "").trim();
-  return alvo ? `${ferramenta} ${alvo}`.trim() : ferramenta;
+export function formatAction(action) {
+  if (!action || typeof action !== "object") return "";
+  const tool = String(action.ferramenta ?? "").trim();
+  const target = String(action.alvo ?? "").trim();
+  return target ? `${tool} ${target}`.trim() : tool;
 }
 
-export function stateLabelText(estado) {
-  return ROTULOS_ESTADO[estado] ?? String(estado ?? "Desconhecido");
+export function stateLabelText(state) {
+  return STATE_LABELS[state] ?? String(state ?? "Unknown");
 }
 
-export function isErrorState(estado) {
-  return estado === "bloqueado" || estado === "falta-contexto";
+export function isErrorState(state) {
+  return state === "bloqueado" || state === "falta-contexto";
 }
 
-export function isCompletedState(estado) {
-  return estado === "pronto" || estado === "interrompido";
+export function isCompletedState(state) {
+  return state === "pronto" || state === "interrompido";
 }
 
-export function normalizeAi(ia) {
-  return ia === "gemini" ? "gemini" : "claude";
+export function normalizeAi(ai) {
+  return ai === "gemini" ? "gemini" : "claude";
 }
 
-export function chooseInitialSession(sessoes) {
-  if (!Array.isArray(sessoes) || sessoes.length === 0) return null;
-  const ordenadas = [...sessoes].sort((a, b) => {
+export function chooseInitialSession(sessions) {
+  if (!Array.isArray(sessions) || sessions.length === 0) return null;
+  const sorted = [...sessions].sort((a, b) => {
     const msA = toMs(a.ultimaAtividade) ?? -Infinity;
     const msB = toMs(b.ultimaAtividade) ?? -Infinity;
     return msB - msA;
   });
-  const trabalhando = ordenadas.find((sessao) => sessao.estado === "trabalhando");
-  return (trabalhando ?? ordenadas[0]).id;
+  const working = sorted.find((session) => session.estado === "trabalhando");
+  return (working ?? sorted[0]).id;
 }
 
-export function sortAgents(agentes) {
-  if (!Array.isArray(agentes)) return [];
-  return [...agentes].sort((a, b) => {
+export function sortAgents(agents) {
+  if (!Array.isArray(agents)) return [];
+  return [...agents].sort((a, b) => {
     const msA = toMs(a.inicio) ?? Infinity;
     const msB = toMs(b.inicio) ?? Infinity;
     return msA - msB;
   });
 }
 
-export function toolsSummary(ferramentas) {
-  const total = typeof ferramentas === "number"
-    ? ferramentas
-    : Array.isArray(ferramentas)
-      ? ferramentas.length
+export function toolsSummary(tools) {
+  const total = typeof tools === "number"
+    ? tools
+    : Array.isArray(tools)
+      ? tools.length
       : null;
   if (total === null || !Number.isFinite(total)) return "";
-  return `${total} ${total === 1 ? "ferramenta" : "ferramentas"}`;
+  return `${total} ${total === 1 ? "tool" : "tools"}`;
 }
 
-export function sessionLabelParts(sessao) {
-  const titulo = typeof sessao?.titulo === "string" ? sessao.titulo.trim() : "";
-  const nome = typeof sessao?.nome === "string" ? sessao.nome.trim() : "";
-  if (titulo) {
-    return { principal: titulo, secundario: nome };
+export function sessionLabelParts(session) {
+  const title = typeof session?.titulo === "string" ? session.titulo.trim() : "";
+  const name = typeof session?.nome === "string" ? session.nome.trim() : "";
+  if (title) {
+    return { principal: title, secundario: name };
   }
-  return { principal: nome || String(sessao?.id ?? ""), secundario: "" };
+  return { principal: name || String(session?.id ?? ""), secundario: "" };
 }

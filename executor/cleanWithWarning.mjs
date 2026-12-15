@@ -1,11 +1,11 @@
-// Roda a limpeza do fim da execução. Se ela falhar, só avisa: o resultado e o código de saída já estão decididos
-// e a falha de apagar uma pasta temporária não os muda nem os esconde.
+// Runs the cleanup at the end of the execution. If it fails, it only warns: the result and the exit code are already decided,
+// and failing to delete a temporary folder changes neither nor hides them.
 
-/** @param {() => Promise<void>} limpar @param {(linha: string) => void} avisar */
-export async function cleanWithWarning(limpar, avisar) {
+/** @param {() => Promise<void>} cleanup @param {(line: string) => void} warn */
+export async function cleanWithWarning(cleanup, warn) {
   try {
-    await limpar();
-  } catch (erro) {
-    avisar(`Aviso: não deu para apagar a pasta temporária do padrão (${erro.message}); apague-a à mão.`);
+    await cleanup();
+  } catch (error) {
+    warn(`Warning: could not delete the standard's temporary folder (${error.message}); delete it by hand.`);
   }
 }

@@ -1,5 +1,5 @@
 /**
- * Desenho do nó de um agente (linha e painel de detalhe) na árvore.
+ * Draws an agent node (row and detail panel) in the tree.
  */
 
 import { duracao, stateLabel } from "./treeDrawing.js";
@@ -16,68 +16,68 @@ import {
   agentMetadataText,
 } from "./panelTexts.js";
 
-function criarSpan(classe, texto) {
-  const elemento = document.createElement("span");
-  elemento.className = classe;
-  if (texto !== undefined) {
-    elemento.textContent = texto;
+function createSpan(className, text) {
+  const element = document.createElement("span");
+  element.className = className;
+  if (text !== undefined) {
+    element.textContent = text;
   }
-  return elemento;
+  return element;
 }
 
-/** Cria um bloco de texto monoespaçado com rolagem própria para tarefa ou retorno. */
-function criarSecaoDeDetalhe(rotulo, conteudo, textoVazio, tipoBloco) {
-  const secao = document.createElement("div");
-  secao.className = "agente-secao";
+/** Creates a monospaced text block with its own scrolling for the task or the output. */
+function createDetailSection(label, content, emptyText, blockType) {
+  const section = document.createElement("div");
+  section.className = "agente-secao";
 
-  const titulo = document.createElement("p");
-  titulo.className = "agente-secao-rotulo";
-  titulo.textContent = rotulo;
+  const title = document.createElement("p");
+  title.className = "agente-secao-rotulo";
+  title.textContent = label;
 
-  const texto = safeText(conteudo).trim();
+  const text = safeText(content).trim();
   const pre = document.createElement("pre");
   pre.className =
-    texto.length > 0
+    text.length > 0
       ? "agente-bloco-mono"
       : "agente-bloco-mono agente-bloco-mono--vazio";
-  pre.dataset.rolagemBloco = tipoBloco;
+  pre.dataset.rolagemBloco = blockType;
   pre.tabIndex = 0;
-  pre.setAttribute("aria-label", rotulo);
-  pre.textContent = texto.length > 0 ? texto : textoVazio;
+  pre.setAttribute("aria-label", label);
+  pre.textContent = text.length > 0 ? text : emptyText;
 
-  secao.append(titulo, pre);
-  return secao;
+  section.append(title, pre);
+  return section;
 }
 
-/** Cria o painel expansível com metadados, tarefa e retorno de um agente. */
-function criarDetalheDoAgente(agente, detalheId, chave, estadoNormalizado) {
-  const detalhe = document.createElement("div");
-  detalhe.id = detalheId;
-  detalhe.className = "agente-detalhe";
+/** Creates the expandable panel with an agent's metadata, task and output. */
+function createAgentDetail(agent, detailId, key, normalizedState) {
+  const detail = document.createElement("div");
+  detail.id = detailId;
+  detail.className = "agente-detalhe";
 
-  const metadados = agentMetadataText(agente);
-  if (metadados.length > 0) {
+  const metadata = agentMetadataText(agent);
+  if (metadata.length > 0) {
     const info = document.createElement("p");
     info.className = "agente-detalhe-info";
-    info.textContent = metadados;
-    detalhe.append(info);
+    info.textContent = metadata;
+    detail.append(info);
   }
 
-  const textoRetornoVazio =
-    estadoNormalizado === "rodando"
-      ? "Aguardando retorno..."
-      : "Sem retorno registrado.";
+  const emptyReturnText =
+    normalizedState === "rodando"
+      ? "Waiting for output..."
+      : "No output recorded.";
 
-  detalhe.append(
-    criarSecaoDeDetalhe("Tarefa", agente?.tarefa, "Sem tarefa registrada.", `tarefa:${chave}`),
-    criarSecaoDeDetalhe("Retorno", agente?.retorno, textoRetornoVazio, `retorno:${chave}`)
+  detail.append(
+    createDetailSection("Task", agent?.tarefa, "No task recorded.", `tarefa:${key}`),
+    createDetailSection("Output", agent?.retorno, emptyReturnText, `retorno:${key}`)
   );
 
-  return detalhe;
+  return detail;
 }
 
 /**
- * Cria o elemento de lista de um agente na árvore.
+ * Creates the list element of an agent in the tree.
  *
  * @param {{
  *   sessaoId: string,
@@ -99,16 +99,16 @@ export function createAgentNode({
   animarEntrada,
   aoAlternarSelecao,
 }) {
-  const agenteId = safeText(agente?.id);
-  const chave = agentKey(sessaoId, agenteId);
-  const iaNormalizada = normalizeAi(agente?.ia);
-  const estadoNormalizado = normalizeAgentState(agente?.estado);
-  const detalheId = `detalhe-${encodeURIComponent(chave)}`;
+  const agentId = safeText(agente?.id);
+  const key = agentKey(sessaoId, agentId);
+  const normalizedAi = normalizeAi(agente?.ia);
+  const normalizedState = normalizeAgentState(agente?.estado);
+  const detailId = `detalhe-${encodeURIComponent(key)}`;
 
   const item = document.createElement("li");
   item.className = "agente-no";
-  item.dataset.ia = iaNormalizada;
-  item.dataset.estado = estadoNormalizado;
+  item.dataset.ia = normalizedAi;
+  item.dataset.estado = normalizedState;
 
   if (selecionado) {
     item.classList.add("agente-no--selecionado");
@@ -118,67 +118,67 @@ export function createAgentNode({
     item.classList.add("agente-no--nova");
   }
 
-  const bloco = document.createElement("div");
-  bloco.className = "agente-bloco";
+  const block = document.createElement("div");
+  block.className = "agente-bloco";
 
-  const tipoTexto = safeText(agente?.tipo).trim() || "agente";
-  const descricaoTexto = safeText(agente?.descricao).trim();
-  const stateLabelText = stateLabel(estadoNormalizado);
-  const tempoFormatado = duracao(agentTimeMs(agente, agoraMs, geradoEm));
+  const typeText = safeText(agente?.tipo).trim() || "agent";
+  const descriptionText = safeText(agente?.descricao).trim();
+  const stateLabelText = stateLabel(normalizedState);
+  const formattedTime = duracao(agentTimeMs(agente, agoraMs, geradoEm));
 
-  const botaoLinha = document.createElement("button");
-  botaoLinha.type = "button";
-  botaoLinha.className = "agente-linha";
-  botaoLinha.dataset.focoId = `agente:${chave}`;
-  botaoLinha.setAttribute("aria-expanded", selecionado ? "true" : "false");
+  const rowButton = document.createElement("button");
+  rowButton.type = "button";
+  rowButton.className = "agente-linha";
+  rowButton.dataset.focoId = `agente:${key}`;
+  rowButton.setAttribute("aria-expanded", selecionado ? "true" : "false");
   if (selecionado) {
-    botaoLinha.setAttribute("aria-controls", detalheId);
+    rowButton.setAttribute("aria-controls", detailId);
   }
-  botaoLinha.setAttribute(
+  rowButton.setAttribute(
     "aria-label",
     agentAccessibleLabel({
-      tipoTexto,
-      iaNormalizada,
-      descricaoTexto,
+      tipoTexto: typeText,
+      iaNormalizada: normalizedAi,
+      descricaoTexto: descriptionText,
       stateLabelText,
-      tempoFormatado,
+      tempoFormatado: formattedTime,
     })
   );
 
-  const ponto = criarSpan("agente-ponto");
-  ponto.setAttribute("aria-hidden", "true");
+  const dot = createSpan("agente-ponto");
+  dot.setAttribute("aria-hidden", "true");
 
-  const tipo = criarSpan("agente-tipo", tipoTexto);
+  const type = createSpan("agente-tipo", typeText);
 
-  const descricao = criarSpan("agente-descricao", descricaoTexto);
-  if (descricaoTexto.length > 0) {
-    descricao.title = descricaoTexto;
+  const description = createSpan("agente-descricao", descriptionText);
+  if (descriptionText.length > 0) {
+    description.title = descriptionText;
   }
 
-  const meta = criarSpan("agente-meta");
-  const spanEstado = criarSpan("agente-estado", stateLabelText);
-  const spanTempo = criarSpan("agente-tempo", tempoFormatado);
+  const meta = createSpan("agente-meta");
+  const stateSpan = createSpan("agente-estado", stateLabelText);
+  const timeSpan = createSpan("agente-tempo", formattedTime);
 
-  const inicioMs = toMilliseconds(agente?.inicio);
-  if (estadoNormalizado === "rodando" && inicioMs !== null && agente?.fim == null) {
-    spanTempo.dataset.tempoRodando = String(inicioMs);
+  const startMs = toMilliseconds(agente?.inicio);
+  if (normalizedState === "rodando" && startMs !== null && agente?.fim == null) {
+    timeSpan.dataset.tempoRodando = String(startMs);
   }
 
-  meta.append(spanEstado, spanTempo);
-  botaoLinha.append(ponto, tipo, descricao, meta);
+  meta.append(stateSpan, timeSpan);
+  rowButton.append(dot, type, description, meta);
 
-  botaoLinha.addEventListener("click", () => {
-    aoAlternarSelecao(chave);
+  rowButton.addEventListener("click", () => {
+    aoAlternarSelecao(key);
   });
 
-  bloco.append(botaoLinha);
+  block.append(rowButton);
 
   if (selecionado) {
-    bloco.append(
-      criarDetalheDoAgente(agente, detalheId, chave, estadoNormalizado)
+    block.append(
+      createAgentDetail(agente, detailId, key, normalizedState)
     );
   }
 
-  item.append(bloco);
+  item.append(block);
   return item;
 }

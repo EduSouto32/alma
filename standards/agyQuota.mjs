@@ -1,42 +1,40 @@
-// Lê a saída JSON de `agy usage --json` para as janelas do Gemini. Função pura.
+// Reads the JSON output of `agy usage --json` for the Gemini windows. Pure function.
 
-const GRUPO_GEMINI = "Gemini Models";
+const GEMINI_GROUP = "Gemini Models";
 
 /** @returns {number | null} */
-function usadoDoBucket(buckets, id) {
+function usedFromBucket(buckets, id) {
   const bucket = buckets.find((item) => item && item.id === id);
-  const fracao = bucket?.remaining_fraction;
-  if (typeof fracao !== "number" || !Number.isFinite(fracao)) return null;
-  return Math.round((1 - fracao) * 100) || 0;
+  const fraction = bucket?.remaining_fraction;
+  if (typeof fraction !== "number" || !Number.isFinite(fraction)) return null;
+  return Math.round((1 - fraction) * 100) || 0;
 }
 
 /**
- * Extrai o uso percentual do Gemini (5h e semanal) da saída de `agy usage --json`.
- * Devolve `{ sessao, semana }` ou `null` se não der para ler.
+ * Extracts the Gemini percentage usage (5h and weekly) from the output of `agy usage --json`.
+ * Returns `{ sessao, semana }` or `null` if it cannot be read.
  *
- * @param {string | null | undefined} texto
+ * @param {string | null | undefined} text
  * @returns {{ sessao: number | null, semana: number | null } | null}
  */
-export function readAgyQuota(texto) {
-  if (typeof texto !== "string" || !texto.trim()) return null;
+export function readAgyQuota(text) {
+  if (typeof text !== "string" || !text.trim()) return null;
 
-  let dados;
+  let data;
   try {
-    dados = JSON.parse(texto);
+    data = JSON.parse(text);
   } catch {
     return null;
   }
 
-  const grupos = dados?.command?.data?.groups;
-  if (!Array.isArray(grupos)) return null;
+  const groups = data?.command?.data?.groups;
+  if (!Array.isArray(groups)) return null;
 
-  const grupo = grupos.find(
-    (g) => g && g.name === GRUPO_GEMINI,
-  );
-  if (!grupo || !Array.isArray(grupo.buckets)) return null;
+  const group = groups.find((g) => g && g.name === GEMINI_GROUP);
+  if (!group || !Array.isArray(group.buckets)) return null;
 
-  const sessao = usadoDoBucket(grupo.buckets, "gemini-5h");
-  const semana = usadoDoBucket(grupo.buckets, "gemini-weekly");
+  const sessao = usedFromBucket(group.buckets, "gemini-5h");
+  const semana = usedFromBucket(group.buckets, "gemini-weekly");
   if (sessao === null && semana === null) return null;
 
   return { sessao, semana };

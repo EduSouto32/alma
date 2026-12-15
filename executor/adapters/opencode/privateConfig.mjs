@@ -1,4 +1,4 @@
-// Modelo e permissões do perfil privado, o padrão de runOnOpencode (ver opencodeProfiles.mjs).
+// Model and permissions of the private profile, the default for runOnOpencode (see opencodeProfiles.mjs).
 
 export const PRIVATE_MODEL = "opencode/deepseek-v4.1-flash-free";
 

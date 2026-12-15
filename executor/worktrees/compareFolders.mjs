@@ -1,17 +1,17 @@
-// Compara pastas normalizadas (sem caixa no Windows). Funções puras.
+// Compares normalized folders (case-insensitive on Windows). Pure functions.
 import path from "node:path";
 
-function paraComparar(caminho) {
-  const absoluto = path.resolve(caminho);
-  return process.platform === "win32" ? absoluto.toLowerCase() : absoluto;
+function toComparable(filePath) {
+  const absolute = path.resolve(filePath);
+  return process.platform === "win32" ? absolute.toLowerCase() : absolute;
 }
 
 export function sameFolder(a, b) {
-  return paraComparar(a) === paraComparar(b);
+  return toComparable(a) === toComparable(b);
 }
 
-export function isInside(pai, filho) {
-  const relativo = path.relative(paraComparar(pai), paraComparar(filho));
-  if (relativo === "") return true;
-  return relativo !== ".." && !relativo.startsWith(`..${path.sep}`) && !path.isAbsolute(relativo);
+export function isInside(parent, child) {
+  const relative = path.relative(toComparable(parent), toComparable(child));
+  if (relative === "") return true;
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }

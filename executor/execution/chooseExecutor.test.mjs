@@ -3,25 +3,25 @@ import { test } from "node:test";
 import { ROLES } from "../plan/roles.mjs";
 import { chooseExecutor } from "./chooseExecutor.mjs";
 
-const TODOS = ["gemini", "opencode", "implementer", "tester"];
-const sem = (...fora) => TODOS.filter((executor) => !fora.includes(executor));
+const ALL = ["gemini", "opencode", "implementer", "tester"];
+const without = (...excluded) => ALL.filter((executor) => !excluded.includes(executor));
 
-/** Sozinha no plano, salvo quando o teste passa as partes. */
-function escolher({ papel = "mecanico", revisar, parte = { id: "a", papel, revisar }, partes = [parte], decisao = "normal", disponiveis = TODOS, gravado = null } = {}) {
+/** Alone in the plan, unless the test passes the parts. */
+function choose({ papel = "mecanico", revisar, parte = { id: "a", papel, revisar }, partes = [parte], decisao = "normal", disponiveis = ALL, gravado = null } = {}) {
   return chooseExecutor({ parte, partes, decisao, disponiveis, gravado });
 }
 
-const exploracoes = [
+const explorations = [
   { id: "a", papel: "explorar" },
   { id: "x", papel: "front" },
   { id: "b", papel: "explorar" },
   { id: "c", papel: "explorar" },
   { id: "d", papel: "explorar" },
 ];
-const explorar = (id, entrada = {}) => escolher({ parte: exploracoes.find((p) => p.id === id), partes: exploracoes, ...entrada });
+const explore = (id, entrada = {}) => choose({ parte: explorations.find((p) => p.id === id), partes: explorations, ...entrada });
 
-// Por decisão e papel: quem roda sem revisar e com revisar. null = espera.
-const TABELA = {
+// By decision and role: who runs without review and with review. null = waits.
+const TABLE = {
   normal: {
     explorar: ["gemini", "gemini"],
     front: ["gemini", "gemini"],
@@ -52,113 +52,113 @@ const TABELA = {
   },
 };
 
-for (const [decisao, papeis] of Object.entries(TABELA)) {
-  test(`${decisao}: cada papel, com e sem revisar, roda em quem a regra manda ou espera`, () => {
-    assert.deepEqual(Object.keys(papeis), Object.keys(ROLES));
-    for (const [papel, esperados] of Object.entries(papeis)) {
-      for (const [indice, revisar] of [false, true].entries()) {
-        const escolha = escolher({ papel, revisar, decisao });
-        assert.equal(escolha.executor ?? null, esperados[indice], `${papel}, revisar: ${revisar}`);
-        if (esperados[indice] === null) assert.match(escolha.espera, /no limite da cota/);
+for (const [decisao, roles] of Object.entries(TABLE)) {
+  test(`${decisao}: each role, with and without review, runs on whoever the rule says or waits`, () => {
+    assert.deepEqual(Object.keys(roles), Object.keys(ROLES));
+    for (const [papel, expected] of Object.entries(roles)) {
+      for (const [index, revisar] of [false, true].entries()) {
+        const choice = choose({ papel, revisar, decisao });
+        assert.equal(choice.executor ?? null, expected[index], `${papel}, revisar: ${revisar}`);
+        if (expected[index] === null) assert.match(choice.espera, /at the quota limit/);
       }
     }
   });
 }
 
-test("só explorar divide as partes com a reserva, que é o opencode", () => {
+test("only explorar splits the parts with the reserve, which is opencode", () => {
   assert.equal(ROLES.explorar.reserva, "opencode");
   assert.deepEqual(Object.keys(ROLES).filter((papel) => ROLES[papel].divideComReserva), ["explorar"]);
 });
 
-test("explorar alterna pela posição entre as partes explorar, e isso não é troca", () => {
+test("explorar alternates by position among the explorar parts, and that is not a switch", () => {
   assert.deepEqual(
-    ["a", "b", "c", "d"].map((id) => explorar(id)),
+    ["a", "b", "c", "d"].map((id) => explore(id)),
     ["gemini", "opencode", "gemini", "opencode"].map((executor) => ({ executor, motivoDaTroca: null })),
   );
 });
 
-test("explorar uma parte que não está no plano é erro", () => {
-  assert.throws(() => escolher({ papel: "explorar", partes: [] }), /não está no plan/);
+test("exploring a part that is not in the plan is an error", () => {
+  assert.throws(() => choose({ papel: "explorar", partes: [] }), /is not in the plan/);
 });
 
-test("gemini no limite: a troca leva o motivo, e quem já era do opencode não trocou", () => {
-  const trocada = { executor: "opencode", motivoDaTroca: "Gemini no limite da cota" };
-  assert.deepEqual(explorar("a", { decisao: "gemini-no-limite" }), trocada);
-  assert.deepEqual(explorar("b", { decisao: "gemini-no-limite" }), { executor: "opencode", motivoDaTroca: null });
-  assert.deepEqual(escolher({ papel: "front", decisao: "gemini-no-limite" }), {
+test("gemini at the limit: the switch carries the reason, and whoever was already with opencode did not switch", () => {
+  const switched = { executor: "opencode", motivoDaTroca: "Gemini at the quota limit" };
+  assert.deepEqual(explore("a", { decisao: "gemini-no-limite" }), switched);
+  assert.deepEqual(explore("b", { decisao: "gemini-no-limite" }), { executor: "opencode", motivoDaTroca: null });
+  assert.deepEqual(choose({ papel: "front", decisao: "gemini-no-limite" }), {
     executor: "implementer",
-    motivoDaTroca: "Gemini no limite da cota",
+    motivoDaTroca: "Gemini at the quota limit",
   });
 });
 
-test("claude no limite: a divisão com o opencode continua", () => {
-  assert.equal(explorar("b", { decisao: "claude-no-limite" }).executor, "opencode");
+test("claude at the limit: the division with opencode continues", () => {
+  assert.equal(explore("b", { decisao: "claude-no-limite" }).executor, "opencode");
 });
 
-test("os dois no limite: até a parte do opencode espera", () => {
-  assert.match(explorar("b", { decisao: "os-dois-no-limite" }).espera, /Claude e Gemini/);
+test("both at the limit: even the part that would be opencode's waits", () => {
+  assert.match(explore("b", { decisao: "os-dois-no-limite" }).espera, /Claude and Gemini/);
 });
 
-test("decisão null não troca nem espera por cota", () => {
+test("null decision neither switches nor waits for quota", () => {
   for (const papel of Object.keys(ROLES)) {
-    assert.deepEqual(escolher({ papel, revisar: true, decisao: null }), {
+    assert.deepEqual(choose({ papel, revisar: true, decisao: null }), {
       executor: ROLES[papel].executor,
       motivoDaTroca: null,
     });
   }
 });
 
-test("reserva indisponível: a parte espera e o motivo diz isso", () => {
+test("reserve unavailable: the part waits and the reason says so", () => {
   const decisao = "gemini-no-limite";
-  assert.match(escolher({ decisao, disponiveis: sem("implementer") }).espera, /reserva implementer está indisponível/);
-  assert.match(explorar("a", { decisao, disponiveis: sem("opencode") }).espera, /reserva opencode está indisponível/);
-  assert.match(explorar("b", { decisao, disponiveis: sem("opencode") }).espera, /reserva opencode está indisponível/);
+  assert.match(choose({ decisao, disponiveis: without("implementer") }).espera, /reserve implementer is unavailable/);
+  assert.match(explore("a", { decisao, disponiveis: without("opencode") }).espera, /reserve opencode is unavailable/);
+  assert.match(explore("b", { decisao, disponiveis: without("opencode") }).espera, /reserve opencode is unavailable/);
 });
 
-test("opencode indisponível na divisão: fica com o gemini, e o motivo diz isso", () => {
-  assert.deepEqual(explorar("b", { disponiveis: sem("opencode") }), {
+test("opencode unavailable in the division: stays with gemini, and the reason says so", () => {
+  assert.deepEqual(explore("b", { disponiveis: without("opencode") }), {
     executor: "gemini",
-    motivoDaTroca: "opencode indisponível: a parte fica com gemini",
+    motivoDaTroca: "opencode unavailable: the part stays with gemini",
   });
 });
 
-test("executor do papel indisponível, sem limite de cota: espera em vez de trocar", () => {
-  assert.deepEqual(escolher({ disponiveis: sem("gemini") }), { espera: "gemini indisponível" });
-  assert.deepEqual(escolher({ papel: "regra", disponiveis: [] }), { espera: "implementer indisponível" });
-  assert.deepEqual(explorar("b", { disponiveis: sem("gemini", "opencode") }), { espera: "gemini indisponível" });
+test("role's executor unavailable, without quota limit: waits instead of switching", () => {
+  assert.deepEqual(choose({ disponiveis: without("gemini") }), { espera: "gemini unavailable" });
+  assert.deepEqual(choose({ papel: "regra", disponiveis: [] }), { espera: "implementer unavailable" });
+  assert.deepEqual(explore("b", { disponiveis: without("gemini", "opencode") }), { espera: "gemini unavailable" });
 });
 
-const naReserva = { executor: "implementer", motivoDaTroca: "Gemini no limite da cota" };
+const onReserve = { executor: "implementer", motivoDaTroca: "Gemini at the quota limit" };
 
-test("executor gravado com folga é mantido, com o motivo da troca dele", () => {
+test("recorded executor with room is kept, with its switch reason", () => {
   for (const decisao of ["normal", "gemini-no-limite", null]) {
-    assert.deepEqual(escolher({ decisao, gravado: naReserva }), naReserva);
+    assert.deepEqual(choose({ decisao, gravado: onReserve }), onReserve);
   }
-  const noOpencode = { executor: "opencode", motivoDaTroca: "Gemini no limite da cota" };
-  assert.deepEqual(explorar("a", { decisao: "claude-no-limite", gravado: noOpencode }), noOpencode);
+  const onOpencode = { executor: "opencode", motivoDaTroca: "Gemini at the quota limit" };
+  assert.deepEqual(explore("a", { decisao: "claude-no-limite", gravado: onOpencode }), onOpencode);
 });
 
-test("executor gravado sem folga: vale a escolha normal", () => {
-  assert.deepEqual(escolher({ decisao: "claude-no-limite", gravado: naReserva }), { executor: "gemini", motivoDaTroca: null });
-  const noGemini = { executor: "gemini", motivoDaTroca: null };
-  assert.deepEqual(escolher({ decisao: "gemini-no-limite", gravado: noGemini }), naReserva);
+test("recorded executor without room: the normal choice applies", () => {
+  assert.deepEqual(choose({ decisao: "claude-no-limite", gravado: onReserve }), { executor: "gemini", motivoDaTroca: null });
+  const onGemini = { executor: "gemini", motivoDaTroca: null };
+  assert.deepEqual(choose({ decisao: "gemini-no-limite", gravado: onGemini }), onReserve);
 });
 
-test("executor gravado indisponível: vale a escolha normal", () => {
-  assert.deepEqual(escolher({ disponiveis: sem("implementer"), gravado: naReserva }), {
+test("recorded executor unavailable: the normal choice applies", () => {
+  assert.deepEqual(choose({ disponiveis: without("implementer"), gravado: onReserve }), {
     executor: "gemini",
     motivoDaTroca: null,
   });
 });
 
-test("executor gravado não passa por cima da espera por cota", () => {
+test("recorded executor does not override the quota wait", () => {
   const gravado = { executor: "gemini", motivoDaTroca: null };
-  assert.ok(escolher({ revisar: true, decisao: "claude-no-limite", gravado }).espera);
-  assert.ok(explorar("b", { decisao: "os-dois-no-limite", gravado: { executor: "opencode", motivoDaTroca: null } }).espera);
+  assert.ok(choose({ revisar: true, decisao: "claude-no-limite", gravado }).espera);
+  assert.ok(explore("b", { decisao: "os-dois-no-limite", gravado: { executor: "opencode", motivoDaTroca: null } }).espera);
 });
 
-test("executor gravado que o papel não admite é ignorado: regra nunca troca", () => {
+test("recorded executor the role does not admit is ignored: regra never switches", () => {
   const gravado = { executor: "gemini", motivoDaTroca: null };
-  assert.deepEqual(escolher({ papel: "regra", gravado }), { executor: "implementer", motivoDaTroca: null });
-  assert.ok(escolher({ papel: "regra", decisao: "claude-no-limite", gravado }).espera);
+  assert.deepEqual(choose({ papel: "regra", gravado }), { executor: "implementer", motivoDaTroca: null });
+  assert.ok(choose({ papel: "regra", decisao: "claude-no-limite", gravado }).espera);
 });

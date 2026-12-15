@@ -6,9 +6,9 @@ import { COMMAND_LINE_CAP } from "../shared/validateLineSize.mjs";
 import { PRIVATE_MODEL } from "./privateConfig.mjs";
 import { buildArguments } from "./buildArguments.mjs";
 
-const promptBase = 'o prompt; $(x) "q"';
+const promptBase = 'the prompt; $(x) "q"';
 
-test("monta os argumentos exatos com --pure, --format json, modelo privado fixo e prompt num só argumento", () => {
+test("builds the exact arguments with --pure, --format json, fixed private model and the prompt in a single argument", () => {
   assert.deepEqual(buildArguments({ prompt: promptBase }), [
     "run",
     "--pure",
@@ -19,34 +19,34 @@ test("monta os argumentos exatos com --pure, --format json, modelo privado fixo 
   ]);
 });
 
-test("ignora qualquer tentativa de passar outro modelo ou modo e nunca usa --auto", () => {
-  const argumentos = buildArguments({ prompt: promptBase, modelo: "opencode/nemotron-3.5-super-vl-free", modo: "publico" });
-  assert.equal(argumentos[argumentos.indexOf("-m") + 1], PRIVATE_MODEL);
-  assert.ok(!argumentos.includes("--auto"));
-  assert.ok(!argumentos.includes("opencode/nemotron-3.5-super-vl-free"));
+test("ignores any attempt to pass another model or mode and never uses --auto", () => {
+  const args = buildArguments({ prompt: promptBase, modelo: "opencode/nemotron-3.5-super-vl-free", modo: "publico" });
+  assert.equal(args[args.indexOf("-m") + 1], PRIVATE_MODEL);
+  assert.ok(!args.includes("--auto"));
+  assert.ok(!args.includes("opencode/nemotron-3.5-super-vl-free"));
 });
 
-test("a linha montada no teto exato passa; um caractere a mais é AdapterPromptTooLargeError", () => {
+test("the line assembled at the exact cap passes; one character more is an AdapterPromptTooLargeError", () => {
   assert.equal(COMMAND_LINE_CAP, 24_000);
-  const linha = (prompt) =>
-    commandLineSize(buildArguments({ prompt: "x" }).map((a, i, lista) => (i === lista.length - 1 ? prompt : a)));
-  const folga = COMMAND_LINE_CAP - linha("a") + 1;
-  const promptNoTeto = "a".repeat(folga);
-  assert.equal(linha(promptNoTeto), COMMAND_LINE_CAP);
-  assert.doesNotThrow(() => buildArguments({ prompt: promptNoTeto }));
+  const line = (prompt) =>
+    commandLineSize(buildArguments({ prompt: "x" }).map((a, i, list) => (i === list.length - 1 ? prompt : a)));
+  const slack = COMMAND_LINE_CAP - line("a") + 1;
+  const promptAtCap = "a".repeat(slack);
+  assert.equal(line(promptAtCap), COMMAND_LINE_CAP);
+  assert.doesNotThrow(() => buildArguments({ prompt: promptAtCap }));
   assert.throws(
-    () => buildArguments({ prompt: promptNoTeto + "a" }),
-    (erro) => erro instanceof AdapterPromptTooLargeError && erro.cli === "opencode" && erro.tamanho === COMMAND_LINE_CAP + 1 && erro.teto === COMMAND_LINE_CAP,
+    () => buildArguments({ prompt: promptAtCap + "a" }),
+    (error) => error instanceof AdapterPromptTooLargeError && error.cli === "opencode" && error.tamanho === COMMAND_LINE_CAP + 1 && error.teto === COMMAND_LINE_CAP,
   );
 });
 
-test("prompt cheio de aspas conta o escape: no limite exato passa, um caractere a mais recusa", () => {
-  const linha = (prompt) =>
-    commandLineSize(buildArguments({ prompt: "x" }).map((a, i, lista) => (i === lista.length - 1 ? prompt : a)));
-  const contribuicao = COMMAND_LINE_CAP - linha("a") + 1;
-  const aspas = Math.floor((contribuicao - 2) / 2);
-  const promptNoTeto = '"'.repeat(aspas) + "a".repeat(contribuicao - 2 - 2 * aspas);
-  assert.equal(linha(promptNoTeto), COMMAND_LINE_CAP);
-  assert.doesNotThrow(() => buildArguments({ prompt: promptNoTeto }));
-  assert.throws(() => buildArguments({ prompt: promptNoTeto + "a" }), AdapterPromptTooLargeError);
+test("a prompt full of quotes counts the escape: at the exact cap it passes, one character more is refused", () => {
+  const line = (prompt) =>
+    commandLineSize(buildArguments({ prompt: "x" }).map((a, i, list) => (i === list.length - 1 ? prompt : a)));
+  const contribution = COMMAND_LINE_CAP - line("a") + 1;
+  const quotes = Math.floor((contribution - 2) / 2);
+  const promptAtCap = '"'.repeat(quotes) + "a".repeat(contribution - 2 - 2 * quotes);
+  assert.equal(line(promptAtCap), COMMAND_LINE_CAP);
+  assert.doesNotThrow(() => buildArguments({ prompt: promptAtCap }));
+  assert.throws(() => buildArguments({ prompt: promptAtCap + "a" }), AdapterPromptTooLargeError);
 });

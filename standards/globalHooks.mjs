@@ -1,59 +1,59 @@
-// Ganchos instalados no Claude de fora do Orca (os que rodam scripts de ~/.claude/hooks) valem
-// em toda conta: cada perfil do Orca tem o próprio settings.json e não os herda sozinho. Funções puras.
+// Hooks installed in the Claude outside Orca (the ones that run scripts from ~/.claude/hooks) apply to every account:
+// each Orca profile has its own settings.json and does not inherit them on its own. Pure functions.
 
-const textoDo = (gancho) => [gancho?.command, ...(gancho?.args ?? [])].join(" ").replaceAll("\\", "/").toLowerCase();
+const textOf = (hook) => [hook?.command, ...(hook?.args ?? [])].join(" ").replaceAll("\\", "/").toLowerCase();
 
-/** O gancho roda um script da pasta de ganchos globais? */
-export function isGlobal(gancho, pastaDeGanchos) {
-  return textoDo(gancho).includes(pastaDeGanchos.replaceAll("\\", "/").toLowerCase());
+/** Does the hook run a script from the global hooks folder? */
+export function isGlobal(hook, hooksFolder) {
+  return textOf(hook).includes(hooksFolder.replaceAll("\\", "/").toLowerCase());
 }
 
-/** Os ganchos globais do settings de origem, por evento, com o matcher de cada um. */
-export function globalHooksOf(settings, pastaDeGanchos) {
-  const achados = [];
-  for (const [evento, grupos] of Object.entries(settings?.hooks ?? {})) {
-    for (const grupo of grupos ?? []) {
-      for (const gancho of grupo.hooks ?? []) {
-        if (isGlobal(gancho, pastaDeGanchos)) achados.push({ evento, matcher: grupo.matcher, gancho });
+/** The global hooks of the source settings, per event, with the matcher of each one. */
+export function globalHooksOf(settings, hooksFolder) {
+  const found = [];
+  for (const [event, groups] of Object.entries(settings?.hooks ?? {})) {
+    for (const group of groups ?? []) {
+      for (const hook of group.hooks ?? []) {
+        if (isGlobal(hook, hooksFolder)) found.push({ evento: event, matcher: group.matcher, gancho: hook });
       }
     }
   }
-  return achados;
+  return found;
 }
 
-const mesmo = (a, b) => textoDo(a) === textoDo(b);
+const same = (a, b) => textOf(a) === textOf(b);
 
 /**
- * Devolve o settings do perfil com os ganchos globais da origem, sem tocar nos dos outros (os do Orca ficam).
- * Um gancho global que já está lá com outro formato (timeout, matcher) é trocado pela versão da origem; um que saiu
- * da origem sai do perfil, senão ele chamaria um script que não existe mais.
+ * Returns the profile's settings with the source's global hooks, without touching the others' (the Orca ones stay).
+ * A global hook already there in another format (timeout, matcher) is replaced by the source's version; one that left
+ * the source leaves the profile too, otherwise it would call a script that no longer exists.
  * @returns {{ settings: object, mudou: boolean }}
  */
-export function withGlobalHooks(settings, globais, pastaDeGanchos) {
-  const atual = structuredClone(settings ?? {});
-  let mudou = false;
+export function withGlobalHooks(settings, globals, hooksFolder) {
+  const current = structuredClone(settings ?? {});
+  let changed = false;
 
-  const saiuDaOrigem = (h) => isGlobal(h, pastaDeGanchos) && !globais.some(({ gancho }) => mesmo(gancho, h));
-  for (const [evento, grupos] of Object.entries(atual.hooks ?? {})) {
-    if (!(grupos ?? []).some((g) => (g.hooks ?? []).some(saiuDaOrigem))) continue;
-    for (const g of grupos) g.hooks = (g.hooks ?? []).filter((h) => !saiuDaOrigem(h));
-    atual.hooks[evento] = grupos.filter((g) => g.hooks.length > 0);
-    if (atual.hooks[evento].length === 0) delete atual.hooks[evento];
-    mudou = true;
+  const leftSource = (h) => isGlobal(h, hooksFolder) && !globals.some(({ gancho }) => same(gancho, h));
+  for (const [event, groups] of Object.entries(current.hooks ?? {})) {
+    if (!(groups ?? []).some((g) => (g.hooks ?? []).some(leftSource))) continue;
+    for (const g of groups) g.hooks = (g.hooks ?? []).filter((h) => !leftSource(h));
+    current.hooks[event] = groups.filter((g) => g.hooks.length > 0);
+    if (current.hooks[event].length === 0) delete current.hooks[event];
+    changed = true;
   }
 
-  for (const { evento, matcher, gancho } of globais) {
-    const grupos = (atual.hooks ??= {})[evento] ??= [];
-    const igual = grupos.some(
+  for (const { evento, matcher, gancho } of globals) {
+    const groups = (current.hooks ??= {})[evento] ??= [];
+    const equal = groups.some(
       (g) => g.matcher === matcher && (g.hooks ?? []).some((h) => JSON.stringify(h) === JSON.stringify(gancho)),
     );
-    if (igual) continue;
+    if (equal) continue;
 
-    // Tira a versão antiga do mesmo gancho, se houver, e põe a atual.
-    for (const g of grupos) g.hooks = (g.hooks ?? []).filter((h) => !mesmo(h, gancho));
-    atual.hooks[evento] = grupos.filter((g) => g.hooks.length > 0);
-    atual.hooks[evento].push(matcher === undefined ? { hooks: [gancho] } : { matcher, hooks: [gancho] });
-    mudou = true;
+    // Removes the old version of the same hook, if there is one, and puts the current one.
+    for (const g of groups) g.hooks = (g.hooks ?? []).filter((h) => !same(h, gancho));
+    current.hooks[evento] = groups.filter((g) => g.hooks.length > 0);
+    current.hooks[evento].push(matcher === undefined ? { hooks: [gancho] } : { matcher, hooks: [gancho] });
+    changed = true;
   }
-  return { settings: atual, mudou };
+  return { settings: current, mudou: changed };
 }

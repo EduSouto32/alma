@@ -1,27 +1,27 @@
-// As regras de --allowedTools do Claude: as ferramentas do agente sem o Bash puro e, se ele tem terminal,
-// só o check e a leitura do git. Cada regra vai como um argumento. Função pura.
-// As regras do terminal são EXATAS, sem ":*": o prefixo aceitaria argumento a mais, e `git diff --output=../x` escreveria
-// fora da pasta, ou o check receberia opções que mudam o que ele faz. Exata, a regra só casa com o comando inteiro.
+// Claude's --allowedTools rules: the agent's tools without bare Bash and, if it has a terminal,
+// only the check and reading git. Each rule goes as one argument. Pure function.
+// The terminal rules are EXACT, without ":*": the prefix would accept an extra argument, and `git diff --output=../x` would write
+// outside the folder, or the check would receive options that change what it does. Exact, the rule only matches the whole command.
 import { ClaudeInvalidCheckError } from "./claudeErrors.mjs";
 
-const LEITURA_DO_GIT = Object.freeze(["Bash(git status)", "Bash(git status --short)", "Bash(git diff)", "Bash(git diff HEAD)"]);
+const GIT_READ_RULES = Object.freeze(["Bash(git status)", "Bash(git status --short)", "Bash(git diff)", "Bash(git diff HEAD)"]);
 
-function validarCheck(check) {
-  if (typeof check !== "string" || check.trim() === "") throw new ClaudeInvalidCheckError(check, "está vazio");
-  if (/[()*\r\n]/.test(check)) throw new ClaudeInvalidCheckError(check, "parênteses e quebra de linha quebram a regra, e * viraria curinga");
+function validateCheck(check) {
+  if (typeof check !== "string" || check.trim() === "") throw new ClaudeInvalidCheckError(check, "is empty");
+  if (/[()*\r\n]/.test(check)) throw new ClaudeInvalidCheckError(check, "parentheses and line breaks break the rule, and * would become a wildcard");
 }
 
 /**
- * @param {{ ferramentas: string[], check?: string }} entrada ferramentas já no nome do Claude (Read, Bash...)
+ * @param {{ ferramentas: string[], check?: string }} input tools already in Claude's name (Read, Bash...)
  * @returns {string[]}
- * @throws {ClaudeInvalidCheckError} só quando o agente tem terminal e o check é dado e inválido
+ * @throws {ClaudeInvalidCheckError} only when the agent has a terminal and the check is given and invalid
  */
 export function buildPermissionRules({ ferramentas, check }) {
-  const regras = ferramentas.filter((ferramenta) => ferramenta !== "Bash");
-  if (!ferramentas.includes("Bash")) return regras;
+  const rules = ferramentas.filter((tool) => tool !== "Bash");
+  if (!ferramentas.includes("Bash")) return rules;
   if (check !== undefined) {
-    validarCheck(check);
-    regras.push(`Bash(${check.trim()})`);
+    validateCheck(check);
+    rules.push(`Bash(${check.trim()})`);
   }
-  return [...regras, ...LEITURA_DO_GIT];
+  return [...rules, ...GIT_READ_RULES];
 }

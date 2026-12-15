@@ -1,17 +1,17 @@
-# Tooltip (rótulo suspenso)
+# Tooltip (floating label)
 
-Um rótulo curto que responde "o que este controle faz?" quando ele não tem texto à vista. Nasce perto do gatilho e volta para ele, sem roubar mais atenção que o próprio controle.
+A short label that answers "what does this control do?" when it has no visible text. It appears near the trigger and returns to it, without taking more attention than the control itself.
 
-## Quando usar
+## When to use
 
-- Controle sem rótulo visível — um ícone-botão, um botão de barra — que precisa se explicar ao passar o mouse ou ao focar pelo teclado.
-- Informação acessória de uma linha: o nome da ação, o atalho de teclado, uma dica curta que ajuda mas não é obrigatória.
-- Nunca como o único lugar de uma informação essencial. Se a pessoa precisa do texto para agir, ele pertence à tela, não a um balão que depende de hover.
-- Só quando existe uma âncora estável (o gatilho) de onde posicionar o balão. Sem âncora, não é tooltip.
+- A control with no visible label — an icon button, a toolbar button — that needs to explain itself on mouse hover or keyboard focus.
+- One line of supporting information: the action's name, the keyboard shortcut, a short hint that helps but is not required.
+- Never as the only place for essential information. If the person needs the text to act, it belongs on the screen, not in a bubble that depends on hover.
+- Only when there is a stable anchor (the trigger) to position the bubble from. Without an anchor, it is not a tooltip.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-O gatilho anuncia o texto e o balão se identifica como descrição dele:
+The trigger announces the text, and the bubble identifies itself as its description:
 
 ```html
 <span class="com-dica">
@@ -22,14 +22,14 @@ O gatilho anuncia o texto e o balão se identifica como descrição dele:
 </span>
 ```
 
-- `role="tooltip"` e `id` no balão; `aria-describedby` no gatilho aponta para esse `id`. Mantenha o nó montado e alterne `data-open="true|false"`; não recrie o elemento a cada abertura.
-- Abre em `pointerenter` de `.com-dica` e em `focus` do gatilho (teclado); o atraso curto é do CSS.
-- Fecha em `pointerleave` de `.com-dica`, em `blur` e no `Esc`, na hora. O contêiner abraça gatilho e balão, e o `::after` cobre a lacuna entre os dois: o ponteiro cruza sem fechar.
-- Não dependa do `title` nativo como única via — ele não anima, não é estilizável e some sem controle.
+- `role="tooltip"` and an `id` on the bubble; `aria-describedby` on the trigger points to that `id`. Keep the node mounted and toggle `data-open="true|false"`; do not recreate the element on every open.
+- Opens on `pointerenter` of `.com-dica` and on focus of the trigger (keyboard); the short delay is in the CSS.
+- Closes on `pointerleave` of `.com-dica`, on `blur` and on `Esc`, immediately. The container wraps trigger and bubble, and the `::after` covers the gap between them: the pointer crosses without closing it.
+- Do not depend on the native `title` as the only route — it does not animate, cannot be styled and disappears without control.
 
-## Como (com os tokens)
+## How (with the tokens)
 
-Fade com escala mínima e um deslocamento curto, saindo do gatilho.
+A fade with a minimal scale and a short displacement, leaving from the trigger.
 
 ```css
 .com-dica { position: relative; display: inline-block; }
@@ -67,26 +67,26 @@ Fade com escala mínima e um deslocamento curto, saindo do gatilho.
 }
 ```
 
-- Abertura em `--mov-duracao-rapida` com `--mov-ease-saida`, precedida do atraso de `--mov-duracao-micro`: o balão espera o ponteiro assentar antes de aparecer.
-- Escala de `0.98` para `1` e deslocamento de `--mov-distancia-curta`: o suficiente para indicar de onde veio, longe de um "pop".
-- `transform-origin` e posição são calculados pela origem do gatilho, para o balão crescer do lado certo.
-- Saída instantânea (transições de `0s`): no estado fechado não há animação, o balão simplesmente sai.
+- Opens in `--mov-duracao-rapida` with `--mov-ease-saida`, preceded by the `--mov-duracao-micro` delay: the bubble waits for the pointer to settle before appearing.
+- Scale from `0.98` to `1` and a displacement of `--mov-distancia-curta`: enough to show where it came from, far from a "pop".
+- `transform-origin` and position are computed from the trigger's origin, so the bubble grows from the right side.
+- Instant exit (`0s` transitions): in the closed state there is no animation; the bubble simply goes.
 
-## Não faça
+## Don't
 
-- Usar tooltip para texto que deveria estar visível na tela — a informação some para quem não usa mouse.
-- Mostrar só no hover: o teclado precisa do mesmo rótulo no foco.
-- Saída lenta ou com fade demorado: o balão deve sumir assim que a pessoa sai.
-- Cortar o texto numa linha sem quebrar: defina `max-width` e permita quebra de linha em vez de esconder o fim.
-- Deixar o balão sumir quando o ponteiro cruza a lacuna até ele; mantenha a ponte de hover entre gatilho e balão.
-- Animar escala grande, mola ou deslocamento longo: é um rótulo, não um destaque.
+- Use a tooltip for text that should be visible on screen — the information vanishes for anyone not using a mouse.
+- Show only on hover: keyboard users need the same label on focus.
+- A slow exit or a long fade: the bubble should disappear as soon as the person leaves.
+- Cut the text on one line without wrapping: set `max-width` and allow line breaks instead of hiding the end.
+- Let the bubble disappear while the pointer crosses the gap to it; keep the hover bridge between trigger and bubble.
+- Animate a large scale, a spring or a long displacement: it is a label, not a highlight.
 
-## Acessibilidade
+## Accessibility
 
-- Aparece também no foco do teclado, não só no hover; o gatilho tem `aria-describedby` ligado ao balão.
-- `Esc` fecha sem mover o foco; aberto, o balão aceita o ponteiro em cima dele (WCAG 1.4.13), e fechado não captura nada.
-- Não é o único lugar da informação: leitor de tela e usuário de teclado chegam ao mesmo texto por outro caminho quando ele importa.
-- Com `prefers-reduced-motion: reduce`, só fade, sem escala nem deslocamento:
+- Also appears on keyboard focus, not only on hover; the trigger has `aria-describedby` tied to the bubble.
+- `Esc` closes without moving focus; when open, the bubble accepts the pointer over it (WCAG 1.4.13), and when closed it captures nothing.
+- It is not the only place for information: screen reader and keyboard users reach the same text another way when it matters.
+- With `prefers-reduced-motion: reduce`, only a fade, no scale or displacement:
 
 ```css
 @media (prefers-reduced-motion: reduce) {

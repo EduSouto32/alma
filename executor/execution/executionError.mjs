@@ -1,12 +1,12 @@
-// Erro esperado no ciclo de vida e no registro de uma execução (id, transição de estado ou leitura/gravação).
+// Expected error in the life cycle and record of an execution (id, state transition or read/write).
 
 export class ExecutionError extends Error {
   /**
-   * @param {string} mensagem
-   * @param {ErrorOptions} [opcoes]
+   * @param {string} message
+   * @param {ErrorOptions} [options]
    */
-  constructor(mensagem, opcoes) {
-    super(mensagem, opcoes);
+  constructor(message, options) {
+    super(message, options);
     this.name = "ExecutionError";
   }
 }

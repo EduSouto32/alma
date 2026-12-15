@@ -1,49 +1,49 @@
-// O único escritor do registro da execução: guarda o registro em memória e grava cada mudança numa fila,
-// então duas partes terminando juntas nunca se atropelam. A gravação que falha é tentada de novo; só depois
-// de todas as tentativas o erro sobe, e a memória continua no último registro gravado.
-import { setTimeout as esperarPadrao } from "node:timers/promises";
+// The only writer of the execution record: keeps the record in memory and writes each change through a queue,
+// so two parts finishing together never trample each other. A write that fails is tried again; only after
+// all the attempts does the error propagate, and the memory stays at the last record written.
+import { setTimeout as waitDefault } from "node:timers/promises";
 import { createSerialQueue } from "./serialQueue.mjs";
 import { writeRecord } from "./writeRecord.mjs";
 import { noteWaitingPart, updatePartState } from "./executionRecord.mjs";
 
 export const WRITE_ATTEMPTS = 3;
-const ESPERA_ENTRE_TENTATIVAS_EM_MS = 50;
+const WAIT_BETWEEN_ATTEMPTS_MS = 50;
 
 /**
  * @param {{ pasta: string, registro: import("./executionRecord.mjs").RegistroDaExecucao, agora: () => Date,
  *           gravar?: typeof writeRecord, tentativas?: number, esperar?: (ms: number) => Promise<void> }} dados
  */
 export function createRecordWriter({
-  pasta, registro, agora, gravar = writeRecord, tentativas = WRITE_ATTEMPTS, esperar = esperarPadrao,
+  pasta, registro, agora, gravar = writeRecord, tentativas = WRITE_ATTEMPTS, esperar = waitDefault,
 }) {
-  let atual = registro;
-  const fila = createSerialQueue();
-  async function gravarComTentativas(proximo) {
-    for (let tentativa = 1; ; tentativa++) {
+  let current = registro;
+  const queue = createSerialQueue();
+  async function writeWithRetries(next) {
+    for (let attempt = 1; ; attempt++) {
       try {
-        return await gravar(pasta, proximo);
-      } catch (erro) {
-        if (tentativa >= tentativas) throw erro;
-        await esperar(ESPERA_ENTRE_TENTATIVAS_EM_MS * tentativa);
+        return await gravar(pasta, next);
+      } catch (error) {
+        if (attempt >= tentativas) throw error;
+        await esperar(WAIT_BETWEEN_ATTEMPTS_MS * attempt);
       }
     }
   }
-  const persistir = (mudar) =>
-    fila(async () => {
-      const proximo = mudar(atual);
-      await gravarComTentativas(proximo);
-      atual = proximo; // só vale depois de gravado
-      return atual;
+  const persist = (change) =>
+    queue(async () => {
+      const next = change(current);
+      await writeWithRetries(next);
+      current = next; // only counts after it is written
+      return current;
     });
   return {
-    registro: () => atual,
-    gravarAgora: () => persistir((r) => r),
+    registro: () => current,
+    gravarAgora: () => persist((r) => r),
     /** @param {string} parte  @param {import("./partState.mjs").EstadoDaParte} estado  @param {{ resumo?: string | null, log?: string | null, worktree?: object | null, sha?: string | null, executor?: string | null, motivoDaTroca?: string | null }} [detalhes] */
     mudarParte: (parte, estado, { resumo, log, worktree, sha, executor, motivoDaTroca } = {}) =>
-      persistir((r) => updatePartState(r, { parte, estado, instante: agora(), resumo, log, worktree, sha, executor, motivoDaTroca })),
-    /** Grava por que a parte continua pendente (cota, dependência adiada), sem transição de estado. */
-    anotarEspera: (parte, motivo) => persistir((r) => noteWaitingPart(r, { parte, motivo, instante: agora() })),
-    /** Campos do registro fora das partes (integração, situação, check final). */
-    acrescentar: (campos) => persistir((r) => ({ ...r, ...campos })),
+      persist((r) => updatePartState(r, { parte, estado, instante: agora(), resumo, log, worktree, sha, executor, motivoDaTroca })),
+    /** Writes why the part stays pending (quota, postponed dependency), without a state transition. */
+    anotarEspera: (parte, motivo) => persist((r) => noteWaitingPart(r, { parte, motivo, instante: agora() })),
+    /** Fields of the record outside the parts (integration, situation, final check). */
+    acrescentar: (campos) => persist((r) => ({ ...r, ...campos })),
   };
 }

@@ -1,6 +1,6 @@
-// O adaptador do Claude para uma parte do plano: mesma assinatura e mesmo retorno de runOnAgy, para o executor
-// trocar um pelo outro. Monta o prompt, roda o agente pelo claude, valida a resposta contra o esquema da parte e,
-// em leitura, aponta o que mudou sem pedido (o modo "default" com Bash só do check já limita, mas a conferência fica).
+// The Claude adapter for a plan part: same signature and return as runOnAgy, so the executor
+// can swap one for the other. It builds the prompt, runs the agent through claude, validates the response against the part's schema and,
+// in read mode, points out what changed without being asked (the "default" mode with Bash only for the check already limits it, but the check stays).
 import { claudeTools } from "../../agents/forClaude.mjs";
 import { attachUnrequestedFiles } from "../shared/attachUnrequestedFiles.mjs";
 import { unrequestedFiles } from "../shared/unrequestedFiles.mjs";
@@ -15,41 +15,41 @@ import { WRITE_TIMEOUT_MS, READ_TIMEOUT_MS } from "../shared/timeouts.mjs";
 import { runClaudeWithSchema } from "./runClaudeWithSchema.mjs";
 
 /**
- * @param {{ agente: import("../../agents/validateAgent.mjs").Agente, check?: string, caminhoDoPadrao: string }} configuracao
- * @throws {import("./claudeErrors.mjs").ClaudeInvalidCheckError} se o agente tem terminal e o check não serve como regra
- *   agente que roda as partes; check é o comando exato que ele pode rodar (se tem terminal); caminhoDoPadrao é o CLAUDE.md da soulAgents
+ * @param {{ agente: import("../../agents/validateAgent.mjs").Agente, check?: string, caminhoDoPadrao: string }} config
+ * @throws {import("./claudeErrors.mjs").ClaudeInvalidCheckError} if the agent has a terminal and the check does not serve as a rule
+ *   the agent that runs the parts; check is the exact command it may run (if it has a terminal); caminhoDoPadrao is the soulAgents CLAUDE.md
  * @returns {(
- *   parte: { papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] },
- *   opcoes: { pasta: string, registro: string, prazoEmMs?: number, comando?: string, sinal?: AbortSignal,
+ *   part: { papel: string, tarefa: string, pronto: string, partida?: string[], arquivos?: string[] },
+ *   options: { pasta: string, registro: string, prazoEmMs?: number, comando?: string, sinal?: AbortSignal,
  *             executarProcesso?: Function, readStatus?: (pasta: string) => Promise<string> },
  * ) => Promise<{ modo: string, status: string, resumo: string, pendente: string, registro: string, unrequestedFiles: string[] }>}
  */
 export function createClaudeAdapter({ agente, check, caminhoDoPadrao }) {
-  buildPermissionRules({ ferramentas: claudeTools(agente), check }); // check inválido falha já aqui, não na primeira parte
+  buildPermissionRules({ ferramentas: claudeTools(agente), check }); // an invalid check fails already here, not at the first part
   const temTerminal = agente.ferramentas.includes("terminal");
-  const aviso = buildClaudeNotice({ temTerminal, check });
+  const notice = buildClaudeNotice({ temTerminal, check });
 
-  return async function rodarNoClaude(parte, {
+  return async function runOnClaude(part, {
     pasta, registro, prazoEmMs, comando, sinal, executarProcesso, readStatus = readFolderStatus,
   }) {
-    const modo = roleMode(parte.papel);
-    const prazo = prazoEmMs ?? (modo === "leitura" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
-    const statusAntes = modo === "leitura" ? await readStatus(pasta) : null;
-    const mudou = async () => (modo === "leitura" ? unrequestedFiles(statusAntes, await readStatus(pasta)) : []);
+    const modo = roleMode(part.papel);
+    const deadline = prazoEmMs ?? (modo === "leitura" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
+    const statusBefore = modo === "leitura" ? await readStatus(pasta) : null;
+    const changed = async () => (modo === "leitura" ? unrequestedFiles(statusBefore, await readStatus(pasta)) : []);
 
-    let resposta;
+    let response;
     try {
       const { structuredOutput } = await runClaudeWithSchema(
-        { agente, prompt: buildPrompt(parte, modo, aviso), esquema: RESPONSE_SCHEMA, check, caminhoDoPadrao },
-        { pasta, registro, prazoEmMs: prazo, comando, sinal, executarProcesso },
+        { agente, prompt: buildPrompt(part, modo, notice), esquema: RESPONSE_SCHEMA, check, caminhoDoPadrao },
+        { pasta, registro, prazoEmMs: deadline, comando, sinal, executarProcesso },
       );
-      const motivo = invalidResponseReason(structuredOutput);
-      if (motivo) throw new AdapterResponseError("claude", motivo, registro);
-      resposta = { status: structuredOutput.status, resumo: structuredOutput.resumo, pendente: structuredOutput.pendente };
-    } catch (erro) {
-      await attachUnrequestedFiles(erro, mudou);
-      throw erro;
+      const reason = invalidResponseReason(structuredOutput);
+      if (reason) throw new AdapterResponseError("claude", reason, registro);
+      response = { status: structuredOutput.status, resumo: structuredOutput.resumo, pendente: structuredOutput.pendente };
+    } catch (error) {
+      await attachUnrequestedFiles(error, changed);
+      throw error;
     }
-    return { modo, ...resposta, registro, unrequestedFiles: await mudou() };
+    return { modo, ...response, registro, unrequestedFiles: await changed() };
   };
 }

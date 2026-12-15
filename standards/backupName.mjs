@@ -1,15 +1,15 @@
-// O nome do backup de algo que a soulAgents tira do lugar ou sobrescreve. Função pura: o relógio e o disco entram por parâmetro.
+// The backup name for something soul-agents moves out of the way or overwrites. Pure function: the clock and the disk come in as parameters.
 
 /**
- * `<caminho>.antes-da-alma-<data>-<hora>`, com um contador quando esse nome já existe: dois backups nunca colidem,
- * nem rodando duas vezes no mesmo segundo.
- * @param {string} caminho  @param {Date} agora  @param {(caminho: string) => boolean} existe
+ * `<path>.before-soul-agents-<date>-<time>`, with a counter when that name already exists: two backups never collide,
+ * not even when run twice in the same second.
+ * @param {string} path  @param {Date} now  @param {(path: string) => boolean} exists
  */
-export function backupName(caminho, agora, existe) {
-  const carimbo = agora.toISOString().slice(0, 19).replace("T", "-").replaceAll(":", "");
-  const base = `${caminho}.antes-da-alma-${carimbo}`;
-  for (let contador = 1; ; contador++) {
-    const nome = contador === 1 ? base : `${base}-${contador}`;
-    if (!existe(nome)) return nome;
+export function backupName(path, now, exists) {
+  const stamp = now.toISOString().slice(0, 19).replace("T", "-").replaceAll(":", "");
+  const base = `${path}.before-soul-agents-${stamp}`;
+  for (let counter = 1; ; counter++) {
+    const name = counter === 1 ? base : `${base}-${counter}`;
+    if (!exists(name)) return name;
   }
 }

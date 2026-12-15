@@ -1,5 +1,5 @@
-// Chama o Gemini ou o OpenCode direto, com os mesmos adaptadores do executor: confere o pedido, separa o material e roda.
-// A pasta de trabalho (registro e, no público, o clone) fica fora do projeto; o clone sai no fim e o registro fica.
+// Calls Gemini or OpenCode directly, with the same adapters as the executor: checks the request, separates the material and runs.
+// The working folder (the record and, for public, the clone) lives outside the project; the clone is removed at the end and the record stays.
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14,20 +14,20 @@ import { CallError } from "./callError.mjs";
 import { secretInTask } from "./secretInTask.mjs";
 import { validateCall } from "./validateCall.mjs";
 
-const PAPEL_DO_MODO = Object.freeze({ leitura: "explorar", publico: "explorar", implementacao: "mecanico" });
-const ADAPTADORES = Object.freeze({ gemini: runOnAgy, opencode: runOnOpencode });
-const OPCOES_DA_REMOCAO = Object.freeze({ recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+const ROLE_BY_MODE = Object.freeze({ leitura: "explorar", publico: "explorar", implementacao: "mecanico" });
+const ADAPTERS = Object.freeze({ gemini: runOnAgy, opencode: runOnOpencode });
+const REMOVAL_OPTIONS = Object.freeze({ recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
-/** O que mudou no worktree vai no resultado e também no erro: uma falha no meio deixa trabalho pela metade. */
-async function implementar({ rodar, mudados }) {
-  let resposta;
+/** What changed in the worktree goes in the result and in the error too: a failure in the middle leaves half-done work. */
+async function implement({ rodar, mudados }) {
+  let response;
   try {
-    resposta = await rodar();
-  } catch (erro) {
-    await attachUnrequestedFiles(erro, mudados);
-    throw erro;
+    response = await rodar();
+  } catch (error) {
+    await attachUnrequestedFiles(error, mudados);
+    throw error;
   }
-  return { ...resposta, arquivos: (await mudados()).join(", ") };
+  return { ...response, arquivos: (await mudados()).join(", ") };
 }
 
 /**
@@ -35,42 +35,42 @@ async function implementar({ rodar, mudados }) {
  *   ia: string, modo: string, pasta?: string, tarefa: string, sinal?: AbortSignal, pastaTemporaria?: string,
  *   adaptadores?: Record<string, Function>, clonar?: typeof clonePublicRepository,
  *   conferirWorktree?: typeof checkOwnWorktree, readStatus?: typeof readFolderStatus
- * }} pedido pasta é absoluta
+ * }} request pasta is absolute
  * @returns {Promise<{ status: string, resumo: string, pendente: string, registro: string, arquivos: string }>}
- *   arquivos: em implementação, o que mudou no worktree; em leitura, o que mudou sem pedido
- * @throws {CallError} recusada antes de rodar
- * @throws {import("../adapters/shared/adapterErrors.mjs").AdapterError} a IA não devolveu uma resposta que sirva
+ *   arquivos: in implementation, what changed in the worktree; in reading, what changed without being asked
+ * @throws {CallError} refused before running
+ * @throws {import("../adapters/shared/adapterErrors.mjs").AdapterError} the AI did not return a usable response
  */
 export async function callAi({
   ia, modo, pasta, tarefa, sinal, pastaTemporaria = tmpdir(),
-  adaptadores = ADAPTADORES, clonar = clonePublicRepository,
+  adaptadores = ADAPTERS, clonar = clonePublicRepository,
   conferirWorktree = checkOwnWorktree, readStatus = readFolderStatus,
 }) {
   validateCall({ ia, modo, pasta });
-  if (tarefa.trim() === "") throw new CallError("a tarefa está vazia");
-  const segredo = secretInTask(tarefa);
-  if (segredo) throw new CallError(`a tarefa parece ter um segredo (${segredo}): tire-o antes de chamar`);
+  if (tarefa.trim() === "") throw new CallError("the task is empty");
+  const secret = secretInTask(tarefa);
+  if (secret) throw new CallError(`the task looks like it contains a secret (${secret}): remove it before calling`);
   if (modo === "implementacao") await conferirWorktree(pasta);
 
-  const trabalho = await mkdtemp(path.join(pastaTemporaria, "soul-agents-chamada-"));
-  const registro = path.join(trabalho, "registro.log");
-  const parte = { papel: PAPEL_DO_MODO[modo], tarefa };
+  const workDir = await mkdtemp(path.join(pastaTemporaria, "soul-agents-chamada-"));
+  const registro = path.join(workDir, "registro.log");
+  const part = { papel: ROLE_BY_MODE[modo], tarefa };
   if (modo !== "publico") {
-    const opcoes = { pasta, registro, sinal };
-    if (modo === "implementacao") return implementar({ rodar: () => adaptadores[ia](parte, opcoes), mudados: async () => (await readStatus(pasta)).split("\0").filter(Boolean) });
-    const resposta = await adaptadores[ia](parte, opcoes);
-    return { ...resposta, arquivos: resposta.unrequestedFiles.join(", ") };
+    const options = { pasta, registro, sinal };
+    if (modo === "implementacao") return implement({ rodar: () => adaptadores[ia](part, options), mudados: async () => (await readStatus(pasta)).split("\0").filter(Boolean) });
+    const response = await adaptadores[ia](part, options);
+    return { ...response, arquivos: response.unrequestedFiles.join(", ") };
   }
 
-  const material = path.join(trabalho, "material");
+  const material = path.join(workDir, "material");
   try {
     if (pasta) await clonar({ pasta, destino: material });
     else await mkdir(material);
-    // sem pasta o material é uma pasta vazia, que não é repositório: não há status a comparar
-    const opcoes = { pasta: material, registro, sinal, perfil: PUBLIC_PROFILE, ...(pasta ? {} : { readStatus: async () => "" }) };
-    const resposta = await adaptadores[ia](parte, opcoes);
-    return { ...resposta, arquivos: resposta.unrequestedFiles.join(", ") };
+    // without a folder the material is an empty folder, which is not a repository: there is no status to compare
+    const options = { pasta: material, registro, sinal, perfil: PUBLIC_PROFILE, ...(pasta ? {} : { readStatus: async () => "" }) };
+    const response = await adaptadores[ia](part, options);
+    return { ...response, arquivos: response.unrequestedFiles.join(", ") };
   } finally {
-    await rm(material, OPCOES_DA_REMOCAO);
+    await rm(material, REMOVAL_OPTIONS);
   }
 }

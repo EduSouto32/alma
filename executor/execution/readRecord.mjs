@@ -1,4 +1,4 @@
-// Lê o registro de uma execução a partir de <pasta>/execucao.json.
+// Reads the record of an execution from <folder>/execucao.json.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -7,68 +7,68 @@ import { ExecutionError } from "./executionError.mjs";
 import { stateExists } from "./partState.mjs";
 import { RECORD_FILE } from "./executionRecord.mjs";
 
-function ehObjeto(valor) {
-  return typeof valor === "object" && valor !== null && !Array.isArray(valor);
+function isObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function textoPreenchido(valor) {
-  return typeof valor === "string" && valor.trim() !== "";
+function filledText(value) {
+  return typeof value === "string" && value.trim() !== "";
 }
 
 /**
- * Lê e interpreta `<pasta>/execucao.json`; falha de leitura, JSON quebrado ou forma inválida lança ExecutionError com o caminho.
- * @param {string} pasta
+ * Reads and parses `<folder>/execucao.json`; a read failure, broken JSON or an invalid shape throws ExecutionError with the path.
+ * @param {string} folder
  * @returns {Promise<import("./executionRecord.mjs").RegistroDaExecucao>}
  */
-export async function readRecord(pasta) {
-  if (!textoPreenchido(pasta)) {
-    throw new ExecutionError("pasta inválida: informe o caminho da pasta da execução");
+export async function readRecord(folder) {
+  if (!filledText(folder)) {
+    throw new ExecutionError("invalid folder: provide the path of the execution folder");
   }
 
-  const caminho = path.join(pasta, RECORD_FILE);
-  let texto;
+  const filePath = path.join(folder, RECORD_FILE);
+  let text;
   try {
-    texto = await readFile(caminho, "utf8");
-  } catch (erro) {
-    throw new ExecutionError(`${caminho}: não deu para ler (${erro.code ?? erro.message})`, { cause: erro });
+    text = await readFile(filePath, "utf8");
+  } catch (error) {
+    throw new ExecutionError(`${filePath}: could not read (${error.code ?? error.message})`, { cause: error });
   }
 
-  let registro;
+  let record;
   try {
-    registro = JSON.parse(texto.replace(/^\uFEFF/, ""));
-  } catch (erro) {
-    throw new ExecutionError(`${caminho}: JSON inválido (${erro.message})`, { cause: erro });
+    record = JSON.parse(text.replace(/^﻿/, ""));
+  } catch (error) {
+    throw new ExecutionError(`${filePath}: invalid JSON (${error.message})`, { cause: error });
   }
 
-  if (!ehObjeto(registro) || !textoPreenchido(registro.id) || !Array.isArray(registro.partes)) {
-    throw new ExecutionError(`${caminho}: registro de execução inválido`);
+  if (!isObject(record) || !filledText(record.id) || !Array.isArray(record.partes)) {
+    throw new ExecutionError(`${filePath}: invalid execution record`);
   }
 
-  validarPartes(registro.partes, caminho);
+  validateParts(record.partes, filePath);
 
-  return registro;
+  return record;
 }
 
-function validarPartes(partes, caminho) {
-  const idsVistos = new Set();
-  for (let indice = 0; indice < partes.length; indice++) {
-    const parte = partes[indice];
-    const onde = `partes[${indice}]`;
-    if (!ehObjeto(parte)) {
-      throw new ExecutionError(`${caminho}: ${onde} inválida`);
+function validateParts(parts, filePath) {
+  const seenIds = new Set();
+  for (let index = 0; index < parts.length; index++) {
+    const part = parts[index];
+    const where = `partes[${index}]`;
+    if (!isObject(part)) {
+      throw new ExecutionError(`${filePath}: ${where} invalid`);
     }
-    if (!textoPreenchido(parte.id)) {
-      throw new ExecutionError(`${caminho}: ${onde}.id inválido`);
+    if (!filledText(part.id)) {
+      throw new ExecutionError(`${filePath}: ${where}.id invalid`);
     }
-    if (idsVistos.has(parte.id)) {
-      throw new ExecutionError(`${caminho}: ${onde}.id repetido (${JSON.stringify(parte.id)})`);
+    if (seenIds.has(part.id)) {
+      throw new ExecutionError(`${filePath}: ${where}.id repeated (${JSON.stringify(part.id)})`);
     }
-    idsVistos.add(parte.id);
-    if (typeof parte.papel !== "string" || !roleExists(parte.papel)) {
-      throw new ExecutionError(`${caminho}: ${onde}.papel inválido (${JSON.stringify(parte.papel)})`);
+    seenIds.add(part.id);
+    if (typeof part.papel !== "string" || !roleExists(part.papel)) {
+      throw new ExecutionError(`${filePath}: ${where}.papel invalid (${JSON.stringify(part.papel)})`);
     }
-    if (!stateExists(parte.estado)) {
-      throw new ExecutionError(`${caminho}: ${onde}.estado inválido (${JSON.stringify(parte.estado)})`);
+    if (!stateExists(part.estado)) {
+      throw new ExecutionError(`${filePath}: ${where}.estado invalid (${JSON.stringify(part.estado)})`);
     }
   }
 }

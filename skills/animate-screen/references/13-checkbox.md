@@ -1,12 +1,12 @@
-# Checkbox: marcar e desmarcar
+# Checkbox: check and uncheck
 
-## Quando usar
+## When to use
 
-Para uma escolha múltipla que nasce de um clique e vale só ali: marcar opções de uma lista, aceitar um termo ("concordo"), filtrar itens. O estado é o resultado de uma ação pontual, não uma preferência que fica valendo depois — por isso ele é diferente do toggle: o switch liga algo que persiste, a caixa marca a escolha do momento e é lida como tal. Uma caixa sozinha não representa ligado/desligado de uma configuração; se for esse o caso, use `08-toggle.md`. Marcadores de progresso ou seleção única "escolha um destes" também não são checkbox: o primeiro é inteiro do fluxo, o segundo é radio.
+For a multiple choice made with a click that counts only there: ticking options in a list, accepting a term ("I agree"), filtering items. The state is the result of a one-off action, not a preference that stays in effect afterward — that is why it differs from the toggle: a switch turns on something that persists, while a checkbox marks the choice of the moment and is read as such. A lone checkbox does not represent a configuration's on/off; if that is the case, use `08-toggle.md`. Progress markers or single choice ("pick one of these") are not checkboxes either: the first is the whole flow, the second is a radio.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-Comece pelo `input type="checkbox"` nativo dentro de um `<label>`; o navegador já entrega foco, teclado e leitor de tela. Só customize se o desenho exigir, mantendo o input real no DOM, acessível (não `display: none`). O CSS lê `:checked` do próprio input, então marcar funciona sem JS:
+Start with the native `input type="checkbox"` inside a `<label>`; the browser already provides focus, keyboard and screen reader support. Customize only if the design demands it, keeping the real input in the DOM and accessible (not `display: none`). The CSS reads `:checked` from the input itself, so checking works without JS:
 
 ```html
 <label class="caixa">
@@ -18,13 +18,13 @@ Comece pelo `input type="checkbox"` nativo dentro de um `<label>`; o navegador j
 </label>
 ```
 
-- O estado visual vem de `:checked`, via seletor irmão: `.caixa__marca` vem logo depois do input. Não espelhe o estado em atributo nem classe, que ficam para trás quando o usuário clica.
-- O check é SVG com `stroke-dasharray`/`stroke-dashoffset`; `pathLength="100"` normaliza o comprimento do traço.
-- O input nativo continua focável e operável; o visual é a camada por cima, não um substituto.
+- The visual state comes from `:checked` through a sibling selector: `.caixa__marca` comes right after the input. Do not mirror the state in an attribute or class, which fall behind when the user clicks.
+- The check is an SVG with `stroke-dasharray`/`stroke-dashoffset`; `pathLength="100"` normalizes the stroke length.
+- The native input stays focusable and operable; the visual is the layer on top, not a substitute.
 
-## Como (com os tokens)
+## How (with the tokens)
 
-Ao marcar, a caixa preenche primeiro (cor de fundo, borda) e só então o traço se desenha, em sequência — não ao mesmo tempo. Ao desmarcar, seja mais rápido e mais simples: a caixa esvazia e o traço pode sumir por opacidade, sem percorrer o caminho de volta.
+When checked, the box fills first (background color, border) and only then the stroke draws, in sequence — not at the same time. When unchecked, be faster and simpler: the box empties and the stroke can vanish by opacity, without retracing the path backwards.
 
 ```css
 .caixa {
@@ -81,25 +81,25 @@ Ao marcar, a caixa preenche primeiro (cor de fundo, borda) e só então o traço
 }
 ```
 
-- O preenchimento deve começar antes do traço; o pequeno atraso (`--mov-duracao-micro`) no `stroke-dashoffset` garante que o check apareça sobre a caixa já colorida, não sobre o vazio.
-- Desmarcando, o traço some por opacidade em `--mov-duracao-micro` e só depois volta ao início, invisível; a cor some junto. Nada de redesenhar o caminho ao contrário.
+- The fill must start before the stroke; the short delay (`--mov-duracao-micro`) on `stroke-dashoffset` ensures the check appears over the already-colored box, not over the empty one.
+- When unchecking, the stroke vanishes by opacity in `--mov-duracao-micro` and only then returns to its start, invisible; the color goes with it. Do not redraw the path in reverse.
 
-## Não faça
+## Don't
 
-- Usar `div`/`span` clicável como caixa, sem `role="checkbox"`, `aria-checked` e teclado; parece caixa e não é.
-- Esconder o input com `display: none` ou `visibility: hidden` e perder foco e teclado junto; para custom, mantenha-o acessível (visualmente oculto, não removido).
-- Animar `width`, `height`, `margin` ou `padding` da caixa: muda o layout ao redor e trava em listas longas; a caixa tem tamanho fixo e o que muda é cor e traço.
-- Traço que "desenha" devagar para uma ação instantânea: marcar precisa parecer imediato; se o desenho do check passa de `--mov-duracao-rapida`, está lento demais.
-- Desenhar o check em loop, pulsar ou dar quique na marcação; um check que aparece resolve, o resto é ruído.
-- Comunicar o estado só pela cor de fundo; o traço presente/ausente é a diferença que fica para quem não vê cor.
+- Use a clickable `div`/`span` as a checkbox without `role="checkbox"`, `aria-checked` and keyboard support; it looks like a checkbox and is not one.
+- Hide the input with `display: none` or `visibility: hidden` and lose focus and keyboard with it; for a custom look, keep it accessible (visually hidden, not removed).
+- Animate the box's `width`, `height`, `margin` or `padding`: it changes the surrounding layout and stutters in long lists; the box has a fixed size, and what changes is color and stroke.
+- A stroke that "draws" slowly for an instant action: checking must feel immediate; if the check drawing exceeds `--mov-duracao-rapida`, it is too slow.
+- Drawing the check in a loop, pulsing it or bouncing it on check; a check that appears settles it, the rest is noise.
+- Communicating state by background color alone; the stroke's presence or absence is the difference left for people who cannot see color.
 
-## Acessibilidade
+## Accessibility
 
-- O input nativo com `label` associada é a base: clique no texto marca, Tab alcança, Espaço alterna. O visual customizado é `aria-hidden`, o estado real mora no input.
-- Foco visível na caixa (anel em `:focus-visible`), nunca removido sem substituto; se a borda é o único indicador de foco, ela muda de forma além da cor.
-- Contraste da caixa marcada contra o fundo e do traço contra o preenchimento, nos dois estados; alvo de toque de pelo menos 44×44px, com área clicável cobrindo o texto quando houver.
-- `aria-label`/texto do `label` descreve a escolha ("Receber novidades por email"), sem "marque aqui".
-- Sob `prefers-reduced-motion: reduce`, a marcação aplica na hora, sem traço animado: caixa e check aparecem no estado final de imediato.
+- The native input with an associated `label` is the base: clicking the text checks it, Tab reaches it, Space toggles. The custom visual is `aria-hidden`; the real state lives in the input.
+- Visible focus on the box (ring on `:focus-visible`), never removed without a substitute; if the border is the only focus indicator, it changes shape beyond color.
+- Contrast of the checked box against the background and of the stroke against the fill, in both states; touch target at least 44×44px, with the clickable area covering the text when there is one.
+- The `aria-label`/`label` text describes the choice ("Receive news by email"), not "tick here".
+- Under `prefers-reduced-motion: reduce`, checking applies instantly, with no animated stroke: box and check appear in their final state immediately.
 
 ```css
 @media (prefers-reduced-motion: reduce) {

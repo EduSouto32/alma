@@ -1,4 +1,4 @@
-// O que o plano exige dos adaptadores antes de rodar qualquer parte: um adaptador por executor e um reviewer se alguma parte revisa.
+// What the plan requires from the adapters before running any part: one adapter per executor, and a reviewer if any part reviews.
 import { ExecutionError } from "./executionError.mjs";
 import { executorsWithoutAdapter } from "./executorsWithoutAdapter.mjs";
 
@@ -7,10 +7,10 @@ import { executorsWithoutAdapter } from "./executorsWithoutAdapter.mjs";
  * @throws {ExecutionError}
  */
 export function checkPlanAdapters({ plano, adaptadores, reviewer }) {
-  const semAdaptador = executorsWithoutAdapter(plano, Object.keys(adaptadores));
-  if (semAdaptador.length > 0) throw new ExecutionError(`o plano tem partes sem adaptador: ${semAdaptador.join("; ")}`);
-  const paraRevisar = plano.partes.filter((parte) => parte.revisar === true).map((parte) => parte.id);
-  if (paraRevisar.length > 0 && typeof reviewer !== "function") {
-    throw new ExecutionError(`o plano tem partes com revisar: true (${paraRevisar.join(", ")}), mas nenhum reviewer foi configurado`);
+  const withoutAdapter = executorsWithoutAdapter(plano, Object.keys(adaptadores));
+  if (withoutAdapter.length > 0) throw new ExecutionError(`the plan has parts without an adapter: ${withoutAdapter.join("; ")}`);
+  const toReview = plano.partes.filter((parte) => parte.revisar === true).map((parte) => parte.id);
+  if (toReview.length > 0 && typeof reviewer !== "function") {
+    throw new ExecutionError(`the plan has parts with revisar: true (${toReview.join(", ")}), but no reviewer was configured`);
   }
 }

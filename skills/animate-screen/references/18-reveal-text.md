@@ -1,12 +1,12 @@
-# Revelar texto em cascata
+# Staggered text reveal
 
-## Quando usar
+## When to use
 
-Quando um **bloco de texto empilhado** aparece de uma vez e a entrada escalonada ajuda a ler a hierarquia: o título de destaque de uma seção, a lista de títulos de seção de uma página, um conjunto curto de itens que entram juntos. O stagger dá ao olho uma ordem — primeiro o de cima, depois o de baixo — e o leitor entende o que veio primeiro. Não use em **texto longo de leitura** (parágrafos, artigos, corpo de documento): revelar palavra por palavra ou linha por linha atrapalha quem só quer ler e transforma conteúdo em espetáculo. Vale para poucos itens (um título, até cerca de 6–8 linhas curtas), não para uma parede de texto.
+When a **stacked block of text** appears all at once and the staggered entry helps read the hierarchy: a section's highlighted title, the list of section headings on a page, a short set of items that enter together. The stagger gives the eye an order — first the top one, then the one below — and the reader understands what came first. Do not use it on **long reading text** (paragraphs, articles, document bodies): revealing word by word or line by line gets in the way of someone who just wants to read, and turns content into a show. It fits a few items (a title, up to about 6–8 short lines), not a wall of text.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-Um container marca o conjunto com `data-revelar`; cada linha é um item filho. A revelação roda **uma vez só**, quando o bloco entra em vista:
+A container marks the set with `data-revelar` (reveal); each line is a child item. The reveal runs **only once**, when the block enters the view:
 
 ```html
 <h2 class="titulo" data-revelar>
@@ -16,9 +16,9 @@ Um container marca o conjunto com `data-revelar`; cada linha é um item filho. A
 </h2>
 ```
 
-- `data-revelar` no container; cada item (linha, ícone, título de seção) recebe `--i` com o seu índice. O atraso é `calc(var(--i) * var(--mov-stagger))` — o índice é dado, o valor do stagger é token.
-- Quem esconde é o JS, no mesmo passo em que liga o observador: `data-revelado="false"` esconde, `"true"` revela, e **sem o atributo o texto está à vista**. Se o script falhar ou não vier, ninguém perde o texto.
-- Dispare por `IntersectionObserver` quando o container cruza o viewport, e depois pare de observar: revela uma vez, não reanima ao rolar para cima e para baixo.
+- `data-revelar` on the container; each item (line, icon, section title) gets `--i` with its index. The delay is `calc(var(--i) * var(--mov-stagger))` — the index is data, the stagger value is a token.
+- JS is what hides, in the same step it attaches the observer: `data-revelado="false"` hides, `"true"` reveals, and **without the attribute the text is in view**. If the script fails or does not arrive, no one loses the text.
+- Trigger with an `IntersectionObserver` when the container crosses the viewport, then stop observing: it reveals once, and does not re-animate when scrolling up and down.
 
 ```js
 const observador = new IntersectionObserver((entradas) => {
@@ -34,13 +34,13 @@ for (const bloco of document.querySelectorAll('[data-revelar]')) {
 }
 ```
 
-- Rode isso antes da primeira pintura (script comum logo depois do bloco, não `defer` nem módulo; em React, `useLayoutEffect`), senão o texto já visível pisca.
-- O estado é do container, não de cada item; o CSS deriva o resto. Sem loop, sem `infinite`.
-- O conteúdo **já está no DOM** no primeiro render. A ocultação é só visual (opacidade/deslocamento), nunca `display:none`/remoção.
+- Run this before the first paint (a plain script right after the block, not `defer` or a module; in React, `useLayoutEffect`), or the text that is already visible will flash.
+- The state belongs to the container, not to each item; the CSS derives the rest. No loop, no `infinite`.
+- The content **is already in the DOM** on first render. The hiding is only visual (opacity/displacement), never `display:none` or removal.
 
-## Como (com os tokens)
+## How (with the tokens)
 
-Cada item sobe de `--mov-distancia-media` com fade e um leve blur, no `--mov-ease-padrao` e `--mov-duracao-base`, defasado por `--mov-stagger`:
+Each item rises from `--mov-distancia-media` with a fade and a light blur, on `--mov-ease-padrao` and `--mov-duracao-base`, offset by `--mov-stagger`:
 
 ```css
 .titulo .linha { display: block; }
@@ -60,26 +60,26 @@ Cada item sobe de `--mov-distancia-media` com fade e um leve blur, no `--mov-eas
 }
 ```
 
-- Deslocamento **de baixo para cima** (`translateY` positivo no estado inicial), coerente com o texto que sobe para o lugar. `--mov-distancia-media` deixa o movimento perceptível sem parecer que a linha cai de longe.
-- `--mov-ease-padrao` (não a mola) porque revelar texto é assentar, não celebrar: nada de overshoot em tipografia.
-- O stagger é `--mov-stagger` por item. Se a lista crescer, o **último** item não pode demorar — o atraso total precisa caber em menos que a leitura começar; o `min(var(--i), 6)` segura o total em 240ms.
-- O blur é `--mov-blur`, leve; ele some para zero junto com a opacidade. Em telas de baixo desempenho, prefira só opacidade + `translateY` e dispense o `filter`.
-- Anima só `opacity`, `transform` e `filter` — propriedades compostas. Não anime `height`, `top` ou `margin` para "empurrar" linha: gera salto e reflow.
+- Displacement **from below upward** (positive `translateY` in the initial state), consistent with text rising into place. `--mov-distancia-media` keeps the motion perceptible without looking like the line falls from far away.
+- `--mov-ease-padrao` (not the spring) because revealing text is settling, not celebrating: no overshoot in typography.
+- The stagger is `--mov-stagger` per item. If the list grows, the **last** item must not take long — the total delay has to fit before reading starts; `min(var(--i), 6)` caps the total at 240ms.
+- The blur is `--mov-blur`, light; it goes to zero together with the opacity. On low-performance screens, prefer only opacity + `translateY` and drop the `filter`.
+- Animate only `opacity`, `transform` and `filter` — composited properties. Do not animate `height`, `top` or `margin` to "push" a line: it causes a jump and reflow.
 
-## Não faça
+## Don't
 
-- Animar parágrafos longos de leitura, letra a letra ou linha a linha: distrai de ler e transforma conteúdo essencial em animação de vitrine.
-- Rodar em loop ou reanimar a cada scroll: revelação é uma porta que abre uma vez; repetir irrita e some com o efeito de hierarquia.
-- Stagger tão longo que o último item parece travado esperando a vez: quando o atraso total passa da duração de uma leitura rápida, vira lentidão.
-- Esconder conteúdo essencial até a animação acontecer: se o JS falha ou o observer não dispara, o texto tem que estar visível — por isso o CSS nunca esconde por conta própria.
-- Animar de cima para baixo, ou de um lado, sem relação com o texto que sobe; deslocamento incoerente confunde a leitura.
+- Animate long reading paragraphs, letter by letter or line by line: it distracts from reading and turns essential content into showcase animation.
+- Run on a loop or re-animate on every scroll: the reveal is a door that opens once; repeating it annoys and wipes out the hierarchy effect.
+- A stagger so long that the last item looks stuck waiting its turn: when the total delay exceeds the duration of a quick read, it becomes sluggishness.
+- Hiding essential content until the animation happens: if JS fails or the observer does not fire, the text must be visible — which is why the CSS never hides on its own.
+- Animating top-down, or from one side, unrelated to the text that rises; an inconsistent displacement confuses reading.
 
-## Acessibilidade
+## Accessibility
 
-- O conteúdo existe no DOM **antes** de animar: opacidade e `transform` iniciais são puramente visuais, nunca `display:none`, `visibility:hidden` que remove do leitor de tela, ou conteúdo injetado pelo JS. Quem tem JS desligado ou leitor de tela lê o texto inteiro.
-- A visibilidade para leitores de tela não depende de opacidade: texto em `opacity: 0` continua na árvore de acessibilidade, o que é correto aqui — o conteúdo não some, só chega.
-- Não dependa do fade para transmitir que o conteúdo apareceu; a semântica (`h2`, lista de títulos) já carrega a hierarquia.
-- Em `prefers-reduced-motion: reduce`, revele **tudo de uma vez**, sem movimento e sem stagger, só com opacidade:
+- The content exists in the DOM **before** animating: initial opacity and `transform` are purely visual, never `display:none`, `visibility:hidden` (which removes it from the screen reader), or content injected by JS. Anyone with JS off or a screen reader reads the full text.
+- Visibility for screen readers does not depend on opacity: text at `opacity: 0` stays in the accessibility tree, which is correct here — the content does not vanish, it just arrives.
+- Do not rely on the fade to convey that the content appeared; the semantics (`h2`, list of headings) already carry the hierarchy.
+- Under `prefers-reduced-motion: reduce`, reveal **everything at once**, with no motion and no stagger, only with opacity:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
@@ -92,4 +92,4 @@ Cada item sobe de `--mov-distancia-media` com fade e um leve blur, no `--mov-eas
 }
 ```
 
-- Com movimento reduzido, `data-revelado` ainda é aplicado, mas o olho não vê deslocamento nem cascata; a leitura começa imediatamente.
+- With reduced motion, `data-revelado` is still applied, but the eye sees no displacement or cascade; the reading starts immediately.

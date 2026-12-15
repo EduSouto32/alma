@@ -1,20 +1,20 @@
-// Se a branch local existe. "Não existe" (show-ref sai com 1) é resposta; qualquer outra falha do git sobe.
+// Whether the local branch exists. "Does not exist" (show-ref exits with 1) is an answer; any other git failure propagates.
 import { GitError } from "../worktrees/gitError.mjs";
 import { runGit } from "../worktrees/runGit.mjs";
 
-const SAIDA_DE_REF_AUSENTE = 1;
+const MISSING_REF_EXIT = 1;
 
 /**
- * @param {{ raizDoRepo: string, branch: string, git?: typeof runGit }} dados
+ * @param {{ raizDoRepo: string, branch: string, git?: typeof runGit }} data
  * @returns {Promise<boolean>}
- * @throws {GitError} o git falhou por outro motivo que não a branch ausente
+ * @throws {GitError} git failed for a reason other than the missing branch
  */
 export async function localBranchExists({ raizDoRepo, branch, git = runGit }) {
   try {
     await git(["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: raizDoRepo });
     return true;
-  } catch (erro) {
-    if (erro instanceof GitError && erro.cause?.code === SAIDA_DE_REF_AUSENTE) return false;
-    throw erro;
+  } catch (error) {
+    if (error instanceof GitError && error.cause?.code === MISSING_REF_EXIT) return false;
+    throw error;
   }
 }

@@ -1,11 +1,11 @@
-// Grava o registro da execução em <pasta>/execucao.json de forma atômica.
+// Writes the execution's record to <folder>/execucao.json atomically.
 import { writeJsonAtomic } from "./writeJsonAtomic.mjs";
 import { RECORD_FILE } from "./executionRecord.mjs";
 
 /**
- * @param {string} pasta
- * @param {import("./executionRecord.mjs").RegistroDaExecucao} registro
+ * @param {string} folder
+ * @param {import("./executionRecord.mjs").RegistroDaExecucao} record
  * @param {import("./writeJsonAtomic.mjs").OperacoesDeFs} [fs]
- * @returns {Promise<string>} caminho final gravado
+ * @returns {Promise<string>} final path written
  */
-export const writeRecord = (pasta, registro, fs) => writeJsonAtomic(pasta, RECORD_FILE, "registro", registro, fs);
+export const writeRecord = (folder, record, fs) => writeJsonAtomic(folder, RECORD_FILE, "record", record, fs);

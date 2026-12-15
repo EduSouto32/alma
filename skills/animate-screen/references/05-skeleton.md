@@ -1,12 +1,12 @@
-# Esqueleto e revelação
+# Skeleton and reveal
 
-## Quando usar
+## When to use
 
-Quando o conteúdo ainda está carregando e você já sabe o formato dele: reserve o espaço exato que o conteúdo vai ocupar e mostre um placeholder com a mesma grade, para que a chegada do dado não empurre a tela (zero salto de layout). Depois, revele o conteúdo no mesmo lugar, sem o layout mudar. Não use quando o formato do resultado é imprevisível ou quando a espera passa de alguns segundos e o dado pode nunca chegar sem uma ação do usuário — aí o certo é um estado de erro ou vazio, não um esqueleto eterno.
+When content is still loading and you already know its shape: reserve the exact space the content will occupy and show a placeholder on the same grid, so the arrival of the data does not push the screen (zero layout jump). Then reveal the content in the same place, without the layout changing. Do not use it when the shape of the result is unpredictable, or when the wait runs past a few seconds and the data may never arrive without a user action — then the right move is an error or empty state, not a skeleton that spins forever.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-O estado mora no container que representa a região carregável, não no esqueleto:
+The state lives on the container that represents the loadable region, not on the skeleton:
 
 ```html
 <p class="so-leitor" role="status">Carregando pedidos</p>
@@ -19,17 +19,17 @@ O estado mora no container que representa a região carregável, não no esquele
 </section>
 ```
 
-- `data-estado` vale `carregando`, `pronto`, `vazio` ou `erro`; é a fonte única do que renderizar.
-- `.conteudo` recebe o que o estado pede: os dados, o vazio com o próximo passo ou o erro com "tentar de novo". Os três tiram o esqueleto de cena do mesmo jeito.
-- `aria-busy="true"` só enquanto `data-estado="carregando"`; em qualquer outro estado, remova.
-- O anúncio fica num `role="status"` fora da região: dentro dela, `aria-busy` pode segurá-lo e o leitor leria o conteúdo inteiro.
-- O esqueleto é `aria-hidden="true"`: ele é decoração, o leitor de tela ouve o anúncio, não cada bloco.
-- O esqueleto espelha a grade do conteúdo real: mesmas alturas de linha, mesmas larguras de coluna, mesmo `gap`. Se o conteúdo tem três cartões de 180px, o esqueleto tem três blocos de 180px no mesmo grid.
-- Use `grid-template-columns` idêntico ao do conteúdo final; o esqueleto herda a classe de grade, não a reinventa.
+- `data-estado` is `carregando` (loading), `pronto` (ready), `vazio` (empty) or `erro` (error); it is the single source of what to render.
+- `.conteudo` receives what the state asks for: the data, the empty state with the next step, or the error with "try again". All three take the skeleton off the stage the same way.
+- `aria-busy="true"` only while `data-estado="carregando"`; in any other state, remove it.
+- The announcement lives in a `role="status"` outside the region: inside it, `aria-busy` may hold it back and the reader would read the whole content.
+- The skeleton is `aria-hidden="true"`: it is decoration; the screen reader hears the announcement, not each block.
+- The skeleton mirrors the real content's grid: same row heights, same column widths, same `gap`. If the content has three 180px cards, the skeleton has three 180px blocks on the same grid.
+- Use `grid-template-columns` identical to the final content's; the skeleton inherits the grid class, it does not reinvent it.
 
-## Como (com os tokens)
+## How (with the tokens)
 
-O pulso é suave e contínuo, nunca piscante, e para assim que a espera acaba, dê certo ou não:
+The pulse is soft and continuous, never flickering, and it stops as soon as the wait ends, whether successfully or not:
 
 ```css
 .esqueleto { list-style: none; margin: 0; padding: 0; }
@@ -49,8 +49,8 @@ O pulso é suave e contínuo, nunca piscante, e para assim que a espera acaba, d
 }
 ```
 
-- Pulso por opacidade, no ritmo `--mov-duracao-lenta`; nada de barra de brilho deslizando se o produto não pede isso.
-- A revelação é cross-fade com um leve blur de saída; esqueleto e conteúdo dividem a mesma célula do grid, então o box não muda de altura:
+- Pulse by opacity, at the `--mov-duracao-lenta` rhythm; no shimmer bar sliding across unless the product asks for it.
+- The reveal is a cross-fade with a light blur on exit; skeleton and content share the same grid cell, so the box does not change height:
 
 ```css
 .regiao { display: grid; }
@@ -71,24 +71,24 @@ O pulso é suave e contínuo, nunca piscante, e para assim que a espera acaba, d
 }
 ```
 
-- A troca é opacidade e blur, jamais altura.
-- O deslocamento óptico da entrada, se houver, é no máximo `--mov-distancia-curta`, e só dentro do box reservado.
-- Quando o dado chega e a altura real é maior que a reservada, aceite o crescimento uma vez, de forma contida; o esqueleto deve ter sido dimensionado para errar para cima, não para baixo.
-- Em `erro` e `vazio`, vale a mesma regra de `pronto`: o esqueleto nunca sobrevive a eles.
+- The swap is opacity and blur, never height.
+- The optical offset of the entry, if any, is at most `--mov-distancia-curta`, and only within the reserved box.
+- When the data arrives and the real height is larger than the reserved one, accept the growth once, contained; the skeleton should have been sized to err upward, not downward.
+- In `erro` and `vazio`, the same rule as `pronto` applies: the skeleton never survives them.
 
-## Não faça
+## Don't
 
-- Esqueleto com altura diferente do conteúdo: garante o salto de layout que ele deveria evitar.
-- Spinner no lugar do esqueleto quando o formato do conteúdo já é conhecido: desperdiça a chance de reservar o espaço.
-- Pulso rápido, piscante ou com brilho forte: distrai e cansa; o pulso é discreto e lento.
-- Manter o esqueleto pulsando depois de um erro ou de um vazio: ele sinaliza "vai chegar", o que é mentira nesses estados.
-- Animar cada bloco do esqueleto em cascata infinita: vira ruído; o pulso é da peça toda, único.
-- Transicionar altura, `margin` ou `gap` na troca para "acomodar" o conteúdo: isso é o salto, disfarçado.
+- A skeleton with a different height from the content: it causes the very layout jump it should prevent.
+- A spinner in place of a skeleton when the content's shape is already known: you waste the chance to reserve the space.
+- A fast, flickering or strongly shining pulse: it distracts and tires; the pulse is discreet and slow.
+- Keep the skeleton pulsing after an error or an empty state: it signals "coming soon", which is a lie in those states.
+- Animate each skeleton block in an endless cascade: it becomes noise; the pulse belongs to the whole piece, one pulse.
+- Transition height, `margin` or `gap` on the swap to "accommodate" the content: that is the jump, disguised.
 
-## Acessibilidade
+## Accessibility
 
-- O leitor de tela ouve "Carregando pedidos" e depois o resultado ("12 pedidos", "Não foi possível carregar"), nunca o esqueleto.
-- Em `prefers-reduced-motion: reduce`, sem pulso (esqueleto estático) e revelação só por opacidade, sem blur e sem deslocamento:
+- The screen reader says "Carregando pedidos" and then the result ("12 orders", "Could not load"), never the skeleton.
+- In `prefers-reduced-motion: reduce`, no pulse (static skeleton) and reveal by opacity only, no blur and no displacement:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
@@ -102,5 +102,5 @@ O pulso é suave e contínuo, nunca piscante, e para assim que a espera acaba, d
 }
 ```
 
-- Foque no que importa: se a região é um diálogo ou uma troca de rota, mova o foco ao que ficou pronto, sem prender o foco no placeholder.
-- Garanta contraste do esqueleto contra o fundo (ele não pode sumir), e que o estado de erro seja lido e alcançável por teclado.
+- Focus what matters: if the region is a dialog or a route change, move focus to what became ready, without trapping focus on the placeholder.
+- Ensure the skeleton's contrast against the background (it must not vanish), and that the error state is read and reachable by keyboard.

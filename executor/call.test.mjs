@@ -7,36 +7,36 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-const executar = promisify(execFile);
+const execute = promisify(execFile);
 const CLI = fileURLToPath(new URL("./call.mjs", import.meta.url));
 
-async function rodar(...argumentos) {
+async function run(...args) {
   try {
-    const { stdout, stderr } = await executar(process.execPath, [CLI, ...argumentos]);
+    const { stdout, stderr } = await execute(process.execPath, [CLI, ...args]);
     return { codigo: 0, stdout, stderr };
-  } catch (erro) {
-    return { codigo: erro.code, stdout: erro.stdout, stderr: erro.stderr };
+  } catch (error) {
+    return { codigo: error.code, stdout: error.stdout, stderr: error.stderr };
   }
 }
 
-test("sem argumentos, opção desconhecida ou tarefa ilegível sai com 2 e diz por quê", async () => {
-  assert.match((await rodar()).stderr, /Uso: node executor\/call\.mjs/);
-  assert.equal((await rodar("gemini", "--modelo", "x")).codigo, 2);
-  const ilegivel = await rodar("gemini", "--modo", "leitura", "--tarefa", path.join(tmpdir(), "nao-existe-da-alma.txt"));
-  assert.equal(ilegivel.codigo, 2);
-  assert.match(ilegivel.stderr, /não deu para ler a tarefa/);
+test("no arguments, unknown option or unreadable task exits with 2 and says why", async () => {
+  assert.match((await run()).stderr, /Usage: node executor\/call\.mjs/);
+  assert.equal((await run("gemini", "--modelo", "x")).codigo, 2);
+  const unreadable = await run("gemini", "--modo", "leitura", "--tarefa", path.join(tmpdir(), "nao-existe-da-alma.txt"));
+  assert.equal(unreadable.codigo, 2);
+  assert.match(unreadable.stderr, /could not read the task/);
 });
 
-test("pedido recusado antes de rodar sai com 2 e só a mensagem", async () => {
-  const pasta = await mkdtemp(path.join(tmpdir(), "soul-agents-chamar-teste-"));
+test("request refused before running exits with 2 and only the message", async () => {
+  const folder = await mkdtemp(path.join(tmpdir(), "soul-agents-chamar-teste-"));
   try {
-    const tarefa = path.join(pasta, "tarefa.txt");
-    await writeFile(tarefa, "Onde fica X?");
-    const { codigo, stdout, stderr } = await rodar("opencode", "--modo", "implementacao", "--pasta", pasta, "--tarefa", tarefa);
+    const task = path.join(folder, "tarefa.txt");
+    await writeFile(task, "Onde fica X?");
+    const { codigo, stdout, stderr } = await run("opencode", "--modo", "implementacao", "--pasta", folder, "--tarefa", task);
     assert.equal(codigo, 2);
     assert.equal(stdout, "");
-    assert.match(stderr, /modo implementacao não existe no opencode/);
+    assert.match(stderr, /mode implementacao does not exist in opencode/);
   } finally {
-    await rm(pasta, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true });
   }
 });

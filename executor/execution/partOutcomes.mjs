@@ -1,72 +1,72 @@
-// Os desfechos que uma parte pode ter e os passos de fim de caminho que runOnePart e reviewPart dividem.
+// The outcomes a part can have, and the end-of-path steps that runOnePart and reviewPart share.
 import { BranchOutsideRecordError } from "../worktrees/branchOutsideRecordError.mjs";
 import { mergePartIntoIntegration } from "../worktrees/mergePartIntoIntegration.mjs";
 import { partMergeMessage } from "./mergeMessage.mjs";
 import { removeWithoutLoss } from "./removeWithoutLoss.mjs";
 
 /**
- * nota: o que o dono precisa saber do worktree que ficou (a lista do que sobrou), para a saída final.
- * sha: o commit registrado da parte, quando existe; o registro o guarda para a retomada.
- * motivo: só no desfecho "não juntada" (branch fora do sha registrado), para quem decide a mensagem; nunca vai para o registro.
+ * note: what the owner needs to know about the worktree that was left behind (the list of what remained), for the final output.
+ * sha: the part's recorded commit, when it exists; the record keeps it for the resume.
+ * motivo: only in the "not merged" outcome (branch outside the recorded sha), for whoever decides the message; it never goes into the record.
  * @typedef {{ estado: "pronta" | "falhou" | "bloqueada" | "aguardando-revisao", resumo: string, log?: string, nota?: string, sha?: string, motivo?: string }} DesfechoDaParte
  */
 
-export const INTERRUPTION_SUMMARY = "interrompida";
+export const INTERRUPTION_SUMMARY = "interrupted";
 
-export const withPending = (resposta) => (resposta.pendente.trim() === "" ? resposta.resumo : `${resposta.resumo}\nPendente: ${resposta.pendente}`);
+export const withPending = (response) => (response.pendente.trim() === "" ? response.resumo : `${response.resumo}\nPending: ${response.pendente}`);
 
-/** O assunto é curto e fixo; a tarefa vai no corpo. */
+/** The subject is short and fixed; the task goes in the body. */
 export const partCommitMessage = (parte) => `parte ${parte.id}\n\n${parte.tarefa.trim()}`;
 
-/** Desfecho em que o worktree fica para inspeção. */
+/** Outcome in which the worktree is kept for inspection. */
 export function mantida(dados, resumo, estado) {
-  return { estado, resumo, nota: `worktree mantido em ${dados.worktree.pasta} (parte ${dados.parte.id}: ${estado})` };
+  return { estado, resumo, nota: `worktree kept at ${dados.worktree.pasta} (part ${dados.parte.id}: ${estado})` };
 }
 
-/** O erro vai junto: quase sempre é só o efeito do abort, mas pode ser uma falha real que coincidiu com ele. */
-export function interrompida(dados, log, erro) {
-  const resumo = erro ? `${INTERRUPTION_SUMMARY} (${erro.name}: ${erro.message})` : INTERRUPTION_SUMMARY;
+/** The error travels along: almost always it is just the effect of the abort, but it can be a real failure that coincided with it. */
+export function interrompida(dados, log, error) {
+  const resumo = error ? `${INTERRUPTION_SUMMARY} (${error.name}: ${error.message})` : INTERRUPTION_SUMMARY;
   return { ...mantida(dados, resumo, "falhou"), log };
 }
 
-/** Worktree e branch ficam para a revisão (ou para o dono); a razão vai no resumo. */
-export function awaitingReview(dados, resumo, log, sha) {
+/** The worktree and branch stay for review (or for the owner); the reason goes in the summary. */
+export function awaitingReview(dados, summary, log, sha) {
   const { parte, worktree } = dados;
   return {
     estado: "aguardando-revisao",
-    resumo: `${resumo}\nbranch ${worktree.branch} mantida para a revisão`,
+    resumo: `${summary}\nbranch ${worktree.branch} kept for review`,
     log,
     ...(sha && { sha }),
-    nota: `worktree mantido em ${worktree.pasta} (parte ${parte.id}: aguardando a revisão, branch ${worktree.branch})`,
+    nota: `worktree kept at ${worktree.pasta} (part ${parte.id}: awaiting review, branch ${worktree.branch})`,
   };
 }
 
 /**
- * Junta o commit registrado (não a branch pelo nome) e tira o worktree. Se a branch andou depois do registro, nada é
- * juntado: parte com revisão fica aguardando-revisao, parte sem revisão falha, e o worktree fica nos dois casos.
- * Junção feita nunca vira falha: se a limpeza do worktree lançar depois dela, a parte é pronta com nota.
+ * Merges the recorded commit (not the branch by name) and removes the worktree. If the branch moved after the record, nothing is
+ * merged: a part with review stays in aguardando-revisao, a part without review fails, and the worktree stays in both cases.
+ * A merge that was done never becomes a failure: if cleaning the worktree throws after it, the part is ready with a note.
  */
-export async function mergeAndComplete(dados, resumo, log, shaRegistrado) {
+export async function mergeAndComplete(dados, summary, log, recordedSha) {
   try {
     await dados.filaDoGit(() =>
       mergePartIntoIntegration({
         raizDoRepo: dados.raizDoRepo, branchDaIntegracao: dados.branchDaIntegracao, branchDaParte: dados.worktree.branch,
-        shaDaParte: shaRegistrado, mensagem: partMergeMessage(dados.parte.id),
+        shaDaParte: recordedSha, mensagem: partMergeMessage(dados.parte.id),
       }),
     );
-  } catch (erro) {
-    if (!(erro instanceof BranchOutsideRecordError)) throw erro;
-    const comRazao = `${resumo}\nnão juntada: ${erro.message}`;
-    const naoJuntada = dados.parte.revisar === true ? awaitingReview(dados, comRazao, log, shaRegistrado) : { ...mantida(dados, comRazao, "falhou"), log, sha: shaRegistrado };
-    return { ...naoJuntada, motivo: erro.message };
+  } catch (error) {
+    if (!(error instanceof BranchOutsideRecordError)) throw error;
+    const withReason = `${summary}\nnot merged: ${error.message}`;
+    const notMerged = dados.parte.revisar === true ? awaitingReview(dados, withReason, log, recordedSha) : { ...mantida(dados, withReason, "falhou"), log, sha: recordedSha };
+    return { ...notMerged, motivo: error.message };
   }
   let nota;
   try {
     nota = await removePartWorktree(dados);
-  } catch (erro) {
-    nota = `a parte já está na integração, mas o worktree não saiu: ${erro.name}: ${erro.message} (${dados.worktree.pasta})`;
+  } catch (error) {
+    nota = `the part is already in the integration, but the worktree was not removed: ${error.name}: ${error.message} (${dados.worktree.pasta})`;
   }
-  return { estado: "pronta", resumo: [resumo, nota].filter(Boolean).join("\n"), log, sha: shaRegistrado, ...(nota && { nota }) };
+  return { estado: "pronta", resumo: [summary, nota].filter(Boolean).join("\n"), log, sha: recordedSha, ...(nota && { nota }) };
 }
 
 export function removePartWorktree(dados) {

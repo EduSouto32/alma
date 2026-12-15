@@ -1,21 +1,21 @@
-# Menu suspenso (dropdown)
+# Dropdown menu
 
-Uma superfície ancorada ao controle que a abriu. Ela nasce da origem — o próprio trigger — e se move para fora dele, nunca surge no centro da tela. O movimento diz "isto veio daqui", então o olho não precisa procurar o que apareceu.
+A surface anchored to the control that opened it. It grows from its origin — the trigger itself — and moves outward from it, never appearing in the middle of the screen. The motion says "this came from here", so the eye does not have to search for what appeared.
 
-## Quando usar
+## When to use
 
-- Um trigger abre uma superfície presa a ele: menu de ações, seletor de valor, lista curta de opções, popover de conta.
-- O conteúdo é pequeno e de leitura rápida; se cresce muito ou precisa de formulário longo, é modal, não menu.
-- Existe uma âncora visível e estável (botão, ícone, campo). Sem trigger claro, não há de onde crescer: use modal.
-- A posição pode ser calculada a partir do trigger e, quando falta espaço, reposicionada para o lado oposto sem perder a origem.
+- A trigger opens a surface attached to it: action menu, value picker, short option list, account popover.
+- The content is small and quick to read; if it grows large or needs a long form, it is a modal, not a menu.
+- There is a visible, stable anchor (button, icon, field). Without a clear trigger there is nothing to grow from: use a modal.
+- The position can be computed from the trigger and, when space runs out, flipped to the opposite side without losing the origin.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-- `data-open="true|false"` no container da superfície é a única fonte de verdade do aberto. O CSS não adivinha estado por classe solta.
-- `data-origin="top|bottom|left|right"` diz qual borda da superfície toca o trigger, e o CSS traduz em `transform-origin`. Para âncora fora do fluxo (menu de contexto), grave o ponto em `--menu-origem` no próprio elemento.
-- No trigger: `aria-expanded` reflete o estado, `aria-controls` aponta para o id da superfície, e `aria-haspopup="menu"` quando for menu de ações.
-- Na superfície: `role="menu"`, itens com `role="menuitem"`, `tabindex="-1"` para navegação por setas.
-- Fechar: clique fora (listener no documento, não no fundo da página), `Esc`, e seleção de um item. Ao fechar, o estado volta a `false` antes de esconder visualmente.
+- `data-open="true|false"` on the surface container is the only source of truth for open. CSS does not guess state from a loose class.
+- `data-origin="top|bottom|left|right"` says which edge of the surface touches the trigger; CSS turns it into `transform-origin`. For an anchor outside the flow (context menu), write the point to `--menu-origem` on the element itself.
+- On the trigger: `aria-expanded` reflects the state, `aria-controls` points to the surface's id, and `aria-haspopup="menu"` when it is an action menu.
+- On the surface: `role="menu"`, items with `role="menuitem"`, `tabindex="-1"` for arrow-key navigation.
+- Closing: click outside (a listener on the document, not on the page background), `Esc`, and selecting an item. When closing, the state goes to `false` before the visual hide.
 
 ```html
 <div class="ancora">
@@ -27,14 +27,14 @@ Uma superfície ancorada ao controle que a abriu. Ela nasce da origem — o pró
 </div>
 ```
 
-## Como (com os tokens)
+## How (with the tokens)
 
-- Abrir em `--mov-duracao-base`, fechar em `--mov-duracao-rapida`.
-- `transform` de escala partindo de `--mov-escala-abertura` até `1`, com `transform-origin` colocado na borda do trigger correspondente a `data-origin`. Um menu que abre para baixo cresce a partir do topo, no eixo do botão.
-- Opacidade sobe junto, de `0` a `1`, no mesmo tempo. Nunca a opacidade sozinha: sem escala, o menu "pisca".
-- `--mov-ease-suave` na abertura: começa rápido e assenta, parecendo que sai do trigger.
-- Fechar usa `--mov-ease-padrao`. A saída é menos observada; a pressa devolve o controle.
-- Ao fechar, espere o fim da transição para aplicar `visibility: hidden` e `pointer-events: none`, mantendo o nó montado. Sem isso, sobra um menu invisível capturando cliques.
+- Open in `--mov-duracao-base`, close in `--mov-duracao-rapida`.
+- A scale `transform` from `--mov-escala-abertura` up to `1`, with `transform-origin` set to the edge of the trigger matching `data-origin`. A menu that opens downward grows from the top, along the button's axis.
+- Opacity rises with it, from `0` to `1`, over the same time. Never opacity alone: without scale, the menu "blinks".
+- `--mov-ease-suave` on open: starts fast and settles, as if it leaves the trigger.
+- Closing uses `--mov-ease-padrao`. The exit is less watched; speed gives control back.
+- When closing, wait for the transition to end before applying `visibility: hidden` and `pointer-events: none`, keeping the node mounted. Without this, an invisible menu is left catching clicks.
 
 ```css
 .ancora { position: relative; display: inline-block; }
@@ -78,19 +78,19 @@ Uma superfície ancorada ao controle que a abriu. Ela nasce da origem — o pró
 }
 ```
 
-## Não faça
+## Don't
 
-- Animar o container da página, o wrapper da tela ou o `body`. O movimento pertence à superfície, nunca ao fundo.
-- Crescer do centro quando o menu é ancorado: parece um modal disfarçado e quebra a leitura de origem.
-- Deixar o menu no DOM sem `visibility: hidden` e `pointer-events: none` quando fechado — vira armadilha de clique.
-- Animar `height` de conteúdo de tamanho variável: a altura salta e o texto reflui no meio do movimento. Escala e opacidade bastam.
-- Deslocar o menu com `translateY` grande: parece cair de longe e perde a âncora. Deslocamento curto (até `--mov-distancia-base`) no máximo.
-- Fechar mais devagar que abrir. A saída arrastada trava a sensação de resposta.
+- Animate the page container, the screen wrapper or the `body`. The motion belongs to the surface, never to the background.
+- Grow from the center when the menu is anchored: it looks like a disguised modal and breaks the reading of origin.
+- Leave the menu in the DOM without `visibility: hidden` and `pointer-events: none` when closed — it becomes a click trap.
+- Animate the `height` of variable-size content: the height jumps and the text reflows mid-motion. Scale and opacity are enough.
+- Shift the menu with a large `translateY`: it looks like it falls from far away and loses its anchor. At most a short displacement (up to `--mov-distancia-base`).
+- Close more slowly than you open. A dragged-out exit kills the feeling of responsiveness.
 
-## Acessibilidade
+## Accessibility
 
-- Ao abrir, mova o foco para o primeiro item do menu. Ao fechar por `Esc` ou clique fora, devolva o foco ao trigger.
-- `Esc` fecha e devolve o foco; setas movem entre itens; `Home` e `End` vão ao primeiro e ao último.
-- `aria-expanded` no trigger acompanha o estado. `aria-controls` liga o trigger à superfície para leitores de tela.
-- Com `prefers-reduced-motion: reduce`, sem escala e sem deslocamento: apenas um fade curto de `--mov-duracao-micro`. O menu aparece no lugar.
-- Contraste e foco visível do item ativo independentes da animação; reduzir movimento não pode esconder o cursor de navegação.
+- On open, move focus to the menu's first item. On close by `Esc` or click outside, return focus to the trigger.
+- `Esc` closes and returns focus; arrows move between items; `Home` and `End` go to the first and last.
+- `aria-expanded` on the trigger tracks the state. `aria-controls` links the trigger to the surface for screen readers.
+- With `prefers-reduced-motion: reduce`, no scale and no displacement: only a short fade of `--mov-duracao-micro`. The menu appears in place.
+- Contrast and visible focus on the active item do not depend on the animation; reduced motion must not hide the navigation cursor.

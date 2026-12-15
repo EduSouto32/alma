@@ -1,14 +1,14 @@
-// Os erros de um plano que tem parte cujo executor principal não tem adaptador. A reserva é opcional e não entra na
-// conta: sem ela, chooseExecutor deixa a parte com o principal ou em espera. Função pura.
+// The errors of a plan that has a part whose main executor has no adapter. The reserve is optional and does not count:
+// without it, chooseExecutor leaves the part with the main executor or waiting. Pure function.
 import { ROLES } from "../plan/roles.mjs";
 
 /**
- * @param {{ partes: { id: string, papel: string }[] }} plano plano já validado
+ * @param {{ partes: { id: string, papel: string }[] }} plano already validated plan
  * @param {string[]} executoresComAdaptador
  * @returns {string[]}
  */
 export function executorsWithoutAdapter(plano, executoresComAdaptador) {
   return plano.partes
     .filter((parte) => !executoresComAdaptador.includes(ROLES[parte.papel].executor))
-    .map((parte) => `parte "${parte.id}": o papel "${parte.papel}" é do executor "${ROLES[parte.papel].executor}", que não tem adaptador`);
+    .map((parte) => `part "${parte.id}": the role "${parte.papel}" belongs to executor "${ROLES[parte.papel].executor}", which has no adapter`);
 }

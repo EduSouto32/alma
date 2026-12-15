@@ -1,12 +1,12 @@
-# Abas e controle segmentado (pill deslizante)
+# Tabs and segmented control (sliding pill)
 
-## Quando usar
+## When to use
 
-Quando a mesma tela troca entre visões pequenas e irmãs — filtros, períodos, subseções de um mesmo painel — e o controle é um segmentado em que o indicador ativo (o pill) desliza até a aba escolhida. Use quando a troca é local e rápida e o usuário precisa enxergar qual das poucas opções está ativa. Não use para navegação entre telas distintas (isso é rota) nem para mais de um punhado de opções (vira menu ou select). O pill só faz sentido se as abas são visíveis ao mesmo tempo num trilho contínuo.
+When the same screen switches between small, sibling views — filters, periods, subsections of one panel — and the control is a segmented control where the active indicator (the pill) slides to the chosen tab. Use it when the switch is local and quick, and the person needs to see which of a few options is active. Do not use it for navigation between distinct screens (that is a route) or for more than a handful of options (it becomes a menu or a select). The pill only makes sense if the tabs are visible at the same time on one continuous track.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-A semântica é de abas, não de botões avulsos:
+The semantics are tabs, not loose buttons:
 
 ```html
 <div role="tablist" aria-label="Período" class="segmentado">
@@ -20,16 +20,16 @@ A semântica é de abas, não de botões avulsos:
 <section class="painel" role="tabpanel" id="painel-mes" aria-labelledby="aba-mes" tabindex="0" hidden>...</section>
 ```
 
-- `role="tablist"`, `role="tab"`, `role="tabpanel"`; cada aba tem `aria-controls` para o seu painel, e o painel tem `aria-labelledby` da aba.
-- `aria-selected="true"` só na ativa; as demais `false`.
-- Roving tabindex: a aba ativa é `tabindex="0"`, as outras `tabindex="-1"`, para o Tab entrar no grupo uma vez só.
-- O pill é decoração do estado (`aria-hidden="true"`): quem carrega o estado é `aria-selected`, nunca a posição do pill.
-- O painel da aba ativa nasce visível e os outros com `hidden`: sem JS, a primeira aba é lida normalmente. `data-entrando` entra só na troca, pelo JS.
-- O trilho é `position: relative` e isola o empilhamento; o pill fica atrás do texto das abas, posicionado por medida da aba ativa, não por largura fixa no CSS.
+- `role="tablist"`, `role="tab"`, `role="tabpanel"`; each tab has `aria-controls` for its panel, and the panel has `aria-labelledby` pointing to its tab.
+- `aria-selected="true"` only on the active one; the rest `false`.
+- Roving tabindex: the active tab is `tabindex="0"`, the others `tabindex="-1"`, so Tab enters the group only once.
+- The pill is state decoration (`aria-hidden="true"`): what carries the state is `aria-selected`, never the pill's position.
+- The active tab's panel starts visible and the others with `hidden`: without JS, the first tab is read normally. `data-entrando` (entering) is set only on a switch, by JS.
+- The track is `position: relative` and isolates stacking; the pill sits behind the tab text, positioned by measuring the active tab, not by a fixed width in CSS.
 
-## Como (com os tokens)
+## How (with the tokens)
 
-O pill mede a aba ativa em tempo de execução e desliza até ela:
+The pill measures the active tab at runtime and slides to it:
 
 ```css
 .segmentado { position: relative; isolation: isolate; display: flex; gap: var(--mov-distancia-curta); }
@@ -51,21 +51,21 @@ O pill mede a aba ativa em tempo de execução e desliza até ela:
 }
 ```
 
-- Meça `offsetLeft` e `offsetWidth` da aba ativa e grave em `--pill-x` e `--pill-largura`. A primeira medida entra sem transição (`data-medido` só depois dela); meça de novo quando o trilho mudar de tamanho:
+- Measure the active tab's `offsetLeft` and `offsetWidth` and store them in `--pill-x` and `--pill-largura`. The first measurement goes in without a transition (`data-medido` is set only after it); measure again when the track changes size:
 
 ```js
 function moverPill(trilho) {
   const ativa = trilho.querySelector('[aria-selected="true"]');
   trilho.style.setProperty('--pill-x', `${ativa.offsetLeft}px`);
   trilho.style.setProperty('--pill-largura', `${ativa.offsetWidth}px`);
-  void trilho.offsetWidth; // aplica a medida antes de ligar a transição
+  void trilho.offsetWidth; // apply the measurement before enabling the transition
   trilho.dataset.medido = 'true';
 }
 ```
 
-- Movimento no eixo x com `--mov-ease-suave` e `--mov-duracao-base`: desliza, não pulsa.
-- A largura do pill acompanha o texto da aba quando as abas têm larguras diferentes; animar `width` a partir da medida é aceitável aqui porque é a peça pequena e isolada. Evite animar a largura do conteúdo do painel.
-- A troca de painel entra com fade curto, sem arrastar o layout:
+- Movement on the x axis with `--mov-ease-suave` and `--mov-duracao-base`: it slides, it does not pulse.
+- The pill's width follows the tab's text when tabs have different widths; animating `width` from the measurement is acceptable here because it is the small, isolated piece. Avoid animating the width of the panel's content.
+- The panel switch enters with a short fade, without dragging the layout:
 
 ```css
 .painel[hidden] { display: none; }
@@ -78,25 +78,25 @@ function moverPill(trilho) {
 }
 ```
 
-- Em abas de largura igual, prefira `transform: translateX` puro a animar `width`; o pill mantém a largura e só viaja.
-- `data-entrando` vai no painel que aparece; como `hidden` o tira da renderização, o fade recomeça sozinho a cada troca.
-- O foco nunca sai do trilho ao trocar: o pill se move, o foco vai para a nova aba.
+- For tabs of equal width, prefer a pure `transform: translateX` over animating `width`; the pill keeps its width and only travels.
+- `data-entrando` goes on the panel that appears; since `hidden` removes it from rendering, the fade restarts on its own with each switch.
+- Focus never leaves the track on a switch: the pill moves, focus goes to the new tab.
 
-## Não faça
+## Don't
 
-- Pill que salta instantâneo de uma aba para outra: some a continuidade que justifica o componente; o deslize é curto e suave.
-- Pill de largura fixa que ignora o texto da aba: cobre ou sobra, e mente sobre a seleção.
-- Depender de hover para indicar a aba ativa: precisa de foco e teclado; hover é enfeite, `aria-selected` é o estado.
-- Animar o painel inteiro (deslizar para o lado, escalar) a cada troca: é conteúdo demais em movimento; o painel entra por opacidade curta, nada mais.
-- Reparentar ou recriar as abas a cada clique, perdendo o foco; só mude estado e medida.
-- Usar `div`/`span` clicáveis sem `role` e sem teclado no lugar de `button role="tab"`.
+- A pill that jumps instantly from one tab to another: it loses the continuity that justifies the component; the slide is short and smooth.
+- A fixed-width pill that ignores the tab's text: it covers or leaves gaps, and misrepresents the selection.
+- Rely on hover to show the active tab: it needs focus and keyboard; hover is decoration, `aria-selected` is the state.
+- Animate the whole panel (sliding sideways, scaling) on every switch: too much content in motion; the panel enters with a short opacity change, nothing more.
+- Reparent or recreate the tabs on every click, losing focus; only change state and measurement.
+- Use clickable `div`/`span` without a `role` and without keyboard support in place of `button role="tab"`.
 
-## Acessibilidade
+## Accessibility
 
-- Teclado: setas Esquerda/Direita movem a seleção entre abas (com wrapping), Home/End vão à primeira e à última; a ativação pode seguir o foco ou esperar Enter/Espaço — escolha uma e seja consistente.
-- `aria-selected` e o foco visível sempre coerentes com o pill; o anel de foco não pode ser cortado: nada de `overflow: hidden` no trilho.
-- Cada painel aponta de volta para a sua aba por `aria-labelledby`; o painel recebe `tabindex="0"` quando não tem foco próprio, para o Tab chegar ao conteúdo.
-- Em `prefers-reduced-motion: reduce`, o pill troca sem deslizar e o painel troca na hora:
+- Keyboard: Left/Right arrows move the selection between tabs (with wrapping), Home/End go to the first and last; activation can follow focus or wait for Enter/Space — pick one and be consistent.
+- `aria-selected` and the visible focus must always agree with the pill; the focus ring must not be clipped: no `overflow: hidden` on the track.
+- Each panel points back to its tab through `aria-labelledby`; the panel gets `tabindex="0"` when it has no focusable content of its own, so Tab reaches the content.
+- With `prefers-reduced-motion: reduce`, the pill switches without sliding and the panel switches instantly:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
@@ -105,4 +105,4 @@ function moverPill(trilho) {
 }
 ```
 
-- Contraste do pill contra o trilho e do texto da aba ativa contra o pill: a seleção precisa ser legível, não só perceptível pelo movimento.
+- Contrast of the pill against the track and of the active tab's text against the pill: the selection must be legible, not merely perceptible through motion.

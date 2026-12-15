@@ -1,8 +1,8 @@
-// Onde moram as execuções de um repositório: <pai>/<repo>.execucoes, irmã de <repo>.worktrees. Função pura.
+// Where a repository's executions live: <parent>/<repo>.execucoes, sibling of <repo>.worktrees. Pure function.
 import path from "node:path";
 
 /** @param {string} raizDoRepo */
 export function executionsFolder(raizDoRepo) {
-  const raiz = path.resolve(raizDoRepo);
-  return path.join(path.dirname(raiz), `${path.basename(raiz)}.execucoes`);
+  const root = path.resolve(raizDoRepo);
+  return path.join(path.dirname(root), `${path.basename(root)}.execucoes`);
 }

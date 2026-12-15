@@ -1,7 +1,7 @@
-/** A chamada foi recusada antes de qualquer IA rodar: uso errado, pasta imprópria ou material que não pode sair. */
+/** The call was refused before any AI ran: wrong usage, an improper folder, or material that may not leave. */
 export class CallError extends Error {
-  constructor(mensagem, opcoes) {
-    super(mensagem, opcoes);
+  constructor(message, options) {
+    super(message, options);
     this.name = new.target.name;
   }
 }

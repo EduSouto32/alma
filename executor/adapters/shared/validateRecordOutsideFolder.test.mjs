@@ -4,24 +4,24 @@ import { test } from "node:test";
 import { AdapterRecordInsideFolderError } from "./adapterErrors.mjs";
 import { validateRecordOutsideFolder } from "./validateRecordOutsideFolder.mjs";
 
-const pasta = path.resolve("raiz", "parte");
+const folder = path.resolve("raiz", "parte");
 
-test("aceita registro fora da pasta, inclusive numa pasta irmã de nome parecido", () => {
-  validateRecordOutsideFolder(path.resolve("raiz", "registros", "a.log"), pasta, "agy");
-  validateRecordOutsideFolder(path.resolve("raiz", "parte-outra", "a.log"), pasta, "agy");
-  validateRecordOutsideFolder(path.resolve("raiz", "a.log"), pasta, "agy");
+test("accepts a record outside the folder, including in a sibling folder with a similar name", () => {
+  validateRecordOutsideFolder(path.resolve("raiz", "registros", "a.log"), folder, "agy");
+  validateRecordOutsideFolder(path.resolve("raiz", "parte-outra", "a.log"), folder, "agy");
+  validateRecordOutsideFolder(path.resolve("raiz", "a.log"), folder, "agy");
 });
 
-test("recusa registro dentro da pasta, em qualquer profundidade ou com ..", () => {
-  for (const registro of [path.join(pasta, "a.log"), path.join(pasta, "x", "y", "a.log"), path.join(pasta, "x", "..", "a.log")]) {
-    assert.throws(() => validateRecordOutsideFolder(registro, pasta, "claude"), AdapterRecordInsideFolderError);
+test("refuses a record inside the folder, at any depth or with ..", () => {
+  for (const record of [path.join(folder, "a.log"), path.join(folder, "x", "y", "a.log"), path.join(folder, "x", "..", "a.log")]) {
+    assert.throws(() => validateRecordOutsideFolder(record, folder, "claude"), AdapterRecordInsideFolderError);
   }
 });
 
-test("recusa o registro que é a própria pasta", () => {
-  assert.throws(() => validateRecordOutsideFolder(pasta, pasta, "agy"), AdapterRecordInsideFolderError);
+test("refuses the record that is the folder itself", () => {
+  assert.throws(() => validateRecordOutsideFolder(folder, folder, "agy"), AdapterRecordInsideFolderError);
 });
 
-test("o erro leva o nome do CLI no texto", () => {
-  assert.throws(() => validateRecordOutsideFolder(path.join(pasta, "a.log"), pasta, "claude"), (e) => e.cli === "claude" && /^o registro/.test(e.message));
+test("the error carries the CLI name in the text", () => {
+  assert.throws(() => validateRecordOutsideFolder(path.join(folder, "a.log"), folder, "claude"), (e) => e.cli === "claude" && /^the record/.test(e.message));
 });

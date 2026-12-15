@@ -1,19 +1,19 @@
-// Quais partes da onda esperam porque alguma parte de que dependem ficou pendente (parou pela cota), e por qual. Função pura.
+// Which parts of the wave wait because a part they depend on is pending (stopped by quota), and on which one. Pure function.
 
 /**
- * @param {string[]} ids partes candidatas, já sem as bloqueadas
- * @param {{ id: string, dependeDe?: string[] }[]} partesDoPlano
- * @param {Map<string, string>} estados estado atual de cada parte
+ * @param {string[]} ids candidate parts, already without the blocked ones
+ * @param {{ id: string, dependeDe?: string[] }[]} planParts
+ * @param {Map<string, string>} states current state of each part
  * @returns {{ id: string, motivo: string }[]}
  */
-export function partsDeferredByDependency(ids, partesDoPlano, estados) {
-  const porId = new Map(partesDoPlano.map((parte) => [parte.id, parte]));
-  const adiadas = [];
+export function partsDeferredByDependency(ids, planParts, states) {
+  const byId = new Map(planParts.map((parte) => [parte.id, parte]));
+  const deferred = [];
   for (const id of ids) {
-    const pendentes = (porId.get(id).dependeDe ?? []).filter((dependencia) => estados.get(dependencia) === "pendente");
-    if (pendentes.length > 0) {
-      adiadas.push({ id, motivo: `espera ${pendentes.map((dependencia) => `"${dependencia}"`).join(", ")}, pendente pela cota` });
+    const pending = (byId.get(id).dependeDe ?? []).filter((dependency) => states.get(dependency) === "pendente");
+    if (pending.length > 0) {
+      deferred.push({ id, motivo: `waits for ${pending.map((dependency) => `"${dependency}"`).join(", ")}, pending because of the quota` });
     }
   }
-  return adiadas;
+  return deferred;
 }

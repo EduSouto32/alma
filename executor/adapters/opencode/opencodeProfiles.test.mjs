@@ -7,25 +7,25 @@ import { buildArguments } from "./buildArguments.mjs";
 import { buildOpencodePrompt } from "./buildOpencodePrompt.mjs";
 import { PRIVATE_PROFILE, PUBLIC_PROFILE } from "./opencodeProfiles.mjs";
 
-const doAmbiente = (perfil) => JSON.parse(buildEnvironment({ pasta: "/p", pastaDeConfig: "/c", ambienteBase: {}, perfil }).OPENCODE_CONFIG_CONTENT);
+const configOf = (perfil) => JSON.parse(buildEnvironment({ pasta: "/p", pastaDeConfig: "/c", ambienteBase: {}, perfil }).OPENCODE_CONFIG_CONTENT);
 
-test("sem perfil dito, o modelo e as permissões são os do privado", () => {
-  const argumentos = buildArguments({ prompt: "p" });
-  assert.equal(argumentos[argumentos.indexOf("-m") + 1], PRIVATE_MODEL);
-  assert.deepEqual(doAmbiente(undefined), PRIVATE_CONFIG);
+test("without a profile given, the model and permissions are the private ones", () => {
+  const args = buildArguments({ prompt: "p" });
+  assert.equal(args[args.indexOf("-m") + 1], PRIVATE_MODEL);
+  assert.deepEqual(configOf(undefined), PRIVATE_CONFIG);
   assert.deepEqual(PRIVATE_PROFILE, { modelo: PRIVATE_MODEL, configuracao: PRIVATE_CONFIG, aviso: PINNED_NOTICE });
 });
 
-test("o perfil público troca o modelo e só libera a leitura de páginas da web", () => {
-  const argumentos = buildArguments({ prompt: "p", perfil: PUBLIC_PROFILE });
-  assert.equal(argumentos[argumentos.indexOf("-m") + 1], "opencode/nemotron-3.5-super-vl-free");
-  assert.deepEqual(doAmbiente(PUBLIC_PROFILE), {
+test("the public profile swaps the model and only allows reading web pages", () => {
+  const args = buildArguments({ prompt: "p", perfil: PUBLIC_PROFILE });
+  assert.equal(args[args.indexOf("-m") + 1], "opencode/nemotron-3.5-super-vl-free");
+  assert.deepEqual(configOf(PUBLIC_PROFILE), {
     ...PRIVATE_CONFIG,
     permission: { ...PRIVATE_CONFIG.permission, webfetch: "allow" },
   });
 });
 
-test("só o prompt do perfil público libera as páginas da web", () => {
+test("only the public profile's prompt allows web pages", () => {
   assert.doesNotMatch(buildOpencodePrompt({ tarefa: "T" }), /web/);
-  assert.match(buildOpencodePrompt({ tarefa: "T" }, PUBLIC_PROFILE), /Páginas da web que a tarefa pedir você pode e deve ler/);
+  assert.match(buildOpencodePrompt({ tarefa: "T" }, PUBLIC_PROFILE), /You may and should read the web pages the task asks for/);
 });

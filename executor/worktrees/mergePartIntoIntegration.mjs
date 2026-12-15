@@ -1,4 +1,4 @@
-// Junta a branch da parte na de integração sem checkout: merge-tree, commit-tree e update-ref com o valor antigo.
+// Merges the part's branch into the integration branch without checkout: merge-tree, commit-tree and update-ref with the old value.
 import { BranchOutsideRecordError } from "./branchOutsideRecordError.mjs";
 import { WorktreeError } from "./worktreeError.mjs";
 import { GitError } from "./gitError.mjs";
@@ -7,64 +7,64 @@ import { SOUL_AGENTS_IDENTITY } from "./soulAgentsIdentity.mjs";
 import { mesclar } from "./merge.mjs";
 
 export const RETRY_LIMIT = 16;
-const ESPERA_MAXIMA_EM_MS = 40;
+const MAX_WAIT_IN_MS = 40;
 
-/** Espera curta e aleatória (cresce com a tentativa, com teto) para as junções concorrentes não se baterem de novo juntas. */
-const esperarComJitter = (tentativa) => new Promise((resolve) => {
-  setTimeout(resolve, Math.random() * Math.min(ESPERA_MAXIMA_EM_MS, 2 * tentativa));
+/** Short random wait (grows with the attempt, capped) so concurrent joins do not collide together again. */
+const waitWithJitter = (attempt) => new Promise((resolve) => {
+  setTimeout(resolve, Math.random() * Math.min(MAX_WAIT_IN_MS, 2 * attempt));
 });
 
-async function lerBranch(git, raizDoRepo, branch, papel) {
+async function readBranch(git, repoRoot, branch, role) {
   try {
-    return (await git(["rev-parse", "--verify", "--end-of-options", `refs/heads/${branch}^{commit}`], { cwd: raizDoRepo })).trim();
-  } catch (erro) {
-    if (!(erro instanceof GitError)) throw erro;
-    throw new WorktreeError(`a branch ${papel} ${branch} não existe`);
+    return (await git(["rev-parse", "--verify", "--end-of-options", `refs/heads/${branch}^{commit}`], { cwd: repoRoot })).trim();
+  } catch (error) {
+    if (!(error instanceof GitError)) throw error;
+    throw new WorktreeError(`the ${role} branch ${branch} does not exist`);
   }
 }
 
-async function jaEstaJunta(git, raizDoRepo, parte, integracao) {
+async function isAlreadyMerged(git, repoRoot, partSha, integrationSha) {
   try {
-    await git(["merge-base", "--is-ancestor", parte, integracao], { cwd: raizDoRepo });
+    await git(["merge-base", "--is-ancestor", partSha, integrationSha], { cwd: repoRoot });
     return true;
-  } catch (erro) {
-    if (erro instanceof GitError && erro.cause?.code === 1) return false;
-    throw erro;
+  } catch (error) {
+    if (error instanceof GitError && error.cause?.code === 1) return false;
+    throw error;
   }
 }
 
 /**
- * Com `shaDaParte`, junta exatamente esse commit (o que foi registrado e conferido) e recusa se a branch não estiver nele.
+ * With `shaDaParte`, merges exactly that commit (the one that was recorded and checked) and refuses if the branch is not at it.
  * @param {{ raizDoRepo: string, branchDaIntegracao: string, branchDaParte: string, shaDaParte?: string, mensagem: string,
  *           limiteDeTentativas?: number, git?: typeof runGit, esperar?: (tentativa: number) => Promise<void> }} dados
  * @returns {Promise<{ juntou: false } | { juntou: true, sha: string }>}
  * @throws {MergeConflictError}
  * @throws {BranchOutsideRecordError}
  */
-export async function mergePartIntoIntegration({ raizDoRepo, branchDaIntegracao, branchDaParte, shaDaParte, mensagem, limiteDeTentativas = RETRY_LIMIT, git = runGit, esperar = esperarComJitter }) {
-  if (typeof mensagem !== "string" || mensagem.trim() === "") throw new WorktreeError("informe a mensagem da junção");
-  let ultimoErro;
-  for (let tentativa = 1; tentativa <= limiteDeTentativas; tentativa++) {
-    const integracao = await lerBranch(git, raizDoRepo, branchDaIntegracao, "de integração");
-    const naBranch = await lerBranch(git, raizDoRepo, branchDaParte, "da parte");
-    if (shaDaParte !== undefined && naBranch !== shaDaParte) {
-      throw new BranchOutsideRecordError({ branchDaParte, registrado: shaDaParte, atual: naBranch });
+export async function mergePartIntoIntegration({ raizDoRepo, branchDaIntegracao, branchDaParte, shaDaParte, mensagem, limiteDeTentativas = RETRY_LIMIT, git = runGit, esperar = waitWithJitter }) {
+  if (typeof mensagem !== "string" || mensagem.trim() === "") throw new WorktreeError("provide the merge message");
+  let lastError;
+  for (let attempt = 1; attempt <= limiteDeTentativas; attempt++) {
+    const integracao = await readBranch(git, raizDoRepo, branchDaIntegracao, "integration");
+    const branchSha = await readBranch(git, raizDoRepo, branchDaParte, "part");
+    if (shaDaParte !== undefined && branchSha !== shaDaParte) {
+      throw new BranchOutsideRecordError({ branchDaParte, registrado: shaDaParte, atual: branchSha });
     }
-    const parte = naBranch;
-    if (await jaEstaJunta(git, raizDoRepo, parte, integracao)) return { juntou: false };
+    const parte = branchSha;
+    if (await isAlreadyMerged(git, raizDoRepo, parte, integracao)) return { juntou: false };
 
-    const arvore = await mesclar(git, { raizDoRepo, integracao, parte, branchDaParte, branchDaIntegracao });
-    const sha = (await git([...SOUL_AGENTS_IDENTITY, "commit-tree", arvore, "-p", integracao, "-p", parte, "-m", mensagem], { cwd: raizDoRepo })).trim();
+    const tree = await mesclar(git, { raizDoRepo, integracao, parte, branchDaParte, branchDaIntegracao });
+    const sha = (await git([...SOUL_AGENTS_IDENTITY, "commit-tree", tree, "-p", integracao, "-p", parte, "-m", mensagem], { cwd: raizDoRepo })).trim();
     try {
       await git(["update-ref", "-m", mensagem, `refs/heads/${branchDaIntegracao}`, sha, integracao], { cwd: raizDoRepo });
       return { juntou: true, sha };
-    } catch (erro) {
-      if (!(erro instanceof GitError)) throw erro;
-      // Só é disputa se a integração de fato andou (outra parte juntou antes); senão o erro é outro e sobe na hora.
-      if ((await lerBranch(git, raizDoRepo, branchDaIntegracao, "de integração")) === integracao) throw erro;
-      ultimoErro = erro;
-      await esperar(tentativa);
+    } catch (error) {
+      if (!(error instanceof GitError)) throw error;
+      // It is only a race if the integration did move (another part merged first); otherwise the error is different and rises at once.
+      if ((await readBranch(git, raizDoRepo, branchDaIntegracao, "integration")) === integracao) throw error;
+      lastError = error;
+      await esperar(attempt);
     }
   }
-  throw new GitError(`a integração ${branchDaIntegracao} não parou de mudar em ${limiteDeTentativas} tentativas`, { cause: ultimoErro });
+  throw new GitError(`the integration ${branchDaIntegracao} did not stop changing in ${limiteDeTentativas} attempts`, { cause: lastError });
 }

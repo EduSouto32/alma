@@ -1,33 +1,33 @@
-// Liga uma pasta à pasta da soulAgents. No Windows é junção (não pede administrador); no Linux e no Mac, link simbólico.
+// Links a folder to the soul-agents folder. On Windows it is a junction (does not ask for administrator); on Linux and Mac, a symbolic link.
 import { lstatSync, readlinkSync, renameSync, symlinkSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 
-const mesmoCaminho = (a, b) => resolve(a).toLowerCase() === resolve(b).toLowerCase();
+const samePath = (a, b) => resolve(a).toLowerCase() === resolve(b).toLowerCase();
 
 /**
- * Garante que `link` aponte para `alvo`. Um link que aponta para outro lugar é refeito; uma pasta de verdade no
- * caminho só é tirada do lugar quando `guardarPastaEm` diz para onde (nunca se apaga o que a pessoa tinha).
- * @returns {string | null} o que foi feito, ou null quando já estava certo
+ * Ensures `link` points to `target`. A link that points somewhere else is redone; a real folder in the way is only
+ * moved out when `moveFolderTo` says where to (what the person had is never deleted).
+ * @returns {string | null} what was done, or null when it was already right
  */
-export function linkFolder(link, alvo, guardarPastaEm = null) {
-  const info = lstatExiste(link) ? lstatSync(link) : null;
+export function linkFolder(link, target, moveFolderTo = null) {
+  const info = lstatExists(link) ? lstatSync(link) : null;
   if (info?.isSymbolicLink()) {
-    if (mesmoCaminho(readlinkSync(link), alvo)) return null;
+    if (samePath(readlinkSync(link), target)) return null;
     unlinkSync(link);
   } else if (info) {
-    if (guardarPastaEm === null) return null;
-    renameSync(link, guardarPastaEm);
+    if (moveFolderTo === null) return null;
+    renameSync(link, moveFolderTo);
   }
-  symlinkSync(alvo, link, "junction");
-  return `${link} ligada a ${alvo}`;
+  symlinkSync(target, link, "junction");
+  return `${link} linked to ${target}`;
 }
 
-function lstatExiste(caminho) {
+function lstatExists(path) {
   try {
-    lstatSync(caminho);
+    lstatSync(path);
     return true;
-  } catch (erro) {
-    if (erro.code === "ENOENT") return false;
-    throw erro;
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    throw error;
   }
 }

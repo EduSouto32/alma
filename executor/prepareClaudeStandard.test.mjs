@@ -6,53 +6,53 @@ import { test } from "node:test";
 import { AdapterBuildError } from "./adapterBuildError.mjs";
 import { prepareClaudeStandard } from "./prepareClaudeStandard.mjs";
 
-async function comAlma({ claude = "# Padrão\n@EU.md\nFim\n", eu }, corpo) {
-  const raiz = await mkdtemp(path.join(tmpdir(), "soul-agents-teste-"));
-  const soulAgents = path.join(raiz, "soul-agents");
-  const temporaria = path.join(raiz, "tmp");
+async function withSoulAgents({ claude = "# Standard\n@EU.md\nEnd\n", eu }, body) {
+  const root = await mkdtemp(path.join(tmpdir(), "soul-agents-teste-"));
+  const soulAgents = path.join(root, "soul-agents");
+  const temporary = path.join(root, "tmp");
   await mkdir(soulAgents);
-  await mkdir(temporaria);
+  await mkdir(temporary);
   if (claude !== null) await writeFile(path.join(soulAgents, "CLAUDE.md"), claude);
   if (eu !== undefined) await writeFile(path.join(soulAgents, "EU.md"), eu);
   try {
-    await corpo(soulAgents, temporaria);
+    await body(soulAgents, temporary);
   } finally {
-    await rm(raiz, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   }
 }
 
-test("grava o CLAUDE.md com o EU.md no lugar da importação, numa pasta temporária fora da soul-agents", () =>
-  comAlma({ eu: "Sou o dono.\n" }, async (soulAgents, temporaria) => {
-    const { caminho } = await prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporaria });
-    assert.equal(await readFile(caminho, "utf8"), "# Padrão\nSou o dono.\nFim\n");
-    assert.ok(caminho.startsWith(temporaria));
+test("writes CLAUDE.md with EU.md in place of the import, in a temporary folder outside soul-agents", () =>
+  withSoulAgents({ eu: "I am the owner.\n" }, async (soulAgents, temporary) => {
+    const { caminho } = await prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporary });
+    assert.equal(await readFile(caminho, "utf8"), "# Standard\nI am the owner.\nEnd\n");
+    assert.ok(caminho.startsWith(temporary));
     assert.deepEqual((await readdir(soulAgents)).sort(), ["CLAUDE.md", "EU.md"]);
   }));
 
-test("sem EU.md a linha da importação some e o resto fica", () =>
-  comAlma({}, async (soulAgents, temporaria) => {
-    const { caminho } = await prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporaria });
-    assert.equal(await readFile(caminho, "utf8"), "# Padrão\n\nFim\n");
+test("without EU.md the import line disappears and the rest stays", () =>
+  withSoulAgents({}, async (soulAgents, temporary) => {
+    const { caminho } = await prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporary });
+    assert.equal(await readFile(caminho, "utf8"), "# Standard\n\nEnd\n");
   }));
 
-test("remover apaga a pasta temporária inteira, e pode ser chamado de novo", () =>
-  comAlma({}, async (soulAgents, temporaria) => {
-    const { caminho, remover } = await prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporaria });
+test("remover deletes the whole temporary folder, and can be called again", () =>
+  withSoulAgents({}, async (soulAgents, temporary) => {
+    const { caminho, remover } = await prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporary });
     await remover();
     await assert.rejects(stat(path.dirname(caminho)), { code: "ENOENT" });
     await remover();
-    assert.deepEqual(await readdir(temporaria), []);
+    assert.deepEqual(await readdir(temporary), []);
   }));
 
-test("duas execuções não dividem a pasta", () =>
-  comAlma({}, async (soulAgents, temporaria) => {
-    const a = await prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporaria });
-    const b = await prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporaria });
-    assert.notEqual(path.dirname(a.caminho), path.dirname(b.caminho));
+test("two executions do not share the folder", () =>
+  withSoulAgents({}, async (soulAgents, temporary) => {
+    const first = await prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporary });
+    const second = await prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporary });
+    assert.notEqual(path.dirname(first.caminho), path.dirname(second.caminho));
   }));
 
-test("CLAUDE.md ausente é AdapterBuildError com a pasta na mensagem, sem criar nada", () =>
-  comAlma({ claude: null }, async (soulAgents, temporaria) => {
-    await assert.rejects(prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporaria }), (e) => e instanceof AdapterBuildError && e.message.includes(soulAgents));
-    assert.deepEqual(await readdir(temporaria), []);
+test("missing CLAUDE.md is an AdapterBuildError with the folder in the message, creating nothing", () =>
+  withSoulAgents({ claude: null }, async (soulAgents, temporary) => {
+    await assert.rejects(prepareClaudeStandard({ pastaDaAlma: soulAgents, pastaTemporaria: temporary }), (e) => e instanceof AdapterBuildError && e.message.includes(soulAgents));
+    assert.deepEqual(await readdir(temporary), []);
   }));

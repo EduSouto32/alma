@@ -7,229 +7,229 @@ import { machineForTest } from "./machineForTest.mjs";
 import { syncMemory } from "./sharedMemory.mjs";
 import { pathSlug } from "./pathSlug.mjs";
 
-const criadas = [];
-after(() => criadas.forEach(({ raiz }) => rmSync(raiz, { recursive: true, force: true })));
-const AGORA = new Date("2026-01-02T03:04:05Z");
-const BACKUP = "memory.antes-da-alma-2026-01-02-030405";
+const created = [];
+after(() => created.forEach(({ raiz }) => rmSync(raiz, { recursive: true, force: true })));
+const NOW = new Date("2026-01-02T03:04:05Z");
+const BACKUP = "memory.before-soul-agents-2026-01-02-030405";
 
-/** Uma máquina com dois perfis do Claude e um repositório git chamado `produto`. */
-function maquina(nome) {
-  const locais = machineForTest(nome);
-  criadas.push(locais);
-  const perfis = ["conta1", "conta2"].map((conta) => join(locais.perfisDoOrca, conta, "home"));
-  perfis.forEach((perfil) => mkdirSync(join(perfil, "projects"), { recursive: true }));
-  const repositorio = join(locais.raiz, "projetos", "produto");
-  mkdirSync(repositorio, { recursive: true });
-  execFileSync("git", ["init", "-q"], { cwd: repositorio });
-  return { ...locais, perfis, repositorio };
+/** A machine with two Claude profiles and a git repository called `produto`. */
+function machine(name) {
+  const locations = machineForTest(name);
+  created.push(locations);
+  const profiles = ["conta1", "conta2"].map((account) => join(locations.perfisDoOrca, account, "home"));
+  profiles.forEach((profile) => mkdirSync(join(profile, "projects"), { recursive: true }));
+  const repository = join(locations.raiz, "projetos", "produto");
+  mkdirSync(repository, { recursive: true });
+  execFileSync("git", ["init", "-q"], { cwd: repository });
+  return { ...locations, perfis: profiles, repositorio: repository };
 }
 
-/** Um slug de projeto num perfil, com a transcrição que diz o cwd e a memória dada (sem memória se for null). */
-function slug(perfil, nome, cwd, memoria) {
-  const pasta = join(perfil, "projects", nome);
-  mkdirSync(pasta, { recursive: true });
-  if (cwd !== null) writeFileSync(join(pasta, "s.jsonl"), `${JSON.stringify({ cwd })}\n`);
-  if (memoria) {
-    mkdirSync(join(pasta, "memory"));
-    for (const [arquivo, texto] of Object.entries(memoria)) writeFileSync(join(pasta, "memory", arquivo), texto);
+/** A project slug in a profile, with the transcript that gives the cwd and the given memory (no memory if null). */
+function slug(profile, name, cwd, memory) {
+  const folder = join(profile, "projects", name);
+  mkdirSync(folder, { recursive: true });
+  if (cwd !== null) writeFileSync(join(folder, "s.jsonl"), `${JSON.stringify({ cwd })}\n`);
+  if (memory) {
+    mkdirSync(join(folder, "memory"));
+    for (const [file, text] of Object.entries(memory)) writeFileSync(join(folder, "memory", file), text);
   }
-  return join(pasta, "memory");
+  return join(folder, "memory");
 }
 
-const rodar = (m, extra = {}) => syncMemory({ claudeFolders: m.perfis, sharedMemory: m.sharedMemory, agora: AGORA, ...extra });
-const ehLink = (caminho) => lstatSync(caminho).isSymbolicLink();
-const comum = (m) => join(m.sharedMemory, "produto");
+const run = (m, extra = {}) => syncMemory({ claudeFolders: m.perfis, sharedMemory: m.sharedMemory, agora: NOW, ...extra });
+const isLink = (path) => lstatSync(path).isSymbolicLink();
+const shared = (m) => join(m.sharedMemory, "produto");
 
-test("primeira execução: mescla a memória dos perfis na pasta comum, liga as junções e guarda a original", () => {
-  const m = maquina("memoria-primeira");
-  const memoria1 = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A", "MEMORY.md": "- [A](a.md)\n" });
-  const memoria2 = slug(m.perfis[1], "slug-produto", m.repositorio, { "b.md": "B", "MEMORY.md": "- [B](b.md)\n" });
-  const mudancas = rodar(m);
-  assert.equal(mudancas.length, 2);
-  assert.ok(mudancas.every((frase) => frase.startsWith("Memória: ")));
-  assert.deepEqual(readdirSync(comum(m)).sort(), ["MEMORY.md", "a.md", "b.md"]);
-  assert.equal(readFileSync(join(comum(m), "MEMORY.md"), "utf8"), "- [A](a.md)\n- [B](b.md)\n");
-  assert.ok(ehLink(memoria1) && ehLink(memoria2));
-  assert.equal(readFileSync(join(memoria2, "a.md"), "utf8"), "A");
-  assert.equal(readFileSync(join(memoria1, "..", BACKUP, "a.md"), "utf8"), "A");
-  assert.equal(existsSync(join(m.sharedMemory, ".lock")), false, "a trava é solta no fim");
+test("first run: merges the memory of the profiles into the shared folder, links the junctions and keeps the original", () => {
+  const m = machine("memoria-primeira");
+  const memory1 = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A", "MEMORY.md": "- [A](a.md)\n" });
+  const memory2 = slug(m.perfis[1], "slug-produto", m.repositorio, { "b.md": "B", "MEMORY.md": "- [B](b.md)\n" });
+  const changes = run(m);
+  assert.equal(changes.length, 2);
+  assert.ok(changes.every((phrase) => phrase.startsWith("Memory: ")));
+  assert.deepEqual(readdirSync(shared(m)).sort(), ["MEMORY.md", "a.md", "b.md"]);
+  assert.equal(readFileSync(join(shared(m), "MEMORY.md"), "utf8"), "- [A](a.md)\n- [B](b.md)\n");
+  assert.ok(isLink(memory1) && isLink(memory2));
+  assert.equal(readFileSync(join(memory2, "a.md"), "utf8"), "A");
+  assert.equal(readFileSync(join(memory1, "..", BACKUP, "a.md"), "utf8"), "A");
+  assert.equal(existsSync(join(m.sharedMemory, ".lock")), false, "the lock is released at the end");
 });
 
-test("segunda execução sem mudança: silêncio e nada novo no disco", () => {
-  const m = maquina("memoria-segunda");
+test("second run without change: silence and nothing new on disk", () => {
+  const m = machine("memoria-segunda");
   slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
-  rodar(m);
-  const antes = readdirSync(join(m.perfis[0], "projects", "slug-produto")).sort();
-  assert.deepEqual(rodar(m), []);
-  assert.deepEqual(readdirSync(join(m.perfis[0], "projects", "slug-produto")).sort(), antes);
+  run(m);
+  const before = readdirSync(join(m.perfis[0], "projects", "slug-produto")).sort();
+  assert.deepEqual(run(m), []);
+  assert.deepEqual(readdirSync(join(m.perfis[0], "projects", "slug-produto")).sort(), before);
 });
 
-test("slug sem memory/: não cria pasta nem junção, nem procura o cwd; quando o Claude cria a pasta, a próxima execução liga", () => {
-  const m = maquina("memoria-sem-pasta");
-  const memoria = slug(m.perfis[0], "slug-produto", m.repositorio, null);
-  assert.deepEqual(rodar(m), []);
-  assert.equal(existsSync(memoria), false);
-  assert.equal(existsSync(comum(m)), false);
-  mkdirSync(memoria);
-  writeFileSync(join(memoria, "a.md"), "A");
-  assert.equal(rodar(m).length, 1);
-  assert.ok(ehLink(memoria));
-  assert.equal(readFileSync(join(comum(m), "a.md"), "utf8"), "A");
+test("slug without memory/: does not create a folder or a junction, nor look for the cwd; when Claude creates the folder, the next run links it", () => {
+  const m = machine("memoria-sem-pasta");
+  const memory = slug(m.perfis[0], "slug-produto", m.repositorio, null);
+  assert.deepEqual(run(m), []);
+  assert.equal(existsSync(memory), false);
+  assert.equal(existsSync(shared(m)), false);
+  mkdirSync(memory);
+  writeFileSync(join(memory, "a.md"), "A");
+  assert.equal(run(m).length, 1);
+  assert.ok(isLink(memory));
+  assert.equal(readFileSync(join(shared(m), "a.md"), "utf8"), "A");
 });
 
-test("colisão de nomes: mantém os dois arquivos, aponta o conflito no MEMORY.md e relata", () => {
-  const m = maquina("memoria-colisao");
+test("name collision: keeps both files, points the conflict in MEMORY.md and reports it", () => {
+  const m = machine("memoria-colisao");
   slug(m.perfis[0], "slug-produto", m.repositorio, { "fato.md": "versão 1", "MEMORY.md": "- [Fato](fato.md) — assim\n" });
   slug(m.perfis[1], "slug-produto", m.repositorio, { "fato.md": "versão 2" });
-  const mudancas = rodar(m);
-  assert.equal(readFileSync(join(comum(m), "fato.md"), "utf8"), "versão 1");
-  assert.equal(readFileSync(join(comum(m), "fato.conflito-1.md"), "utf8"), "versão 2");
+  const changes = run(m);
+  assert.equal(readFileSync(join(shared(m), "fato.md"), "utf8"), "versão 1");
+  assert.equal(readFileSync(join(shared(m), "fato.conflito-1.md"), "utf8"), "versão 2");
   assert.equal(
-    readFileSync(join(comum(m), "MEMORY.md"), "utf8"),
+    readFileSync(join(shared(m), "MEMORY.md"), "utf8"),
     "- [Fato](fato.md) — assim\n- [Fato](fato.conflito-1.md) — assim (conflito)\n",
   );
-  assert.ok(mudancas.some((frase) => frase.includes("conteúdo diferente") && frase.includes("fato.conflito-1.md")));
-  assert.deepEqual(rodar(m), []);
+  assert.ok(changes.some((phrase) => phrase.includes("different content") && phrase.includes("fato.conflito-1.md")));
+  assert.deepEqual(run(m), []);
 });
 
-test("dois slugs do mesmo repositório mesclam no mesmo destino", () => {
-  const m = maquina("memoria-dois-slugs");
+test("two slugs of the same repository merge into the same destination", () => {
+  const m = machine("memoria-dois-slugs");
   slug(m.perfis[0], "C--projetos-produto", m.repositorio, { "a.md": "A" });
   slug(m.perfis[0], "x-worktree-produto", m.repositorio, { "b.md": "B" });
-  rodar(m);
-  assert.deepEqual(readdirSync(comum(m)).sort(), ["a.md", "b.md"]);
+  run(m);
+  assert.deepEqual(readdirSync(shared(m)).sort(), ["a.md", "b.md"]);
 });
 
-test("memória não vazia sem chave (sem cwd, caminho que sumiu, fora do git): um aviso por slug, e nada é mexido", () => {
-  const m = maquina("memoria-sem-chave");
-  const solta = join(m.raiz, "projetos", "solta");
-  mkdirSync(solta);
-  const memorias = [
+test("non-empty memory without a key (no cwd, path gone, outside git): one warning per slug, and nothing is touched", () => {
+  const m = machine("memoria-sem-chave");
+  const loose = join(m.raiz, "projetos", "solta");
+  mkdirSync(loose);
+  const memories = [
     slug(m.perfis[0], "sem-cwd", null, { "a.md": "A" }),
     slug(m.perfis[0], "sumiu", join(m.raiz, "projetos", "apagada"), { "a.md": "A" }),
-    slug(m.perfis[0], "sem-git", solta, { "a.md": "A" }),
-    slug(m.perfis[1], "sem-git", solta, { "a.md": "A" }),
+    slug(m.perfis[0], "sem-git", loose, { "a.md": "A" }),
+    slug(m.perfis[1], "sem-git", loose, { "a.md": "A" }),
   ];
-  const mudancas = rodar(m);
-  assert.equal(mudancas.length, 3);
-  for (const nome of ["sem-cwd", "sumiu", "sem-git"]) assert.equal(mudancas.filter((f) => f.includes(`de ${nome} `)).length, 1, nome);
-  for (const memoria of memorias) {
-    assert.equal(ehLink(memoria), false);
-    assert.equal(readFileSync(join(memoria, "a.md"), "utf8"), "A");
+  const changes = run(m);
+  assert.equal(changes.length, 3);
+  for (const name of ["sem-cwd", "sumiu", "sem-git"]) assert.equal(changes.filter((f) => f.includes(`of ${name} `)).length, 1, name);
+  for (const memory of memories) {
+    assert.equal(isLink(memory), false);
+    assert.equal(readFileSync(join(memory, "a.md"), "utf8"), "A");
   }
 });
 
-test("memória vazia sem chave: silêncio", () => {
-  const m = maquina("memoria-vazia-sem-chave");
+test("empty memory without a key: silence", () => {
+  const m = machine("memoria-vazia-sem-chave");
   slug(m.perfis[0], "sem-cwd", null, {});
-  assert.deepEqual(rodar(m), []);
+  assert.deepEqual(run(m), []);
 });
 
-test("um slug sem chave num perfil não mascara o mesmo slug em outro perfil", () => {
-  const m = maquina("memoria-cache");
+test("a slug without a key in one profile does not mask the same slug in another profile", () => {
+  const m = machine("memoria-cache");
   slug(m.perfis[0], "slug-produto", null, { "a.md": "A" });
-  const memoria2 = slug(m.perfis[1], "slug-produto", m.repositorio, { "b.md": "B" });
-  const mudancas = rodar(m);
-  assert.ok(ehLink(memoria2));
-  assert.equal(mudancas.filter((f) => f.includes("ficou fora da pasta comum")).length, 1);
+  const memory2 = slug(m.perfis[1], "slug-produto", m.repositorio, { "b.md": "B" });
+  const changes = run(m);
+  assert.ok(isLink(memory2));
+  assert.equal(changes.filter((f) => f.includes("stayed out of the shared folder")).length, 1);
 });
 
-test("perfil sem a pasta projects: nada a fazer, e a pasta comum nem é criada", () => {
-  const m = maquina("memoria-sem-projects");
-  m.perfis.forEach((perfil) => rmSync(join(perfil, "projects"), { recursive: true }));
-  assert.deepEqual(rodar(m), []);
+test("a profile without the projects folder: nothing to do, and the shared folder is not even created", () => {
+  const m = machine("memoria-sem-projects");
+  m.perfis.forEach((profile) => rmSync(join(profile, "projects"), { recursive: true }));
+  assert.deepEqual(run(m), []);
   assert.equal(existsSync(m.sharedMemory), false);
 });
 
-test("junção cujo alvo sumiu: recria a pasta de destino em silêncio", () => {
-  const m = maquina("memoria-alvo-sumiu");
-  const memoria = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
-  rodar(m);
-  rmSync(comum(m), { recursive: true });
-  assert.deepEqual(rodar(m), []);
-  assert.ok(existsSync(comum(m)));
-  writeFileSync(join(memoria, "novo.md"), "N");
-  assert.ok(existsSync(join(comum(m), "novo.md")));
+test("junction whose target is gone: recreates the destination folder silently", () => {
+  const m = machine("memoria-alvo-sumiu");
+  const memory = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
+  run(m);
+  rmSync(shared(m), { recursive: true });
+  assert.deepEqual(run(m), []);
+  assert.ok(existsSync(shared(m)));
+  writeFileSync(join(memory, "novo.md"), "N");
+  assert.ok(existsSync(join(shared(m), "novo.md")));
 });
 
-test("junção que aponta para outro lugar: um aviso e nada é mexido", () => {
-  const m = maquina("memoria-alvo-outro");
-  const outro = join(m.raiz, "outro");
-  mkdirSync(outro);
-  const memoria = slug(m.perfis[0], "slug-produto", m.repositorio, null);
-  symlinkSync(outro, memoria, "junction");
-  const mudancas = rodar(m);
-  assert.equal(mudancas.length, 1);
-  assert.match(mudancas[0], /aponta para .*não mexi/);
-  assert.equal(existsSync(comum(m)), false);
+test("junction pointing somewhere else: one warning and nothing is touched", () => {
+  const m = machine("memoria-alvo-outro");
+  const other = join(m.raiz, "outro");
+  mkdirSync(other);
+  const memory = slug(m.perfis[0], "slug-produto", m.repositorio, null);
+  symlinkSync(other, memory, "junction");
+  const changes = run(m);
+  assert.equal(changes.length, 1);
+  assert.match(changes[0], /points to .*left alone/);
+  assert.equal(existsSync(shared(m)), false);
 });
 
-test("falha em um perfil vira aviso e os outros seguem", () => {
-  const m = maquina("memoria-perfil-falha");
+test("a failure in one profile becomes a warning and the others carry on", () => {
+  const m = machine("memoria-perfil-falha");
   rmSync(join(m.perfis[0], "projects"), { recursive: true });
   writeFileSync(join(m.perfis[0], "projects"), "não é pasta");
-  const memoria2 = slug(m.perfis[1], "slug-produto", m.repositorio, { "a.md": "A" });
-  const mudancas = rodar(m);
-  assert.ok(mudancas.some((f) => f.includes("falhou no perfil")));
-  assert.ok(ehLink(memoria2));
+  const memory2 = slug(m.perfis[1], "slug-produto", m.repositorio, { "a.md": "A" });
+  const changes = run(m);
+  assert.ok(changes.some((f) => f.includes("failed in profile")));
+  assert.ok(isLink(memory2));
 });
 
-test("entrada de memory/ que é link: aviso, e os dados continuam no backup", () => {
-  const m = maquina("memoria-entrada-link");
-  const memoria = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
-  symlinkSync(m.repositorio, join(memoria, "atalho"), "junction");
-  const mudancas = rodar(m);
-  assert.ok(mudancas.some((f) => f.includes("não é arquivo nem pasta") && f.includes("atalho")));
-  assert.equal(existsSync(join(comum(m), "atalho")), false);
-  assert.equal(readFileSync(join(comum(m), "a.md"), "utf8"), "A");
-  assert.ok(lstatSync(join(memoria, "..", BACKUP, "atalho")).isSymbolicLink());
+test("a link entry inside memory/: a warning, and the data stays in the backup", () => {
+  const m = machine("memoria-entrada-link");
+  const memory = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
+  symlinkSync(m.repositorio, join(memory, "atalho"), "junction");
+  const changes = run(m);
+  assert.ok(changes.some((f) => f.includes("neither a file nor a folder") && f.includes("atalho")));
+  assert.equal(existsSync(join(shared(m), "atalho")), false);
+  assert.equal(readFileSync(join(shared(m), "a.md"), "utf8"), "A");
+  assert.ok(lstatSync(join(memory, "..", BACKUP, "atalho")).isSymbolicLink());
 });
 
-test("a junção falha depois de a pasta sair do lugar: a próxima execução se recupera sem perder nada", () => {
-  const m = maquina("memoria-falha-no-meio");
-  const memoria = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
-  const mudancas = rodar(m, { ligar: () => { throw new Error("disco cheio"); } });
-  assert.ok(mudancas.some((f) => f.includes("falhou") && f.includes("disco cheio")));
-  assert.equal(existsSync(memoria), false);
-  assert.equal(readFileSync(join(memoria, "..", BACKUP, "a.md"), "utf8"), "A");
-  assert.equal(existsSync(join(m.sharedMemory, ".lock")), false, "a trava é solta mesmo com falha");
+test("the junction fails after the folder left its place: the next run recovers without losing anything", () => {
+  const m = machine("memoria-falha-no-meio");
+  const memory = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
+  const changes = run(m, { ligar: () => { throw new Error("disco cheio"); } });
+  assert.ok(changes.some((f) => f.includes("failed") && f.includes("disco cheio")));
+  assert.equal(existsSync(memory), false);
+  assert.equal(readFileSync(join(memory, "..", BACKUP, "a.md"), "utf8"), "A");
+  assert.equal(existsSync(join(m.sharedMemory, ".lock")), false, "the lock is released even on failure");
 
-  assert.equal(rodar(m).length, 1);
-  assert.ok(ehLink(memoria));
-  assert.equal(readFileSync(join(comum(m), "a.md"), "utf8"), "A");
-  assert.deepEqual(rodar(m), []);
+  assert.equal(run(m).length, 1);
+  assert.ok(isLink(memory));
+  assert.equal(readFileSync(join(shared(m), "a.md"), "utf8"), "A");
+  assert.deepEqual(run(m), []);
 });
 
-test("o Claude recria memory/ no meio da troca: a próxima execução mescla as duas pastas", () => {
-  const m = maquina("memoria-reaparece");
-  const memoria = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
-  const ligarEReaparecer = () => {
-    mkdirSync(memoria);
-    writeFileSync(join(memoria, "durante.md"), "D");
-    return "ligada";
+test("Claude recreates memory/ in the middle of the swap: the next run merges both folders", () => {
+  const m = machine("memoria-reaparece");
+  const memory = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
+  const linkAndReappear = () => {
+    mkdirSync(memory);
+    writeFileSync(join(memory, "durante.md"), "D");
+    return "linked";
   };
-  assert.ok(rodar(m, { ligar: ligarEReaparecer }).some((f) => f.includes("reapareceu")));
-  assert.equal(rodar(m, { agora: new Date("2026-01-02T03:04:06Z") }).length, 1);
-  assert.ok(ehLink(memoria));
-  assert.deepEqual(readdirSync(comum(m)).sort(), ["a.md", "durante.md"]);
+  assert.ok(run(m, { ligar: linkAndReappear }).some((f) => f.includes("reappeared")));
+  assert.equal(run(m, { agora: new Date("2026-01-02T03:04:06Z") }).length, 1);
+  assert.ok(isLink(memory));
+  assert.deepEqual(readdirSync(shared(m)).sort(), ["a.md", "durante.md"]);
 });
 
-test("trava ocupada: pula em silêncio sem tocar em nada; trava órfã é retomada", () => {
-  const m = maquina("memoria-trava");
-  const memoria = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
-  const trava = join(m.sharedMemory, ".lock");
-  mkdirSync(trava, { recursive: true });
-  const emUso = { agora: new Date(Date.now() + 1000) };
-  assert.deepEqual(rodar(m, emUso), []);
-  assert.equal(ehLink(memoria), false);
-  const velha = new Date("2020-01-01T00:00:00Z");
-  utimesSync(trava, velha, velha);
-  assert.equal(rodar(m, emUso).length, 1);
-  assert.ok(ehLink(memoria));
+test("lock taken: skips silently without touching anything; an orphaned lock is taken over", () => {
+  const m = machine("memoria-trava");
+  const memory = slug(m.perfis[0], "slug-produto", m.repositorio, { "a.md": "A" });
+  const lock = join(m.sharedMemory, ".lock");
+  mkdirSync(lock, { recursive: true });
+  const inUse = { agora: new Date(Date.now() + 1000) };
+  assert.deepEqual(run(m, inUse), []);
+  assert.equal(isLink(memory), false);
+  const old = new Date("2020-01-01T00:00:00Z");
+  utimesSync(lock, old, old);
+  assert.equal(run(m, inUse).length, 1);
+  assert.ok(isLink(memory));
 });
 
-/** O repositório `produto` com um commit e um worktree fora dele (como os do Orca); devolve o caminho do worktree. */
-function comWorktree(m) {
+/** The `produto` repository with one commit and a worktree outside it (like the ones Orca makes); returns the path of the worktree. */
+function withWorktree(m) {
   const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: m.repositorio, stdio: "ignore" });
   git("commit", "-q", "--allow-empty", "-m", "x");
   const worktree = join(m.raiz, "orca", "produto-wt");
@@ -237,29 +237,29 @@ function comWorktree(m) {
   return worktree;
 }
 
-test("memória no slug do principal, sem transcrição, e sessões no slug de um worktree: liga pela chave do worktree", () => {
-  const m = maquina("memoria-principal-por-worktree");
-  const worktree = comWorktree(m);
-  const memoria = slug(m.perfis[0], pathSlug(m.repositorio), null, { "a.md": "A" });
+test("memory in the main's slug, without a transcript, and sessions in a worktree's slug: links by the worktree's key", () => {
+  const m = machine("memoria-principal-por-worktree");
+  const worktree = withWorktree(m);
+  const memory = slug(m.perfis[0], pathSlug(m.repositorio), null, { "a.md": "A" });
   slug(m.perfis[1], pathSlug(worktree), worktree, null);
-  const mudancas = rodar(m);
-  assert.equal(mudancas.length, 1);
-  assert.ok(ehLink(memoria));
-  assert.equal(readFileSync(join(comum(m), "a.md"), "utf8"), "A");
-  assert.deepEqual(rodar(m), []);
+  const changes = run(m);
+  assert.equal(changes.length, 1);
+  assert.ok(isLink(memory));
+  assert.equal(readFileSync(join(shared(m), "a.md"), "utf8"), "A");
+  assert.deepEqual(run(m), []);
 });
 
-test("o slug do principal é achado sem diferenciar maiúsculas de minúsculas", () => {
-  const m = maquina("memoria-principal-caixa");
-  const worktree = comWorktree(m);
-  const memoria = slug(m.perfis[0], pathSlug(m.repositorio).toUpperCase(), null, { "a.md": "A" });
+test("the main's slug is found without distinguishing uppercase from lowercase", () => {
+  const m = machine("memoria-principal-caixa");
+  const worktree = withWorktree(m);
+  const memory = slug(m.perfis[0], pathSlug(m.repositorio).toUpperCase(), null, { "a.md": "A" });
   slug(m.perfis[0], pathSlug(worktree), worktree, null);
-  rodar(m);
-  assert.ok(ehLink(memoria));
+  run(m);
+  assert.ok(isLink(memory));
 });
 
-test("slug sem transcrição que nenhum worktree explica continua com o aviso de memória fora da pasta comum", () => {
-  const m = maquina("memoria-principal-desconhecido");
+test("a slug without a transcript that no worktree explains keeps the warning of memory outside the shared folder", () => {
+  const m = machine("memoria-principal-desconhecido");
   slug(m.perfis[0], "slug-qualquer", null, { "a.md": "A" });
-  assert.ok(rodar(m).some((f) => f.includes("ficou fora da pasta comum")));
+  assert.ok(run(m).some((f) => f.includes("stayed out of the shared folder")));
 });

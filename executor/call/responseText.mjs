@@ -1,7 +1,7 @@
-// O que o orquestrador lê: a resposta da IA e as quatro linhas que a skill delegar pede a todo agente. Função pura.
+// What the orchestrator reads: the AI response and the four lines that the delegating skill asks of every agent. Pure function.
 
 /**
- * @param {{ ia: string, modo: string, status: string, resumo: string, pendente: string, registro: string, arquivos: string }} resposta
+ * @param {{ ia: string, modo: string, status: string, resumo: string, pendente: string, registro: string, arquivos: string }} response
  * @returns {string}
  */
 export function responseText({ ia, modo, status, resumo, pendente, registro, arquivos }) {

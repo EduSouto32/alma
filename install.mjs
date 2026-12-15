@@ -1,21 +1,21 @@
-// Prepara uma máquina para seguir a soulAgents. Roda uma vez por máquina (e de novo quando quiser; não estraga nada):
+// Prepares a machine to follow the soul-agents. Runs once per machine (and again whenever you like; it breaks nothing):
 //
-//   node instalar.mjs
+//   node install.mjs
 //
-// O que já existia no lugar não é apagado: vai para <nome>.antes-da-alma-<data>-<hora>. Depois disso, a
-// sincronização roda sozinha a cada sessão do Claude.
+// Whatever was already in the way is not deleted: it goes to <name>.before-soul-agents-<date>-<time>. After that, the
+// sync runs by itself at the start of every Claude session.
 import { machineLocations } from "./standards/targets.mjs";
 import { instalar } from "./standards/installation.mjs";
 
 try {
-  const argumentos = process.argv.slice(2);
-  if (argumentos.length > 0) throw new Error(`não recebo argumentos (veio ${argumentos.join(" ")}); rode só node instalar.mjs`);
-  const locais = machineLocations();
-  const { feito, sincronizacao } = instalar(locais);
-  console.log(feito.length > 0 ? `\nAlma instalada a partir de ${locais.soulAgents}:\n- ${feito.join("\n- ")}` : `\nA soulAgents já estava instalada a partir de ${locais.soulAgents}.`);
-  if (sincronizacao.recusa) console.log(`\nPadrões: ${sincronizacao.recusa}`);
-  else if (sincronizacao.avisos.length > 0) console.log(`\nPadrões sincronizados:\n- ${sincronizacao.avisos.join("\n- ")}`);
-} catch (erro) {
-  console.error(`\nA instalação parou: ${erro.message}`);
+  const args = process.argv.slice(2);
+  if (args.length > 0) throw new Error(`takes no arguments (got ${args.join(" ")}); run only node install.mjs`);
+  const locations = machineLocations();
+  const { feito, sincronizacao } = instalar(locations);
+  console.log(feito.length > 0 ? `\nsoul-agents installed from ${locations.soulAgents}:\n- ${feito.join("\n- ")}` : `\nsoul-agents was already installed from ${locations.soulAgents}.`);
+  if (sincronizacao.recusa) console.log(`\nStandards: ${sincronizacao.recusa}`);
+  else if (sincronizacao.avisos.length > 0) console.log(`\nStandards synced:\n- ${sincronizacao.avisos.join("\n- ")}`);
+} catch (error) {
+  console.error(`\nThe installation stopped: ${error.message}`);
   process.exitCode = 1;
 }

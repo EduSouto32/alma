@@ -9,279 +9,279 @@ import { ExecutionError } from "./executionError.mjs";
 import { runPlan } from "./runPlan.mjs";
 import { createFakeAdapter, createRepositoryWithCheck, createFakeReviewer, writerPart, testPlan, veredito } from "./executionForTest.mjs";
 import { readRecord } from "./readRecord.mjs";
-import { runCheck as rodarCheckReal } from "./runCheck.mjs";
+import { runCheck as realCheck } from "./runCheck.mjs";
 
 const repos = [];
 after(() => Promise.all(repos.map((repo) => repo.limpar())));
 
-const achado = { arquivo: "a/x.txt", linha: 3, defeito: "não valida a entrada", correcao: "validar", bloqueia: true };
-const observacao = { arquivo: "a/x.txt", linha: null, defeito: "nome pouco claro", correcao: "renomear", bloqueia: false };
+const finding = { arquivo: "a/x.txt", linha: 3, defeito: "não valida a entrada", correcao: "validar", bloqueia: true };
+const observation = { arquivo: "a/x.txt", linha: null, defeito: "nome pouco claro", correcao: "renomear", bloqueia: false };
 const SHA = /^[0-9a-f]{40}$/;
-const commitDaBranch = async ({ repo, resultado }) => (await runGit(["rev-parse", `refs/heads/soul-agents/${resultado.id}/a`], { cwd: repo.raiz })).trim();
-const parteA = (mudancas = {}) => writerPart("a", { revisar: true, ...mudancas });
-const roteiroDeA = (correcao) => ({ a: { arquivos: { "a/x.txt": "1" }, ...(correcao && { correcao }) } });
+const branchCommit = async ({ repo, result }) => (await runGit(["rev-parse", `refs/heads/soul-agents/${result.id}/a`], { cwd: repo.raiz })).trim();
+const partA = (changes = {}) => writerPart("a", { revisar: true, ...changes });
+const scriptOfA = (fix) => ({ a: { arquivos: { "a/x.txt": "1" }, ...(fix && { correcao: fix }) } });
 
-async function rodar(partes, { roteiro, respostas, revisorFalso = createFakeReviewer(respostas), ...opcoes }) {
+async function run(parts, { roteiro, respostas, fakeReviewer = createFakeReviewer(respostas), ...options }) {
   const repo = await createRepositoryWithCheck();
   repos.push(repo);
-  const falso = createFakeAdapter(roteiro);
-  const resultado = await runPlan({
-    plano: testPlan(partes),
+  const fake = createFakeAdapter(roteiro);
+  const result = await runPlan({
+    plano: testPlan(parts),
     raizDoRepo: repo.raiz,
     pastaTemporaria: repo.pastaTemporaria,
     executionsFolder: repo.executionsFolder,
-    adaptadores: { gemini: falso.adaptador, implementer: falso.adaptador },
+    adaptadores: { gemini: fake.adaptador, implementer: fake.adaptador },
     base: "main",
     lerCota: async () => "normal",
-    reviewer: revisorFalso.reviewer,
-    ...opcoes,
+    reviewer: fakeReviewer.reviewer,
+    ...options,
   });
-  const registro = await readRecord(resultado.pastaDaExecucao);
-  const parte = registro.partes.find((item) => item.id === "a");
-  const arquivosNaIntegracao = (await runGit(["ls-tree", "-r", "--name-only", resultado.branchDaIntegracao], { cwd: repo.raiz })).split("\n");
-  const worktree = path.join(path.dirname(repo.raiz), "repo.worktrees", resultado.id, "a");
-  return { repo, falso, revisorFalso, resultado, registro, parte, arquivosNaIntegracao, worktree };
+  const record = await readRecord(result.pastaDaExecucao);
+  const part = record.partes.find((item) => item.id === "a");
+  const filesInIntegration = (await runGit(["ls-tree", "-r", "--name-only", result.branchDaIntegracao], { cwd: repo.raiz })).split("\n");
+  const worktree = path.join(path.dirname(repo.raiz), "repo.worktrees", result.id, "a");
+  return { repo, fake, fakeReviewer, result, record, part, filesInIntegration, worktree };
 }
 
-test("check verde: grava o diff da parte em logs/ e chama o reviewer em modo normal; PASSOU junta como parte comum", async () => {
-  const { parte, revisorFalso, arquivosNaIntegracao, worktree, resultado } = await rodar([parteA()], {
-    roteiro: roteiroDeA(), respostas: [veredito("PASSOU", [], "carga real")],
+test("green check: writes the part's diff to logs/ and calls the reviewer in normal mode; PASSOU merges as a common part", async () => {
+  const { part, fakeReviewer, filesInIntegration, worktree, result } = await run([partA()], {
+    roteiro: scriptOfA(), respostas: [veredito("PASSOU", [], "carga real")],
   });
-  assert.equal(parte.estado, "pronta");
-  assert.equal(resultado.codigo, 0);
-  assert.ok(arquivosNaIntegracao.includes("a/x.txt"));
+  assert.equal(part.estado, "pronta");
+  assert.equal(result.codigo, 0);
+  assert.ok(filesInIntegration.includes("a/x.txt"));
   assert.equal(existsSync(worktree), false);
-  const { pedido } = revisorFalso.chamadas[0];
+  const { pedido } = fakeReviewer.chamadas[0];
   assert.equal(pedido.modo, "normal");
   assert.deepEqual(pedido.achadosAnteriores, []);
   assert.match(pedido.diff, /\+\+\+ b\/a\/x\.txt/);
-  assert.doesNotMatch(pedido.diff, /\u001b\[/, "sem cor");
-  const logDoDiff = path.join(resultado.pastaDaExecucao, "logs", "a-t1.diff");
-  assert.equal(await readFile(logDoDiff, "utf8"), pedido.diff);
-  assert.match(parte.resumo, /revisão: PASSOU/);
-  assert.match(parte.resumo, /não conferido: carga real/);
+  assert.doesNotMatch(pedido.diff, /\u001b\[/, "no color");
+  const diffLog = path.join(result.pastaDaExecucao, "logs", "a-t1.diff");
+  assert.equal(await readFile(diffLog, "utf8"), pedido.diff);
+  assert.match(part.resumo, /review: PASSOU/);
+  assert.match(part.resumo, /not checked: carga real/);
 });
 
-test("papel com revisão obrigatória vai em modo adversarial", async () => {
-  const { revisorFalso, parte } = await rodar([parteA({ papel: "regra" })], { roteiro: roteiroDeA(), respostas: [veredito("PASSOU")] });
-  assert.equal(revisorFalso.chamadas[0].pedido.modo, "adversarial");
-  assert.equal(parte.estado, "pronta");
+test("a role with mandatory review goes in adversarial mode", async () => {
+  const { fakeReviewer, part } = await run([partA({ papel: "regra" })], { roteiro: scriptOfA(), respostas: [veredito("PASSOU")] });
+  assert.equal(fakeReviewer.chamadas[0].pedido.modo, "adversarial");
+  assert.equal(part.estado, "pronta");
 });
 
-test("FALHOU: uma correção pelo mesmo adaptador com os achados, check de novo e re-revisão só do diff da correção; PASSOU junta", async () => {
-  const { parte, falso, revisorFalso, arquivosNaIntegracao, resultado } = await rodar([parteA()], {
-    roteiro: roteiroDeA({ arquivos: { "a/y.txt": "2" } }),
-    respostas: [veredito("FALHOU", [achado]), veredito("PASSOU")],
+test("FALHOU: a fix by the same adapter with the findings, check again and re-review of the fix's diff only; PASSOU merges", async () => {
+  const { part, fake, fakeReviewer, filesInIntegration, result } = await run([partA()], {
+    roteiro: scriptOfA({ arquivos: { "a/y.txt": "2" } }),
+    respostas: [veredito("FALHOU", [finding]), veredito("PASSOU")],
   });
-  assert.equal(parte.estado, "pronta");
-  assert.deepEqual(falso.estado.correcoes, [[achado]]);
-  assert.equal(revisorFalso.chamadas.length, 2);
-  const { pedido } = revisorFalso.chamadas[1];
+  assert.equal(part.estado, "pronta");
+  assert.deepEqual(fake.estado.correcoes, [[finding]]);
+  assert.equal(fakeReviewer.chamadas.length, 2);
+  const { pedido } = fakeReviewer.chamadas[1];
   assert.equal(pedido.modo, "re-revisao");
-  assert.deepEqual(pedido.achadosAnteriores, [achado]);
+  assert.deepEqual(pedido.achadosAnteriores, [finding]);
   assert.match(pedido.diff, /a\/y\.txt/);
-  assert.doesNotMatch(pedido.diff, /a\/x\.txt/, "só o diff da correção");
-  assert.ok(arquivosNaIntegracao.includes("a/x.txt") && arquivosNaIntegracao.includes("a/y.txt"));
-  const logs = path.join(resultado.pastaDaExecucao, "logs");
-  assert.ok(existsSync(path.join(logs, "a-t1.diff")) && existsSync(path.join(logs, "a-t1.correcao.diff")), "a correção não sobrescreve o diff da primeira rodada");
-  assert.match(parte.resumo, /revisão: FALHOU\n- a\/x\.txt:3 não valida a entrada/);
-  assert.match(parte.resumo, /re-revisão: PASSOU/);
+  assert.doesNotMatch(pedido.diff, /a\/x\.txt/, "only the fix's diff");
+  assert.ok(filesInIntegration.includes("a/x.txt") && filesInIntegration.includes("a/y.txt"));
+  const logs = path.join(result.pastaDaExecucao, "logs");
+  assert.ok(existsSync(path.join(logs, "a-t1.diff")) && existsSync(path.join(logs, "a-t1.correcao.diff")), "the fix does not overwrite the first round's diff");
+  assert.match(part.resumo, /review: FALHOU\n- a\/x\.txt:3 não valida a entrada/);
+  assert.match(part.resumo, /re-review: PASSOU/);
 });
 
-test("correção que não muda nada, ou que a re-revisão não aprova: aguardando-revisao com branch e worktree mantidos", async () => {
-  const semMudar = await rodar([parteA()], { roteiro: roteiroDeA({}), respostas: [veredito("FALHOU", [achado])] });
-  assert.equal(semMudar.parte.estado, "aguardando-revisao");
-  assert.match(semMudar.parte.resumo, /correção: não mudou nada/);
-  assert.equal(semMudar.parte.sha, await commitDaBranch(semMudar), "o sha é o commit registrado antes da correção, que é o da branch");
-  assert.equal(existsSync(semMudar.worktree), true);
-  assert.ok(!semMudar.arquivosNaIntegracao.includes("a/x.txt"));
+test("a fix that changes nothing, or that the re-review does not approve: aguardando-revisao with the branch and worktree kept", async () => {
+  const unchanged = await run([partA()], { roteiro: scriptOfA({}), respostas: [veredito("FALHOU", [finding])] });
+  assert.equal(unchanged.part.estado, "aguardando-revisao");
+  assert.match(unchanged.part.resumo, /fix: changed nothing/);
+  assert.equal(unchanged.part.sha, await branchCommit(unchanged), "the sha is the commit recorded before the fix, which is the branch's");
+  assert.equal(existsSync(unchanged.worktree), true);
+  assert.ok(!unchanged.filesInIntegration.includes("a/x.txt"));
 
-  for (const segunda of ["FALHOU", "NAO_PROVADO"]) {
-    const rodada = await rodar([parteA()], {
-      roteiro: roteiroDeA({ arquivos: { "a/y.txt": "2" } }), respostas: [veredito("FALHOU", [achado]), veredito(segunda, [achado], "tudo")],
+  for (const second of ["FALHOU", "NAO_PROVADO"]) {
+    const round = await run([partA()], {
+      roteiro: scriptOfA({ arquivos: { "a/y.txt": "2" } }), respostas: [veredito("FALHOU", [finding]), veredito(second, [finding], "tudo")],
     });
-    const { parte, arquivosNaIntegracao } = rodada;
-    assert.equal(parte.estado, "aguardando-revisao");
-    assert.match(parte.resumo, new RegExp(`re-revisão: ${segunda}`));
-    assert.equal(parte.sha, await commitDaBranch(rodada), "o sha é o commit da correção, o que foi re-revisado");
-    assert.ok(!arquivosNaIntegracao.includes("a/x.txt"));
+    const { part, filesInIntegration } = round;
+    assert.equal(part.estado, "aguardando-revisao");
+    assert.match(part.resumo, new RegExp(`re-review: ${second}`));
+    assert.equal(part.sha, await branchCommit(round), "the sha is the fix's commit, the one re-reviewed");
+    assert.ok(!filesInIntegration.includes("a/x.txt"));
   }
 });
 
-test("correção que volta BLOQUEADO, com o check vermelho ou com erro: bloqueada ou falhou, worktree mantido", async () => {
-  const bloqueada = await rodar([parteA()], { roteiro: roteiroDeA({ status: "BLOQUEADO" }), respostas: [veredito("FALHOU", [achado])] });
-  assert.equal(bloqueada.parte.estado, "bloqueada");
-  assert.equal(existsSync(bloqueada.worktree), true);
+test("a fix that comes back BLOCKED, with a red check or with an error: blocked or failed, worktree kept", async () => {
+  const blocked = await run([partA()], { roteiro: scriptOfA({ status: "BLOQUEADO" }), respostas: [veredito("FALHOU", [finding])] });
+  assert.equal(blocked.part.estado, "bloqueada");
+  assert.equal(existsSync(blocked.worktree), true);
 
-  const vermelha = await rodar([parteA({ arquivos: ["a/", "FALHA.txt"] })], { roteiro: roteiroDeA({ arquivos: { "FALHA.txt": "x" } }), respostas: [veredito("FALHOU", [achado])], });
-  assert.equal(vermelha.parte.estado, "falhou");
-  assert.match(vermelha.parte.log, /a-t1\.correcao\.check\.log$/, "o log é o do check da correção, não o da primeira rodada");
-  assert.equal(existsSync(vermelha.worktree), true);
+  const red = await run([partA({ arquivos: ["a/", "FALHA.txt"] })], { roteiro: scriptOfA({ arquivos: { "FALHA.txt": "x" } }), respostas: [veredito("FALHOU", [finding])], });
+  assert.equal(red.part.estado, "falhou");
+  assert.match(red.part.log, /a-t1\.correcao\.check\.log$/, "the log is the fix's check, not the first round's");
+  assert.equal(existsSync(red.worktree), true);
 
-  const comErro = await rodar([parteA()], { roteiro: roteiroDeA({ lanca: "agy caiu" }), respostas: [veredito("FALHOU", [achado])] });
-  assert.equal(comErro.parte.estado, "falhou");
-  assert.match(comErro.parte.resumo, /agy caiu/);
-  assert.match(comErro.parte.log, /a-t1\.correcao\.agy\.log$/, "o log é o da correção, não o da primeira rodada");
+  const withError = await run([partA()], { roteiro: scriptOfA({ lanca: "agy caiu" }), respostas: [veredito("FALHOU", [finding])] });
+  assert.equal(withError.part.estado, "falhou");
+  assert.match(withError.part.resumo, /agy caiu/);
+  assert.match(withError.part.log, /a-t1\.correcao\.agy\.log$/, "the log is the fix's, not the first round's");
 });
 
-test("NAO_PROVADO, erro do reviewer e resposta inválida: aguardando-revisao com a razão, nada é juntado", async () => {
-  const naoProvado = await rodar([parteA()], { roteiro: roteiroDeA(), respostas: [veredito("NAO_PROVADO", [], "não deu para rodar")] });
-  assert.equal(naoProvado.parte.estado, "aguardando-revisao");
-  assert.match(naoProvado.parte.resumo, /revisão: NAO_PROVADO[\s\S]*não conferido: não deu para rodar/);
-  assert.match(naoProvado.parte.sha, SHA);
-  assert.ok(!naoProvado.arquivosNaIntegracao.includes("a/x.txt"));
-  assert.equal(existsSync(naoProvado.worktree), true);
-  const branch = `soul-agents/${naoProvado.resultado.id}/a`;
-  const naBranch = await runGit(["show", `refs/heads/${branch}:a/x.txt`], { cwd: naoProvado.repo.raiz });
-  assert.equal(naBranch, "1", "a branch exata da parte guarda o trabalho registrado");
-  const todas = (await runGit(["for-each-ref", "--format=%(refname:short)", "refs/heads/soul-agents/"], { cwd: naoProvado.repo.raiz })).split("\n");
-  assert.ok(todas.includes(branch));
+test("NAO_PROVADO, reviewer error and invalid response: aguardando-revisao with the reason, nothing is merged", async () => {
+  const notProven = await run([partA()], { roteiro: scriptOfA(), respostas: [veredito("NAO_PROVADO", [], "não deu para rodar")] });
+  assert.equal(notProven.part.estado, "aguardando-revisao");
+  assert.match(notProven.part.resumo, /review: NAO_PROVADO[\s\S]*not checked: não deu para rodar/);
+  assert.match(notProven.part.sha, SHA);
+  assert.ok(!notProven.filesInIntegration.includes("a/x.txt"));
+  assert.equal(existsSync(notProven.worktree), true);
+  const branch = `soul-agents/${notProven.result.id}/a`;
+  const onBranch = await runGit(["show", `refs/heads/${branch}:a/x.txt`], { cwd: notProven.repo.raiz });
+  assert.equal(onBranch, "1", "the part's exact branch keeps the recorded work");
+  const all = (await runGit(["for-each-ref", "--format=%(refname:short)", "refs/heads/soul-agents/"], { cwd: notProven.repo.raiz })).split("\n");
+  assert.ok(all.includes(branch));
 
-  const comErro = await rodar([parteA()], { roteiro: roteiroDeA(), respostas: [new Error("reviewer fora do ar")] });
-  assert.equal(comErro.parte.estado, "aguardando-revisao");
-  assert.match(comErro.parte.resumo, /erro do reviewer \(normal\): Error: reviewer fora do ar/);
-  assert.match(comErro.parte.sha, SHA);
+  const withError = await run([partA()], { roteiro: scriptOfA(), respostas: [new Error("reviewer fora do ar")] });
+  assert.equal(withError.part.estado, "aguardando-revisao");
+  assert.match(withError.part.resumo, /reviewer error \(normal\): Error: reviewer fora do ar/);
+  assert.match(withError.part.sha, SHA);
 
-  const invalida = await rodar([parteA()], { roteiro: roteiroDeA(), respostas: [{ veredito: "TALVEZ" }] });
-  assert.equal(invalida.parte.estado, "aguardando-revisao");
-  assert.match(invalida.parte.resumo, /resposta inválida do reviewer/);
-  assert.match(invalida.parte.sha, SHA);
+  const invalid = await run([partA()], { roteiro: scriptOfA(), respostas: [{ veredito: "TALVEZ" }] });
+  assert.equal(invalid.part.estado, "aguardando-revisao");
+  assert.match(invalid.part.resumo, /invalid reviewer response/);
+  assert.match(invalid.part.sha, SHA);
 });
 
-test("parte sem mudança nenhuma: aguardando-revisao e o reviewer nem é chamado", async () => {
-  const { parte, revisorFalso } = await rodar([parteA()], { roteiro: {}, respostas: [veredito("PASSOU")] });
-  assert.equal(parte.estado, "aguardando-revisao");
-  assert.match(parte.resumo, /não mudou nada/);
-  assert.match(parte.sha, SHA);
-  assert.equal(revisorFalso.chamadas.length, 0);
+test("a part with no change at all: aguardando-revisao and the reviewer is not even called", async () => {
+  const { part, fakeReviewer } = await run([partA()], { roteiro: {}, respostas: [veredito("PASSOU")] });
+  assert.equal(part.estado, "aguardando-revisao");
+  assert.match(part.resumo, /the part changed nothing/);
+  assert.match(part.sha, SHA);
+  assert.equal(fakeReviewer.chamadas.length, 0);
 });
 
-test("check vermelho da primeira rodada: falhou e o reviewer não é chamado", async () => {
-  const { parte, revisorFalso } = await rodar([parteA()], { roteiro: { a: { arquivos: { "FALHA.txt": "x" } } }, respostas: [veredito("PASSOU")] });
-  assert.equal(parte.estado, "falhou");
-  assert.equal(revisorFalso.chamadas.length, 0);
+test("red check in the first round: failed and the reviewer is not called", async () => {
+  const { part, fakeReviewer } = await run([partA()], { roteiro: { a: { arquivos: { "FALHA.txt": "x" } } }, respostas: [veredito("PASSOU")] });
+  assert.equal(part.estado, "falhou");
+  assert.equal(fakeReviewer.chamadas.length, 0);
 });
 
-test("interrupção durante o reviewer: a parte fica interrompida e nada é juntado", async () => {
-  const controle = new AbortController();
-  const { parte, resultado, arquivosNaIntegracao } = await rodar([parteA()], {
-    roteiro: roteiroDeA(),
-    respostas: [async () => { controle.abort(); throw new Error("abortado"); }],
-    sinal: controle.signal,
+test("interruption during the reviewer: the part is interrupted and nothing is merged", async () => {
+  const controller = new AbortController();
+  const { part, result, filesInIntegration } = await run([partA()], {
+    roteiro: scriptOfA(),
+    respostas: [async () => { controller.abort(); throw new Error("abortado"); }],
+    sinal: controller.signal,
   });
-  assert.equal(parte.estado, "falhou");
-  assert.match(parte.resumo, /^interrompida/);
-  assert.equal(resultado.situacao, "interrompida");
-  assert.ok(!arquivosNaIntegracao.includes("a/x.txt"));
+  assert.equal(part.estado, "falhou");
+  assert.match(part.resumo, /^interrupted/);
+  assert.equal(result.situacao, "interrompida");
+  assert.ok(!filesInIntegration.includes("a/x.txt"));
 });
 
-test("interrupção durante a correção: a parte fica interrompida", async () => {
-  const controle = new AbortController();
-  const { parte, revisorFalso } = await rodar([parteA()], {
-    roteiro: roteiroDeA({ aoRodar: async () => controle.abort() }),
-    respostas: [veredito("FALHOU", [achado]), veredito("PASSOU")],
-    sinal: controle.signal,
+test("interruption during the fix: the part is interrupted", async () => {
+  const controller = new AbortController();
+  const { part, fakeReviewer } = await run([partA()], {
+    roteiro: scriptOfA({ aoRodar: async () => controller.abort() }),
+    respostas: [veredito("FALHOU", [finding]), veredito("PASSOU")],
+    sinal: controller.signal,
   });
-  assert.equal(parte.estado, "falhou");
-  assert.match(parte.resumo, /interrompida/);
-  assert.equal(revisorFalso.chamadas.length, 1);
+  assert.equal(part.estado, "falhou");
+  assert.match(part.resumo, /interrupted/);
+  assert.equal(fakeReviewer.chamadas.length, 1);
 });
 
-test("plano com revisar: true e sem reviewer: recusado antes de criar qualquer coisa", async () => {
+test("plan with revisar: true and no reviewer: refused before creating anything", async () => {
   const repo = await createRepositoryWithCheck();
   repos.push(repo);
   await assert.rejects(
     runPlan({
-      plano: testPlan([parteA()]),
+      plano: testPlan([partA()]),
       raizDoRepo: repo.raiz,
       pastaTemporaria: repo.pastaTemporaria,
       executionsFolder: repo.executionsFolder,
       adaptadores: { gemini: createFakeAdapter().adaptador },
       base: "main",
     }),
-    (erro) => erro instanceof ExecutionError && /nenhum reviewer/.test(erro.message) && /a/.test(erro.message),
+    (error) => error instanceof ExecutionError && /no reviewer was configured/.test(error.message) && /a/.test(error.message),
   );
   assert.equal(existsSync(repo.executionsFolder), false);
   assert.equal((await runGit(["branch", "--list", "soul-agents/*"], { cwd: repo.raiz })).trim(), "");
 });
 
-const commitarNo = (pasta, mensagem) =>
-  runGit(["-c", "user.name=intruso", "-c", "user.email=intruso@example.com", "commit", "--allow-empty", "-m", mensagem], { cwd: pasta });
+const commitAt = (folder, message) =>
+  runGit(["-c", "user.name=intruso", "-c", "user.email=intruso@example.com", "commit", "--allow-empty", "-m", message], { cwd: folder });
 
-test("check vermelho depois do registro: falhou, e o commit registrado fica no registro para a retomada", async () => {
-  const { parte } = await rodar([parteA({ arquivos: ["FALHA.txt"] })], { roteiro: { a: { arquivos: { "FALHA.txt": "x" } } }, respostas: [veredito("PASSOU")] });
-  assert.equal(parte.estado, "falhou");
-  assert.match(parte.sha, SHA);
+test("red check after the record: failed, and the recorded commit stays in the record for the resume", async () => {
+  const { part } = await run([partA({ arquivos: ["FALHA.txt"] })], { roteiro: { a: { arquivos: { "FALHA.txt": "x" } } }, respostas: [veredito("PASSOU")] });
+  assert.equal(part.estado, "falhou");
+  assert.match(part.sha, SHA);
 });
 
-test("a branch andou depois do registro (commit durante a revisão): não junta o que não foi revisado; com revisão fica aguardando-revisao", async () => {
-  const { parte, arquivosNaIntegracao, worktree, resultado, repo } = await rodar([parteA()], {
-    roteiro: roteiroDeA(),
-    respostas: [async (_pedido, { pasta }) => { await commitarNo(pasta, "depois do registro"); return veredito("PASSOU"); }],
+test("the branch moved after the record (commit during the review): does not merge what was not reviewed; with review it stays aguardando-revisao", async () => {
+  const { part, filesInIntegration, worktree, result, repo } = await run([partA()], {
+    roteiro: scriptOfA(),
+    respostas: [async (_request, { pasta }) => { await commitAt(pasta, "depois do record"); return veredito("PASSOU"); }],
   });
-  assert.equal(parte.estado, "aguardando-revisao");
-  assert.match(parte.resumo, /não juntada: a branch soul-agents\/.*está em/);
-  assert.match(parte.sha, SHA);
-  assert.ok(!arquivosNaIntegracao.includes("a/x.txt"));
+  assert.equal(part.estado, "aguardando-revisao");
+  assert.match(part.resumo, /not merged: the branch soul-agents\/.* is at/);
+  assert.match(part.sha, SHA);
+  assert.ok(!filesInIntegration.includes("a/x.txt"));
   assert.equal(existsSync(worktree), true);
-  assert.ok((await runGit(["branch", "--list", `soul-agents/${resultado.id}/a`], { cwd: repo.raiz })).includes(`soul-agents/${resultado.id}/a`));
+  assert.ok((await runGit(["branch", "--list", `soul-agents/${result.id}/a`], { cwd: repo.raiz })).includes(`soul-agents/${result.id}/a`));
 });
 
-test("a branch andou depois do registro numa parte sem revisão: falhou, worktree mantido", async () => {
-  const runCheck = async (dados) => {
-    const resultado = await rodarCheckReal(dados);
-    await commitarNo(dados.cwd, "commit de processo que sobrou");
-    return resultado;
+test("the branch moved after the record on a part without review: failed, worktree kept", async () => {
+  const runCheck = async (data) => {
+    const result = await realCheck(data);
+    await commitAt(data.cwd, "commit de processo que sobrou");
+    return result;
   };
-  const { parte, arquivosNaIntegracao, worktree } = await rodar([writerPart("a")], { roteiro: roteiroDeA(), respostas: [], runCheck });
-  assert.equal(parte.estado, "falhou");
-  assert.match(parte.resumo, /não juntada/);
-  assert.ok(!arquivosNaIntegracao.includes("a/x.txt"));
+  const { part, filesInIntegration, worktree } = await run([writerPart("a")], { roteiro: scriptOfA(), respostas: [], runCheck });
+  assert.equal(part.estado, "falhou");
+  assert.match(part.resumo, /not merged/);
+  assert.ok(!filesInIntegration.includes("a/x.txt"));
   assert.equal(existsSync(worktree), true);
 });
 
-test("antes da correção o worktree volta ao registrado: o lixo que o primeiro check deixou não vira fora do escopo", async () => {
-  const { parte, arquivosNaIntegracao, falso } = await rodar([parteA({ arquivos: ["a/", "SUJA.txt"] })], {
-    roteiro: roteiroDeA({ arquivos: { "a/y.txt": "2" } }),
-    respostas: [veredito("FALHOU", [achado]), veredito("PASSOU")],
+test("before the fix the worktree returns to the recorded state: the junk the first check left does not become out of scope", async () => {
+  const { part, filesInIntegration, fake } = await run([partA({ arquivos: ["a/", "SUJA.txt"] })], {
+    roteiro: scriptOfA({ arquivos: { "a/y.txt": "2" } }),
+    respostas: [veredito("FALHOU", [finding]), veredito("PASSOU")],
   });
-  assert.equal(falso.estado.correcoes.length, 1);
-  assert.equal(parte.estado, "pronta", parte.resumo);
-  assert.ok(!arquivosNaIntegracao.includes("lixo.tmp"));
+  assert.equal(fake.estado.correcoes.length, 1);
+  assert.equal(part.estado, "pronta", part.resumo);
+  assert.ok(!filesInIntegration.includes("lixo.tmp"));
 });
 
-test("parte já registrada (sem commit novo do executor): a revisão roda e o commit registrado é juntado", async () => {
-  const registrarAntes = async (pasta) => {
-    const base = (await runGit(["rev-parse", "HEAD"], { cwd: pasta })).trim();
-    await mkdir(path.join(pasta, "a"), { recursive: true });
-    await writeFile(path.join(pasta, "a/x.txt"), "1");
-    await recordPartWork({ pasta, base, arquivos: ["a/"], mensagem: "parte a\n\nFaça a." });
+test("part already recorded (no new commit from the executor): the review runs and the recorded commit is merged", async () => {
+  const recordBefore = async (folder) => {
+    const base = (await runGit(["rev-parse", "HEAD"], { cwd: folder })).trim();
+    await mkdir(path.join(folder, "a"), { recursive: true });
+    await writeFile(path.join(folder, "a/x.txt"), "1");
+    await recordPartWork({ pasta: folder, base, arquivos: ["a/"], mensagem: "part a\n\nFaça a." });
   };
-  const { parte, revisorFalso, arquivosNaIntegracao } = await rodar([parteA()], {
-    roteiro: { a: { aoRodar: registrarAntes } }, respostas: [veredito("PASSOU")],
+  const { part, fakeReviewer, filesInIntegration } = await run([partA()], {
+    roteiro: { a: { aoRodar: recordBefore } }, respostas: [veredito("PASSOU")],
   });
-  assert.equal(revisorFalso.chamadas.length, 1);
-  assert.equal(parte.estado, "pronta");
-  assert.ok(arquivosNaIntegracao.includes("a/x.txt"));
+  assert.equal(fakeReviewer.chamadas.length, 1);
+  assert.equal(part.estado, "pronta");
+  assert.ok(filesInIntegration.includes("a/x.txt"));
 });
 
-test("só os achados que bloqueiam vão para a correção e para a re-revisão; os outros ficam no resumo como observação", async () => {
-  const { parte, falso, revisorFalso } = await rodar([parteA()], {
-    roteiro: roteiroDeA({ arquivos: { "a/y.txt": "2" } }),
-    respostas: [veredito("FALHOU", [achado, observacao]), veredito("PASSOU", [observacao], "carga")],
+test("only the blocking findings go to the fix and to the re-review; the others stay in the summary as observations", async () => {
+  const { part, fake, fakeReviewer } = await run([partA()], {
+    roteiro: scriptOfA({ arquivos: { "a/y.txt": "2" } }),
+    respostas: [veredito("FALHOU", [finding, observation]), veredito("PASSOU", [observation], "carga")],
   });
-  assert.deepEqual(falso.estado.correcoes, [[achado]]);
-  assert.deepEqual(revisorFalso.chamadas[1].pedido.achadosAnteriores, [achado]);
-  assert.match(parte.resumo, /- observação: a\/x\.txt nome pouco claro/);
-  assert.equal(parte.estado, "pronta", "PASSOU com observação e naoConferido passa");
+  assert.deepEqual(fake.estado.correcoes, [[finding]]);
+  assert.deepEqual(fakeReviewer.chamadas[1].pedido.achadosAnteriores, [finding]);
+  assert.match(part.resumo, /- observation: a\/x\.txt nome pouco claro/);
+  assert.equal(part.estado, "pronta", "PASSOU with an observation and naoConferido passes");
 });
 
-test("PASSOU com achado que bloqueia, ou FALHOU sem nenhum: resposta inválida, aguardando-revisao, nada juntado", async () => {
-  for (const resposta of [veredito("PASSOU", [achado]), veredito("FALHOU", [observacao])]) {
-    const { parte, arquivosNaIntegracao, falso } = await rodar([parteA()], { roteiro: roteiroDeA(), respostas: [resposta] });
-    assert.equal(parte.estado, "aguardando-revisao");
-    assert.match(parte.resumo, /resposta inválida do reviewer/);
-    assert.ok(!arquivosNaIntegracao.includes("a/x.txt"));
-    assert.deepEqual(falso.estado.correcoes, []);
+test("PASSOU with a blocking finding, or FALHOU with none: invalid response, aguardando-revisao, nothing merged", async () => {
+  for (const response of [veredito("PASSOU", [finding]), veredito("FALHOU", [observation])]) {
+    const { part, filesInIntegration, fake } = await run([partA()], { roteiro: scriptOfA(), respostas: [response] });
+    assert.equal(part.estado, "aguardando-revisao");
+    assert.match(part.resumo, /invalid reviewer response/);
+    assert.ok(!filesInIntegration.includes("a/x.txt"));
+    assert.deepEqual(fake.estado.correcoes, []);
   }
 });

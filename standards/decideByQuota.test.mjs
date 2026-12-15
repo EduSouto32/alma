@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decideByQuota } from "./decideByQuota.mjs";
 
-test("limite exato: 79 fica normal e 80 entra no limite em qualquer janela", () => {
+test("exact limit: 79 stays normal and 80 hits the limit on any window", () => {
   assert.equal(
     decideByQuota({ claude: { sessao: 79, semana: 79 }, gemini: { sessao: 79, semana: 79 } }),
     "normal",
@@ -29,7 +29,7 @@ test("limite exato: 79 fica normal e 80 entra no limite em qualquer janela", () 
   );
 });
 
-test("cota desconhecida (null) não conta como no limite", () => {
+test("unknown quota (null) does not count as at the limit", () => {
   assert.equal(decideByQuota({ claude: null, gemini: null }), "normal");
   assert.equal(decideByQuota({ claude: null, gemini: { sessao: 80, semana: 0 } }), "gemini-no-limite");
   assert.equal(decideByQuota({ claude: { sessao: 0, semana: 80 }, gemini: null }), "claude-no-limite");
@@ -39,7 +39,7 @@ test("cota desconhecida (null) não conta como no limite", () => {
   );
 });
 
-test("respeita limite customizado", () => {
+test("respects a custom limit", () => {
   assert.equal(
     decideByQuota({ claude: { sessao: 69, semana: 50 }, gemini: { sessao: 70, semana: 20 }, limite: 70 }),
     "gemini-no-limite",

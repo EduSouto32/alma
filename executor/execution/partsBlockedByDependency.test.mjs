@@ -2,23 +2,23 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { partsBlockedByDependency } from "./partsBlockedByDependency.mjs";
 
-const partes = [{ id: "a" }, { id: "b", dependeDe: ["a"] }, { id: "c", dependeDe: ["a", "b"] }, { id: "d" }];
+const parts = [{ id: "a" }, { id: "b", dependeDe: ["a"] }, { id: "c", dependeDe: ["a", "b"] }, { id: "d" }];
 
-test("bloqueia quem depende de parte que não ficou pronta, citando o estado dela", () => {
-  const estados = new Map([["a", "pronta"], ["b", "aguardando-revisao"]]);
-  assert.deepEqual(partsBlockedByDependency(["c"], partes, estados), [
-    { id: "c", motivo: 'depende de "b" (aguardando-revisao), que não ficou pronta' },
+test("blocks whoever depends on a part that did not become ready, citing its state", () => {
+  const states = new Map([["a", "pronta"], ["b", "aguardando-revisao"]]);
+  assert.deepEqual(partsBlockedByDependency(["c"], parts, states), [
+    { id: "c", motivo: 'depends on "b" (aguardando-revisao), which did not become ready' },
   ]);
 });
 
-test("não bloqueia quem não tem dependência nem quem depende só de partes prontas", () => {
-  const estados = new Map([["a", "pronta"]]);
-  assert.deepEqual(partsBlockedByDependency(["b", "d"], partes, estados), []);
+test("does not block whoever has no dependency nor whoever depends only on ready parts", () => {
+  const states = new Map([["a", "pronta"]]);
+  assert.deepEqual(partsBlockedByDependency(["b", "d"], parts, states), []);
 });
 
-test("dependência só pendente não bloqueia; falha ou bloqueio junto com pendente bloqueia", () => {
-  assert.deepEqual(partsBlockedByDependency(["b"], partes, new Map([["a", "pendente"]])), []);
-  assert.deepEqual(partsBlockedByDependency(["c"], partes, new Map([["a", "pendente"], ["b", "falhou"]])), [
-    { id: "c", motivo: 'depende de "b" (falhou), que não ficou pronta' },
+test("a dependency that is only pending does not block; a failure or block together with pending does", () => {
+  assert.deepEqual(partsBlockedByDependency(["b"], parts, new Map([["a", "pendente"]])), []);
+  assert.deepEqual(partsBlockedByDependency(["c"], parts, new Map([["a", "pendente"], ["b", "falhou"]])), [
+    { id: "c", motivo: 'depends on "b" (falhou), which did not become ready' },
   ]);
 });

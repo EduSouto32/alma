@@ -1,84 +1,84 @@
-// A ordem entre as partes: ciclo, quem vem antes de quem e as ondas. Funções puras sobre partes já com ids e dependeDe válidos.
+// The order between the parts: cycles, who comes before whom, and the waves. Pure functions over parts already with valid ids and dependeDe.
 
 /**
- * Um ciclo em dependeDe, como lista de ids (o primeiro se repete no fim), ou null.
- * @param {{ id: string, dependeDe: string[] }[]} partes
+ * A cycle in dependeDe, as a list of ids (the first one repeats at the end), or null.
+ * @param {{ id: string, dependeDe: string[] }[]} parts
  * @returns {string[] | null}
  */
-export function findCycle(partes) {
-  const porId = new Map(partes.map((parte) => [parte.id, parte]));
-  const estado = new Map(); // ausente: não visto; 1: no caminho atual; 2: resolvido
-  const caminho = [];
+export function findCycle(parts) {
+  const byId = new Map(parts.map((part) => [part.id, part]));
+  const state = new Map(); // absent: not seen; 1: on the current path; 2: resolved
+  const currentPath = [];
 
-  function visitar(id) {
-    if (estado.get(id) === 2) return null;
-    if (estado.get(id) === 1) return [...caminho.slice(caminho.indexOf(id)), id];
-    estado.set(id, 1);
-    caminho.push(id);
-    for (const dependencia of porId.get(id)?.dependeDe ?? []) {
-      const ciclo = visitar(dependencia);
-      if (ciclo) return ciclo;
+  function visit(id) {
+    if (state.get(id) === 2) return null;
+    if (state.get(id) === 1) return [...currentPath.slice(currentPath.indexOf(id)), id];
+    state.set(id, 1);
+    currentPath.push(id);
+    for (const dependency of byId.get(id)?.dependeDe ?? []) {
+      const cycle = visit(dependency);
+      if (cycle) return cycle;
     }
-    caminho.pop();
-    estado.set(id, 2);
+    currentPath.pop();
+    state.set(id, 2);
     return null;
   }
 
-  for (const parte of partes) {
-    const ciclo = visitar(parte.id);
-    if (ciclo) return ciclo;
+  for (const part of parts) {
+    const cycle = visit(part.id);
+    if (cycle) return cycle;
   }
   return null;
 }
 
 /**
- * Para cada parte, todas as que precisam terminar antes dela (diretas e indiretas). Exige plano sem ciclo.
+ * For each part, all the ones that must finish before it (direct and indirect). Requires a plan without cycles.
  * @returns {Map<string, Set<string>>}
  */
-export function antecessores(partes) {
-  const porId = new Map(partes.map((parte) => [parte.id, parte]));
-  const resultado = new Map();
+export function antecessores(parts) {
+  const byId = new Map(parts.map((part) => [part.id, part]));
+  const result = new Map();
 
-  function de(id) {
-    if (resultado.has(id)) return resultado.get(id);
-    const conjunto = new Set();
-    for (const dependencia of porId.get(id).dependeDe) {
-      conjunto.add(dependencia);
-      for (const anterior of de(dependencia)) conjunto.add(anterior);
+  function ancestorsOf(id) {
+    if (result.has(id)) return result.get(id);
+    const set = new Set();
+    for (const dependency of byId.get(id).dependeDe) {
+      set.add(dependency);
+      for (const ancestor of ancestorsOf(dependency)) set.add(ancestor);
     }
-    resultado.set(id, conjunto);
-    return conjunto;
+    result.set(id, set);
+    return set;
   }
 
-  for (const parte of partes) de(parte.id);
-  return resultado;
+  for (const part of parts) ancestorsOf(part.id);
+  return result;
 }
 
-/** Nenhuma das duas precisa esperar a outra: podem rodar ao mesmo tempo. */
-export function canRunTogether(a, b, mapaDeAntecessores) {
-  return a !== b && !mapaDeAntecessores.get(a).has(b) && !mapaDeAntecessores.get(b).has(a);
+/** Neither of the two needs to wait for the other: they can run at the same time. */
+export function canRunTogether(a, b, ancestorsMap) {
+  return a !== b && !ancestorsMap.get(a).has(b) && !ancestorsMap.get(b).has(a);
 }
 
 /**
- * As ondas: cada parte entra na primeira onda depois de todas as que ela espera.
- * Dentro da onda, a ordem em que as partes foram escritas. Exige plano sem ciclo.
+ * The waves: each part enters the first wave after all the ones it waits for.
+ * Within a wave, the order in which the parts were written. Requires a plan without cycles.
  * @returns {string[][]}
  */
-export function planWaves(partes) {
-  const porId = new Map(partes.map((parte) => [parte.id, parte]));
-  const nivel = new Map();
+export function planWaves(parts) {
+  const byId = new Map(parts.map((part) => [part.id, part]));
+  const level = new Map();
 
-  function nivelDe(id) {
-    if (nivel.has(id)) return nivel.get(id);
-    const valor = Math.max(-1, ...porId.get(id).dependeDe.map(nivelDe)) + 1;
-    nivel.set(id, valor);
-    return valor;
+  function levelOf(id) {
+    if (level.has(id)) return level.get(id);
+    const value = Math.max(-1, ...byId.get(id).dependeDe.map(levelOf)) + 1;
+    level.set(id, value);
+    return value;
   }
 
-  const ondas = [];
-  for (const parte of partes) {
-    const indice = nivelDe(parte.id);
-    (ondas[indice] ??= []).push(parte.id);
+  const waves = [];
+  for (const part of parts) {
+    const index = levelOf(part.id);
+    (waves[index] ??= []).push(part.id);
   }
-  return ondas;
+  return waves;
 }

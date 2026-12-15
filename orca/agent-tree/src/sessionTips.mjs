@@ -1,22 +1,22 @@
-// Lê o começo e o fim do .jsonl de uma sessão, sem carregar o arquivo inteiro (ele passa de megabytes).
+// Reads the start and the end of a session's .jsonl without loading the whole file (it goes past megabytes).
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 
-const TAMANHO_DA_PONTA = 64 * 1024;
+const TIP_SIZE = 64 * 1024;
 
-function lerTrecho(fd, posicao, tamanho) {
-  const buffer = Buffer.allocUnsafe(tamanho);
-  const lidos = readSync(fd, buffer, 0, tamanho, posicao);
-  return buffer.toString("utf8", 0, lidos);
+function readExcerpt(fd, position, size) {
+  const buffer = Buffer.allocUnsafe(size);
+  const bytesRead = readSync(fd, buffer, 0, size, position);
+  return buffer.toString("utf8", 0, bytesRead);
 }
 
 /** @returns {{ inicio: string, fim: string }} */
-export function readSessionTips(caminho) {
-  const fd = openSync(caminho, "r");
+export function readSessionTips(path) {
+  const fd = openSync(path, "r");
   try {
-    const tamanho = fstatSync(fd).size;
-    const inicio = lerTrecho(fd, 0, Math.min(TAMANHO_DA_PONTA, tamanho));
-    const posicaoDoFim = Math.max(0, tamanho - TAMANHO_DA_PONTA);
-    const fim = posicaoDoFim === 0 ? inicio : lerTrecho(fd, posicaoDoFim, tamanho - posicaoDoFim);
+    const size = fstatSync(fd).size;
+    const inicio = readExcerpt(fd, 0, Math.min(TIP_SIZE, size));
+    const endPosition = Math.max(0, size - TIP_SIZE);
+    const fim = endPosition === 0 ? inicio : readExcerpt(fd, endPosition, size - endPosition);
     return { inicio, fim };
   } finally {
     closeSync(fd);

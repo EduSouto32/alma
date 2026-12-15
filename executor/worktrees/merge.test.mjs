@@ -10,35 +10,35 @@ import { createRepositoryForTest } from "./repositoryForTest.mjs";
 let repo;
 before(async () => { repo = await createRepositoryForTest(); });
 after(() => repo.limpar());
-const git = (...argumentos) => runGit(argumentos, { cwd: repo.raiz });
+const git = (...args) => runGit(args, { cwd: repo.raiz });
 
-async function ramo(nome, arquivo, conteudo) {
-  await git("checkout", "-q", "-b", nome, "main");
-  await writeFile(path.join(repo.raiz, arquivo), conteudo);
+async function makeBranch(name, file, content) {
+  await git("checkout", "-q", "-b", name, "main");
+  await writeFile(path.join(repo.raiz, file), content);
   await git("add", ".");
-  await git("commit", "-q", "-m", nome);
+  await git("commit", "-q", "-m", name);
   const sha = (await git("rev-parse", "HEAD")).trim();
   await git("checkout", "-q", "main");
   return sha;
 }
 
-const dados = (integracao, parte) => ({ raizDoRepo: repo.raiz, integracao, parte, branchDaParte: "parte", branchDaIntegracao: "integracao" });
+const data = (integracao, parte) => ({ raizDoRepo: repo.raiz, integracao, parte, branchDaParte: "parte", branchDaIntegracao: "integracao" });
 
-test("devolve o tree do merge de mudanças que não se tocam", async () => {
-  const um = await ramo("um", "um.txt", "1\n");
-  const dois = await ramo("dois", "dois.txt", "2\n");
-  const arvore = await mesclar(runGit, dados(um, dois));
-  assert.match(arvore, /^[0-9a-f]{40}$/);
-  const arquivos = (await git("ls-tree", "--name-only", arvore)).split("\n");
-  assert.deepEqual(arquivos.filter((a) => a.endsWith(".txt")).sort(), ["a.txt", "dois.txt", "um.txt"]);
+test("returns the merge's tree for changes that do not touch each other", async () => {
+  const one = await makeBranch("um", "um.txt", "1\n");
+  const two = await makeBranch("dois", "dois.txt", "2\n");
+  const tree = await mesclar(runGit, data(one, two));
+  assert.match(tree, /^[0-9a-f]{40}$/);
+  const files = (await git("ls-tree", "--name-only", tree)).split("\n");
+  assert.deepEqual(files.filter((a) => a.endsWith(".txt")).sort(), ["a.txt", "dois.txt", "um.txt"]);
 });
 
-test("conflito vira MergeConflictError com os arquivos", async () => {
-  const x = await ramo("x", "a.txt", "x\n");
-  const y = await ramo("y", "a.txt", "y\n");
-  await assert.rejects(mesclar(runGit, dados(x, y)), (erro) => {
-    assert.ok(erro instanceof MergeConflictError);
-    assert.deepEqual(erro.arquivos, ["a.txt"]);
+test("a conflict becomes MergeConflictError with the files", async () => {
+  const x = await makeBranch("x", "a.txt", "x\n");
+  const y = await makeBranch("y", "a.txt", "y\n");
+  await assert.rejects(mesclar(runGit, data(x, y)), (error) => {
+    assert.ok(error instanceof MergeConflictError);
+    assert.deepEqual(error.arquivos, ["a.txt"]);
     return true;
   });
 });

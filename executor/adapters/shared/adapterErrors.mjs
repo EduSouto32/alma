@@ -1,60 +1,60 @@
-// Erros tipados dos adaptadores de CLI (agy, claude). O nome do CLI entra no texto; quem chama decide pelo tipo.
+// Typed errors for the CLI adapters (agy, claude). The CLI name goes into the text; the caller decides by type.
 
 export class AdapterError extends Error {
-  constructor(mensagem, opcoes) {
-    super(mensagem, opcoes);
+  constructor(message, options) {
+    super(message, options);
     this.name = new.target.name;
-    /** @type {string[]} preenchido pelo adaptador em leitura */
+    /** @type {string[]} filled by the adapter when reading */
     this.unrequestedFiles = [];
   }
 }
 
-/** O CLI não terminou no prazo e a árvore de processos foi morta. */
+/** The CLI did not finish in time and its process tree was killed. */
 export class AdapterTimeoutError extends AdapterError {
-  constructor(cli, prazoEmMs, registro) {
-    super(`o ${cli} passou do prazo de ${prazoEmMs} ms e foi encerrado; registro em ${registro}`);
+  constructor(cli, deadlineInMs, log) {
+    super(`the ${cli} exceeded the time limit of ${deadlineInMs} ms and was stopped; log at ${log}`);
     this.cli = cli;
-    this.prazoEmMs = prazoEmMs;
-    this.registro = registro;
+    this.prazoEmMs = deadlineInMs;
+    this.registro = log;
   }
 }
 
-/** O CLI terminou com código diferente de zero. */
+/** The CLI exited with a non-zero code. */
 export class AdapterOutputError extends AdapterError {
-  constructor(cli, codigo, registro) {
-    super(`o ${cli} terminou com código ${codigo}; registro em ${registro}`);
+  constructor(cli, code, log) {
+    super(`the ${cli} exited with code ${code}; log at ${log}`);
     this.cli = cli;
-    this.codigo = codigo;
-    this.registro = registro;
+    this.codigo = code;
+    this.registro = log;
   }
 }
 
-/** A saída não é o JSON esperado, ou não traz um structured_output no formato do esquema. */
+/** The output is not the expected JSON, or has no structured_output in the schema format. */
 export class AdapterResponseError extends AdapterError {
-  constructor(cli, motivo, registro) {
-    super(`resposta do ${cli} inválida: ${motivo}; registro em ${registro}`);
+  constructor(cli, reason, log) {
+    super(`invalid response from the ${cli}: ${reason}; log at ${log}`);
     this.cli = cli;
-    this.motivo = motivo;
-    this.registro = registro;
+    this.motivo = reason;
+    this.registro = log;
   }
 }
 
-/** A linha de comando montada passa do teto seguro do sistema. */
+/** The assembled command line goes past the system's safe limit. */
 export class AdapterPromptTooLargeError extends AdapterError {
-  constructor(cli, tamanho, teto) {
-    super(`a linha de comando do ${cli} teria ${tamanho} caracteres e o teto é ${teto}; encurte a tarefa ou divida a parte`);
+  constructor(cli, size, cap) {
+    super(`the ${cli} command line would have ${size} characters and the limit is ${cap}; shorten the task or split the part`);
     this.cli = cli;
-    this.tamanho = tamanho;
-    this.teto = teto;
+    this.tamanho = size;
+    this.teto = cap;
   }
 }
 
-/** O registro (ou o esquema ao lado dele) ficaria dentro da pasta da parte, onde o agente lê, escreve e aparece no diff. */
+/** The record (or the schema next to it) would be inside the part's folder, where the agent reads and writes and where it shows in the diff. */
 export class AdapterRecordInsideFolderError extends AdapterError {
-  constructor(cli, registro, pasta) {
-    super(`o registro ${registro} precisa ficar fora da pasta da parte ${pasta}`);
+  constructor(cli, log, folder) {
+    super(`the record ${log} must be outside the part folder ${folder}`);
     this.cli = cli;
-    this.registro = registro;
-    this.pasta = pasta;
+    this.registro = log;
+    this.pasta = folder;
   }
 }

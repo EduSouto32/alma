@@ -1,5 +1,5 @@
-// Grava no registro o começo da retomada: o registro da retomada, a reconciliação com o git e a volta a pendente.
-// Só roda dentro da parte protegida de conductExecution: se uma gravação falhar, a execução ainda é fechada.
+// Writes the start of the resume to the record: the resume entry, the reconciliation with git and the return to pending.
+// It only runs inside the protected part of conductExecution: if a write fails, the execution still closes.
 import { applyReconciliation } from "./reconcileWithIntegration.mjs";
 
 /**
@@ -18,7 +18,7 @@ export async function prepareRecordForResume({ escritor, registro, reconciliacao
     situacao: null, motivo: null, fim: null, checkFinal: null,
   });
   await applyReconciliation(escritor, reconciliacao);
-  for (const parte of escritor.registro().partes) {
-    if (["falhou", "bloqueada"].includes(parte.estado) || idsParaRefazer.includes(parte.id)) await escritor.mudarParte(parte.id, "pendente");
+  for (const part of escritor.registro().partes) {
+    if (["falhou", "bloqueada"].includes(part.estado) || idsParaRefazer.includes(part.id)) await escritor.mudarParte(part.id, "pendente");
   }
 }

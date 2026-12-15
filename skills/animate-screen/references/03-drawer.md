@@ -1,22 +1,22 @@
-# Gaveta
+# Drawer
 
-Superfície que desliza de uma borda e mostra conteúdo sem esconder o contexto: detalhe de um item, filtros, carrinho. O resto da tela continua ali.
+A surface that slides from an edge and shows content without hiding the context: an item's detail, filters, the cart. The rest of the screen stays in view.
 
-## Quando usar
+## When to use
 
-- Conteúdo secundário que a pessoa consulta enquanto a tela principal segue à vista.
-- Ação de contexto: abrir filtros de uma lista, ver o detalhe de uma linha, revisar o carrinho.
-- Quando há largura para o painel conviver com o conteúdo; em tela estreita ele pode tomar quase toda a largura, mas ainda desliza de uma borda.
-- Modal é para decisão exclusiva e bloqueante. Se a pessoa pode continuar olhando a tela, é gaveta.
+- Secondary content the person consults while the main screen stays in sight.
+- A contextual action: opening a list's filters, viewing a row's detail, reviewing the cart.
+- When there is width for the panel to coexist with the content; on a narrow screen it may take nearly the full width, but it still slides from an edge.
+- A modal is for exclusive, blocking decisions. If the person can keep looking at the screen, it is a drawer.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-- `data-open="false|true"` no contêiner: o estado manda no visual, o CSS não anima a partir de classe solta.
-- `data-lado="esquerda|direita|baixo"` define de onde vem; um atributo só, os três lados no mesmo CSS.
-- O gatilho carrega `aria-controls` e `aria-expanded`; ao abrir, `aria-expanded="true"`.
-- Enquanto fechada, o contêiner fica `inert`, para não receber foco nem leitura; o JS tira o atributo ao abrir, antes de mover o foco.
-- Ao abrir, o foco vai para o título ou o primeiro campo; ao fechar, volta para o gatilho.
-- Esc fecha, e o clique no fundo escurecido também, quando ele existir; o botão de fechar é outro gatilho explícito.
+- `data-open="false|true"` on the container: the state drives the visuals; CSS does not animate from a loose class.
+- `data-lado="esquerda|direita|baixo"` (left|right|bottom) sets where it comes from; one attribute, all three sides in the same CSS.
+- The trigger carries `aria-controls` and `aria-expanded`; on open, `aria-expanded="true"`.
+- While closed, the container is `inert`, so it receives no focus or reading; JS removes the attribute on open, before moving focus.
+- On open, focus goes to the title or the first field; on close, it returns to the trigger.
+- Esc closes, and so does a click on the darkened background when it exists; the close button is another explicit trigger.
 
 ```html
 <button type="button" aria-controls="gaveta-filtros" aria-expanded="false" aria-haspopup="dialog">Filtros</button>
@@ -28,9 +28,9 @@ Superfície que desliza de uma borda e mostra conteúdo sem esconder o contexto:
 </aside>
 ```
 
-## Como (com os tokens)
+## How (with the tokens)
 
-Deslize pela borda com `transform`, feche pelo mesmo caminho, sem animar layout.
+Slide in from the edge with `transform`, close the same way, without animating layout.
 
 ```css
 .gaveta {
@@ -62,27 +62,27 @@ Deslize pela borda com `transform`, feche pelo mesmo caminho, sem animar layout.
 }
 ```
 
-- Movimento de 100% relativo à própria gaveta: ela não precisa saber a largura da tela.
-- Abrir em `--mov-duracao-lenta` (400ms), fechar em `--mov-duracao-base` (250ms); a saída mais curta parece mais ágil.
-- `visibility` com atraso igual à duração fecha de verdade o estado, inclusive para teclado e leitor de tela.
-- O fundo, quando bloqueia a tela, escurece com opacidade curta, sem deslizar junto; o deslize é só da superfície.
-- `--mov-distancia-media` serve para conteúdo interno que entra depois, nunca para a gaveta inteira.
+- The 100% movement is relative to the drawer itself: it does not need to know the screen width.
+- Open in `--mov-duracao-lenta` (400ms), close in `--mov-duracao-base` (250ms); a shorter exit feels more agile.
+- `visibility` delayed by the same duration truly closes the state, including for keyboard and screen readers.
+- The background, when it blocks the screen, darkens with a short opacity, without sliding along; only the surface slides.
+- `--mov-distancia-media` serves inner content that enters later, never the whole drawer.
 
-## Não faça
+## Don't
 
-- Animar `width`, `left` ou `inset` para abrir: reflui a página e causa salto. Use `transform`.
-- Cobrir a tela toda com a gaveta sem motivo; se é para isso, é modal.
-- Deixar o fundo claro e clicável quando a gaveta é bloqueante.
-- Esquecer o estado fechado: sem `visibility`/`inert`, a gaveta fechada ainda recebe tab e leitura.
-- Empilhar duas gavetas disputando a mesma borda.
+- Animate `width`, `left` or `inset` to open: it reflows the page and causes a jump. Use `transform`.
+- Cover the whole screen with the drawer for no reason; if it must, it is a modal.
+- Leave the background light and clickable when the drawer is blocking.
+- Forget the closed state: without `visibility`/`inert`, the closed drawer still receives tab and reading.
+- Stack two drawers competing for the same edge.
 
-## Acessibilidade
+## Accessibility
 
-- `role="dialog"` com `aria-labelledby` no título; `aria-modal="true"` só quando houver fundo bloqueante.
-- Foco entra na gaveta ao abrir e é contido enquanto o fundo estiver bloqueado; Esc fecha.
-- Ao fechar, devolver o foco exatamente ao gatilho que abriu.
-- Título visível e no topo; o painel não é um mistério sem nome.
-- Em `@media (prefers-reduced-motion: reduce)`, trocar o deslize por fade curto:
+- `role="dialog"` with `aria-labelledby` pointing to the title; `aria-modal="true"` only when there is a blocking background.
+- Focus enters the drawer on open and is contained while the background is blocked; Esc closes.
+- On close, return focus exactly to the trigger that opened it.
+- Visible title at the top; the panel is not a nameless mystery.
+- In `@media (prefers-reduced-motion: reduce)`, replace the slide with a short fade:
 
 ```css
 @media (prefers-reduced-motion: reduce) {

@@ -1,55 +1,61 @@
-// O texto de cada cópia: o CLAUDE.md inteiro, com um aviso no topo. Funções puras.
+// The text of each copy: the whole CLAUDE.md, with a notice at the top. Pure functions.
 import { signatureOf } from "./signature.mjs";
 
-/** O começo da primeira linha de toda cópia gerada; depois dele vem a assinatura do conteúdo. */
-export const BRAND = "<!-- padroes:gerado";
+/** The start of the first line of every generated copy; after it comes the content signature. */
+export const BRAND = "<!-- soul-agents:gerado";
 
-const semBom = (texto) => texto.replace(/^﻿/, "");
+/** The marker of copies generated before the rename to soul-agents: still recognized, so they are updated instead of treated as hand-written. */
+const LEGACY_BRANDS = ["<!-- padroes:gerado"];
 
-/** @param {string} fonte o conteúdo do CLAUDE.md  @param {string} agente o nome do agente que recebe */
-export function buildCopy(fonte, agente) {
-  const aviso = [
-    `<!-- Cópia para ${agente}, gerada a partir do CLAUDE.md do repositório soulAgents por standards/sync.mjs.`,
-    "     Não edite aqui: edite o CLAUDE.md da soulAgents, e a próxima sessão do Claude atualiza esta cópia. -->",
+/** Is this text a copy this script generated (current or legacy marker)? */
+export const isGenerated = (text) => text.includes(BRAND) || LEGACY_BRANDS.some((brand) => text.includes(brand));
+
+const withoutBom = (text) => text.replace(/^﻿/, "");
+
+/** @param {string} source the CLAUDE.md content  @param {string} agent the name of the agent that receives it */
+export function buildCopy(source, agent) {
+  const notice = [
+    `<!-- Copy for ${agent}, generated from the CLAUDE.md of the soul-agents repository by standards/sync.mjs.`,
+    "     Do not edit here: edit the soul-agents CLAUDE.md, and the next Claude session updates this copy. -->",
     "",
-    `> Estas são as instruções globais do usuário, as mesmas de todos os agentes que ele usa. Onde o texto falar de`,
-    `> ferramentas que só o Claude tem (agentes em \`~/.claude/agents\`, skills com \`/\`), ignore essa parte; o resto vale igual para você.`,
+    `> These are the user's global instructions, the same for every agent they use. Where the text mentions`,
+    `> tools only Claude has (agents in \`~/.claude/agents\`, skills with \`/\`), ignore that part; the rest applies to you equally.`,
     "",
   ].join("\n");
-  const corpo = `${aviso}\n${semBom(fonte)}`;
-  return `${BRAND} ${signatureOf(corpo)} -->\n${corpo}`;
+  const body = `${notice}\n${withoutBom(source)}`;
+  return `${BRAND} ${signatureOf(body)} -->\n${body}`;
 }
 
-/** A linha do CLAUDE.md que importa o que é só da pessoa. O Claude resolve sozinho; nas cópias, ela vira o texto. */
+/** The CLAUDE.md line that imports what belongs only to the person. Claude resolves it itself; in the copies, it becomes the text. */
 export const OWNER_IMPORT = "@EU.md";
 
 /**
- * O CLAUDE.md com o EU.md no lugar da linha que o importa, para os agentes que não sabem importar.
- * @param {string} fonte  @param {string | null} eu o EU.md, ou null quando ele não existe (a linha some)
+ * The CLAUDE.md with the EU.md in place of the line that imports it, for the agents that cannot import.
+ * @param {string} source  @param {string | null} owner the EU.md, or null when it does not exist (the line disappears)
  */
-export function withOwner(fonte, eu) {
-  const linha = new RegExp(`^${OWNER_IMPORT.replace(".", "\\.")}[ \\t]*\\r?$`, "m");
-  return fonte.replace(linha, () => (eu === null ? "" : semBom(eu).trim()));
+export function withOwner(source, owner) {
+  const line = new RegExp(`^${OWNER_IMPORT.replace(".", "\\.")}[ \\t]*\\r?$`, "m");
+  return source.replace(line, () => (owner === null ? "" : withoutBom(owner).trim()));
 }
 
 /**
- * Pode sobrescrever? Só um arquivo que não existe, que este script gerou, ou que é uma cópia antiga do próprio
- * CLAUDE.md. Um arquivo escrito à mão com outro conteúdo é preservado. Quem sobrescreve uma cópia antiga sem a marca
- * guarda um backup antes (ela pode ter um trecho acrescentado à mão).
+ * Can it overwrite? Only a file that does not exist, that this script generated, or that is an old copy of the
+ * CLAUDE.md itself. A file written by hand with other content is kept. Whoever overwrites an old copy without the
+ * marker keeps a backup first (it may have a passage added by hand).
  */
-export function canOverwrite(atual, fonte) {
-  if (atual === null) return true;
-  if (atual.includes(BRAND)) return true;
-  return corpo(atual).startsWith(corpo(fonte).slice(0, TAMANHO_MINIMO));
+export function canOverwrite(current, source) {
+  if (current === null) return true;
+  if (isGenerated(current)) return true;
+  return bodyOf(current).startsWith(bodyOf(source).slice(0, MINIMUM_SIZE));
 }
 
-const corpo = (texto) => semBom(texto).replace(/\r\n/g, "\n").replace(/^# (AGENTS|GEMINI|QWEN|CLAUDE)\.md\n/, "").trim();
+const bodyOf = (text) => withoutBom(text).replace(/\r\n/g, "\n").replace(/^# (AGENTS|GEMINI|QWEN|CLAUDE)\.md\n/, "").trim();
 
-/** Menos que isto não é o padrão: é um CLAUDE.md truncado ou um checkout no meio de um merge. */
-const TAMANHO_MINIMO = 200;
+/** Less than this is not the standard: it is a truncated CLAUDE.md or a checkout in the middle of a merge. */
+const MINIMUM_SIZE = 200;
 
 /**
- * A fonte serve para sincronizar? Vazia ou curta, ela apagaria o padrão de todas as cópias e, como todo texto começa
- * com "", deixaria sobrescrever qualquer arquivo escrito à mão.
+ * Is the source fit to sync? Empty or short, it would erase the standard from every copy and, since every text starts
+ * with "", would let any hand-written file be overwritten.
  */
-export const sufficientSource = (fonte) => corpo(fonte).length >= TAMANHO_MINIMO;
+export const sufficientSource = (source) => bodyOf(source).length >= MINIMUM_SIZE;

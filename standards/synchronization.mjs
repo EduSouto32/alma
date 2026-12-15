@@ -1,5 +1,5 @@
-// A sincronização inteira sobre um conjunto de locais: leva o padrão da soulAgents a todo agente e a toda conta do Claude.
-// Os locais entram por parâmetro (a máquina de verdade, ou uma pasta temporária nos testes).
+// The whole synchronization over a set of locations: takes the soul-agents standard to every agent and every Claude account.
+// The locations come in as parameters (the real machine, or a temporary folder in the tests).
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { withOwner, sufficientSource } from "./content.mjs";
 import { readOrNothing, syncCopies } from "./copies.mjs";
@@ -10,39 +10,39 @@ import { syncSkills } from "./skills.mjs";
 import { isWorktree } from "./worktree.mjs";
 
 /**
- * @returns {{ recusa: string | null, avisos: string[] }} por que não sincronizou, ou o que mudou (uma frase por item)
+ * @returns {{ recusa: string | null, avisos: string[] }} why it did not sync, or what changed (one sentence per item)
  */
-export function sincronizar(locais) {
-  if (isWorktree(locais.soulAgents)) {
-    return { recusa: `${locais.soulAgents} é um worktree; sincronize pela pasta principal da soulAgents.`, avisos: [] };
+export function sincronizar(locations) {
+  if (isWorktree(locations.soulAgents)) {
+    return { recusa: `${locations.soulAgents} is a worktree; sync from the soul-agents main folder.`, avisos: [] };
   }
-  const fonte = readFileSync(locais.fonte, "utf8");
-  if (!sufficientSource(fonte)) {
-    return { recusa: `${locais.fonte} está vazio ou curto demais; nada foi sincronizado. Confira o arquivo.`, avisos: [] };
+  const source = readFileSync(locations.fonte, "utf8");
+  if (!sufficientSource(source)) {
+    return { recusa: `${locations.fonte} is empty or too short; nothing was synced. Check the file.`, avisos: [] };
   }
 
-  const eu = garantirEu(locais);
-  const padrao = withOwner(fonte, readOrNothing(locais.eu));
+  const owner = ensureOwner(locations);
+  const standard = withOwner(source, readOrNothing(locations.eu));
   const avisos = [
-    ...(eu ? [eu] : []),
-    ...syncCopies(locais.destinos, padrao),
-    ...syncSkills(locais.skills),
+    ...(owner ? [owner] : []),
+    ...syncCopies(locations.destinos, standard),
+    ...syncSkills(locations.skills),
     ...syncProfiles({
-      foraDoOrca: locais.claudeForaDoOrca,
-      perfisDoOrca: locais.perfisDoOrca,
-      agentesGlobais: locais.agentesDoClaude,
-      script: locais.script,
-      pastaDeGanchos: locais.pastaDeGanchos,
-      importacao: importLineOf(locais.fonte, locais.casa),
+      foraDoOrca: locations.claudeForaDoOrca,
+      perfisDoOrca: locations.perfisDoOrca,
+      agentesGlobais: locations.agentesDoClaude,
+      script: locations.script,
+      pastaDeGanchos: locations.pastaDeGanchos,
+      importacao: importLineOf(locations.fonte, locations.casa),
     }),
-    ...syncMemory({ claudeFolders: claudeFolders(locais.claudeForaDoOrca, locais.perfisDoOrca), sharedMemory: locais.sharedMemory }),
+    ...syncMemory({ claudeFolders: claudeFolders(locations.claudeForaDoOrca, locations.perfisDoOrca), sharedMemory: locations.sharedMemory }),
   ];
   return { recusa: null, avisos };
 }
 
-/** Quem acabou de clonar ganha um EU.md a partir do modelo. Um EU.md que já existe é da pessoa: nunca é tocado. */
-function garantirEu({ eu, modeloDoEu }) {
+/** Whoever has just cloned gets an EU.md from the template. An EU.md that already exists belongs to the person: it is never touched. */
+function ensureOwner({ eu, modeloDoEu }) {
   if (existsSync(eu) || !existsSync(modeloDoEu)) return null;
   copyFileSync(modeloDoEu, eu);
-  return `criado ${eu} a partir do modelo: escreva nele quem você é e como trabalha`;
+  return `created ${eu} from the template: write in it who you are and how you work`;
 }

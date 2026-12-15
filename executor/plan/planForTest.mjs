@@ -1,17 +1,17 @@
-// Montadores de plano para os testes do validador.
+// Plan builders for the validator tests.
 
-export function partForTest(id, mudancas = {}) {
+export function partForTest(id, changes = {}) {
   return {
     id,
     papel: "regra",
-    tarefa: `Faça ${id}.`,
-    pronto: "Testes verdes.",
+    tarefa: `Do ${id}.`,
+    pronto: "Tests green.",
     arquivos: [`src/${id}/`],
     revisar: true,
-    ...mudancas,
+    ...changes,
   };
 }
 
-export function planForTest(partes = [partForTest("a")], mudancas = {}) {
-  return { formato: 1, objetivo: "Entregar algo.", check: "npm test", partes, ...mudancas };
+export function planForTest(partes = [partForTest("a")], changes = {}) {
+  return { formato: 1, objetivo: "Deliver something.", check: "npm test", partes, ...changes };
 }

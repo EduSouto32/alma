@@ -5,31 +5,31 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { writeFile } from "./writeFile.mjs";
 
-const raiz = mkdtempSync(join(tmpdir(), "soul-agents-gravar-"));
-after(() => rmSync(raiz, { recursive: true, force: true }));
+const root = mkdtempSync(join(tmpdir(), "soul-agents-gravar-"));
+after(() => rmSync(root, { recursive: true, force: true }));
 
-test("cria o arquivo que não existe, sem deixar temporário", () => {
-  const pasta = join(raiz, "novo");
-  mkdirSync(pasta);
-  writeFile(join(pasta, "a.md"), "conteúdo\n");
-  assert.equal(readFileSync(join(pasta, "a.md"), "utf8"), "conteúdo\n");
-  assert.deepEqual(readdirSync(pasta), ["a.md"]);
+test("creates the file that does not exist, leaving no temporary file", () => {
+  const folder = join(root, "novo");
+  mkdirSync(folder);
+  writeFile(join(folder, "a.md"), "conteúdo\n");
+  assert.equal(readFileSync(join(folder, "a.md"), "utf8"), "conteúdo\n");
+  assert.deepEqual(readdirSync(folder), ["a.md"]);
 });
 
-test("troca o arquivo que existe pelo conteúdo novo inteiro", () => {
-  const caminho = join(raiz, "settings.json");
-  writeFileSync(caminho, '{ "antigo": true }\n');
-  writeFile(caminho, '{ "novo": true }\n');
-  assert.equal(readFileSync(caminho, "utf8"), '{ "novo": true }\n');
+test("replaces the file that exists with the whole new content", () => {
+  const path = join(root, "settings.json");
+  writeFileSync(path, '{ "antigo": true }\n');
+  writeFile(path, '{ "novo": true }\n');
+  assert.equal(readFileSync(path, "utf8"), '{ "novo": true }\n');
 });
 
-test("na falha, o erro sobe e não sobra temporário", () => {
-  const pasta = join(raiz, "falha");
-  mkdirSync(join(pasta, "ocupado"), { recursive: true }); // uma pasta no lugar do arquivo: a troca falha
-  assert.throws(() => writeFile(join(pasta, "ocupado"), "x"));
-  assert.deepEqual(readdirSync(pasta), ["ocupado"]);
+test("on failure, the error rises and no temporary file is left", () => {
+  const folder = join(root, "falha");
+  mkdirSync(join(folder, "ocupado"), { recursive: true }); // a folder in the place of the file: the swap fails
+  assert.throws(() => writeFile(join(folder, "ocupado"), "x"));
+  assert.deepEqual(readdirSync(folder), ["ocupado"]);
 });
 
-test("numa pasta que não existe, o erro sobe sem criar nada", () => {
-  assert.throws(() => writeFile(join(raiz, "nao-existe", "a.md"), "x"), /ENOENT/);
+test("in a folder that does not exist, the error rises without creating anything", () => {
+  assert.throws(() => writeFile(join(root, "nao-existe", "a.md"), "x"), /ENOENT/);
 });

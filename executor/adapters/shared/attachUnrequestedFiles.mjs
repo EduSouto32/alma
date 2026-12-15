@@ -1,13 +1,13 @@
-// Em leitura o modo do CLI não impede escrita: se a execução falhou, o que mudou sem pedido vai no erro.
-// Se a leitura do status também falhar, isso vai na mensagem, sem esconder o erro original.
+// In read mode the CLI mode does not prevent writes: if the run failed, what changed without being asked goes in the error.
+// If reading the status also fails, that goes in the message, without hiding the original error.
 import { AdapterError } from "./adapterErrors.mjs";
 
-/** @param {unknown} erro @param {() => Promise<string[]>} mudou @returns {Promise<void>} */
-export async function attachUnrequestedFiles(erro, mudou) {
-  if (!(erro instanceof AdapterError)) return;
+/** @param {unknown} error @param {() => Promise<string[]>} changed @returns {Promise<void>} */
+export async function attachUnrequestedFiles(error, changed) {
+  if (!(error instanceof AdapterError)) return;
   try {
-    erro.unrequestedFiles = await mudou();
-  } catch (erroDoStatus) {
-    erro.message += `; e a leitura do status do git depois da execução também falhou: ${erroDoStatus.message}`;
+    error.unrequestedFiles = await changed();
+  } catch (statusError) {
+    error.message += `; and reading the git status after the run also failed: ${statusError.message}`;
   }
 }

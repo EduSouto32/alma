@@ -1,36 +1,36 @@
-// Interpreta o stdout do claude (--output-format json). Devolve o structured_output como veio: quem chama o valida
-// contra o esquema dele. Função pura.
+// Reads claude's stdout (--output-format json). Returns the structured_output as it came: whoever calls it validates it
+// against its schema. Pure function.
 import { AdapterTimeoutError, AdapterResponseError, AdapterOutputError } from "../shared/adapterErrors.mjs";
 import { ClaudeFailureError } from "./claudeErrors.mjs";
 
-function lerDocumento(stdout) {
+function readDocument(stdout) {
   try {
-    const documento = JSON.parse(stdout);
-    return documento !== null && typeof documento === "object" && !Array.isArray(documento) ? documento : null;
+    const document = JSON.parse(stdout);
+    return document !== null && typeof document === "object" && !Array.isArray(document) ? document : null;
   } catch {
     return null;
   }
 }
 
 /**
- * @param {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} saida
- * @param {{ registro: string, prazoEmMs: number }} contexto
+ * @param {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} output
+ * @param {{ registro: string, prazoEmMs: number }} context
  * @returns {{ structuredOutput: object, permissionDenials: object[], custoEmUsd: number | null }}
  */
-export function parseClaudeOutput(saida, { registro, prazoEmMs }) {
-  if (saida.prazoEsgotado) throw new AdapterTimeoutError("claude", prazoEmMs, registro);
-  const documento = lerDocumento(saida.stdout);
-  if (documento?.is_error === true) throw new ClaudeFailureError(String(documento.subtype ?? "sem subtype"), registro);
-  if (saida.codigo !== 0) throw new AdapterOutputError("claude", saida.codigo, registro);
-  if (documento === null) throw new AdapterResponseError("claude", "o stdout não é um objeto JSON", registro);
+export function parseClaudeOutput(output, { registro, prazoEmMs }) {
+  if (output.prazoEsgotado) throw new AdapterTimeoutError("claude", prazoEmMs, registro);
+  const document = readDocument(output.stdout);
+  if (document?.is_error === true) throw new ClaudeFailureError(String(document.subtype ?? "no subtype"), registro);
+  if (output.codigo !== 0) throw new AdapterOutputError("claude", output.codigo, registro);
+  if (document === null) throw new AdapterResponseError("claude", "stdout is not a JSON object", registro);
 
-  const resposta = documento.structured_output;
-  if (resposta === null || typeof resposta !== "object" || Array.isArray(resposta)) {
-    throw new AdapterResponseError("claude", "falta o structured_output", registro);
+  const response = document.structured_output;
+  if (response === null || typeof response !== "object" || Array.isArray(response)) {
+    throw new AdapterResponseError("claude", "structured_output is missing", registro);
   }
   return {
-    structuredOutput: resposta,
-    permissionDenials: Array.isArray(documento.permission_denials) ? documento.permission_denials : [],
-    custoEmUsd: typeof documento.total_cost_usd === "number" ? documento.total_cost_usd : null,
+    structuredOutput: response,
+    permissionDenials: Array.isArray(document.permission_denials) ? document.permission_denials : [],
+    custoEmUsd: typeof document.total_cost_usd === "number" ? document.total_cost_usd : null,
   };
 }

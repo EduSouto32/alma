@@ -1,17 +1,17 @@
-// Monta o modelo de leitura de uma sessão com nome, estado de atividade e agentes ordenados. Função pura.
+// Builds the read model of a session with its name, activity state and sorted agents. Pure function.
 import { sessionName } from "./sessionName.mjs";
 
-const JANELA_TRABALHANDO_MS = 120_000;
+const WORKING_WINDOW_MS = 120_000;
 
-function compararInicio(a, b) {
-  const inicioA = typeof a?.inicio === "number" ? a.inicio : Infinity;
-  const inicioB = typeof b?.inicio === "number" ? b.inicio : Infinity;
-  if (inicioA === inicioB) return 0;
-  return inicioA - inicioB;
+function compareStart(a, b) {
+  const startA = typeof a?.inicio === "number" ? a.inicio : Infinity;
+  const startB = typeof b?.inicio === "number" ? b.inicio : Infinity;
+  if (startA === startB) return 0;
+  return startA - startB;
 }
 
 /**
- * Monta o resumo de uma sessão do Claude com seus subagentes ordenados por início.
+ * Builds the summary of a Claude session with its subagents sorted by start time.
  *
  * @param {{
  *   id: string,
@@ -22,21 +22,21 @@ function compararInicio(a, b) {
  * }} entrada
  */
 export function buildSession({ id, cwd, titulo = "", ultimaAtividade, agentes = [], agora }) {
-  const agentesOrdenados = Array.isArray(agentes) ? [...agentes].sort(compararInicio) : [];
-  const conversaRecente =
+  const sortedAgents = Array.isArray(agentes) ? [...agentes].sort(compareStart) : [];
+  const recentConversation =
     typeof ultimaAtividade === "number" &&
     typeof agora === "number" &&
-    agora - ultimaAtividade < JANELA_TRABALHANDO_MS;
-  // Um agente em segundo plano roda enquanto a conversa principal fica parada.
-  const trabalhando = conversaRecente || agentesOrdenados.some((agente) => agente?.estado === "rodando");
+    agora - ultimaAtividade < WORKING_WINDOW_MS;
+  // A background agent keeps running while the main conversation is idle.
+  const working = recentConversation || sortedAgents.some((agent) => agent?.estado === "rodando");
 
   return {
     id,
     nome: sessionName(cwd),
     titulo,
     cwd: cwd ?? null,
-    estado: trabalhando ? "trabalhando" : "parada",
+    estado: working ? "trabalhando" : "parada",
     ultimaAtividade,
-    agentes: agentesOrdenados,
+    agentes: sortedAgents,
   };
 }

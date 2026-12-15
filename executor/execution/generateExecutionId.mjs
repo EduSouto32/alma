@@ -1,45 +1,45 @@
-// Gera o id de uma execução no formato AAAAMMDD-HHMMSS-xxxx (UTC), recebendo data e fonte de aleatório por parâmetro.
+// Generates the id of an execution in the format YYYYMMDD-HHMMSS-xxxx (UTC), receiving the date and the randomness source as parameters.
 
 import { randomInt } from "node:crypto";
 import { ExecutionError } from "./executionError.mjs";
 
-const ALFABETO = "0123456789abcdefghijklmnopqrstuvwxyz";
-const TAMANHO_DO_SUFIXO = 4;
+const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
+const SUFFIX_LENGTH = 4;
 
-/** @param {number} valor  @param {number} digitos */
-function preencher(valor, digitos) {
-  return String(valor).padStart(digitos, "0");
+/** @param {number} value  @param {number} digits */
+function pad(value, digits) {
+  return String(value).padStart(digits, "0");
 }
 
 /**
- * Monta o id no formato `AAAAMMDD-HHMMSS-xxxx` (em UTC, casando com `^[a-z0-9]+(-[a-z0-9]+)*$`).
- * @param {Date} data instante da execução (sem relógio global)
- * @param {(limite: number) => number} [aleatorio] devolve inteiro em `[0, limite)` (padrão: `crypto.randomInt`)
+ * Builds the id in the format `YYYYMMDD-HHMMSS-xxxx` (in UTC, matching `^[a-z0-9]+(-[a-z0-9]+)*$`).
+ * @param {Date} date instant of the execution (no global clock)
+ * @param {(limit: number) => number} [random] returns an integer in `[0, limit)` (default: `crypto.randomInt`)
  * @returns {string}
  */
-export function generateExecutionId(data, aleatorio = randomInt) {
-  if (!(data instanceof Date) || Number.isNaN(data.getTime())) {
-    throw new ExecutionError(`data inválida para gerar id da execução: ${JSON.stringify(data)}`);
+export function generateExecutionId(date, random = randomInt) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    throw new ExecutionError(`invalid date to generate the execution id: ${JSON.stringify(date)}`);
   }
-  const ano = data.getUTCFullYear();
-  if (ano < 0 || ano > 9999) {
-    throw new ExecutionError(`ano fora do intervalo 0000..9999 para gerar id da execução: ${ano}`);
+  const year = date.getUTCFullYear();
+  if (year < 0 || year > 9999) {
+    throw new ExecutionError(`year outside the range 0000..9999 to generate the execution id: ${year}`);
   }
-  if (typeof aleatorio !== "function") {
-    throw new ExecutionError("aleatorio inválido: informe uma função que devolve inteiro em [0, limite)");
+  if (typeof random !== "function") {
+    throw new ExecutionError("invalid random source: provide a function that returns an integer in [0, limit)");
   }
 
-  const dia = `${preencher(ano, 4)}${preencher(data.getUTCMonth() + 1, 2)}${preencher(data.getUTCDate(), 2)}`;
-  const hora = `${preencher(data.getUTCHours(), 2)}${preencher(data.getUTCMinutes(), 2)}${preencher(data.getUTCSeconds(), 2)}`;
+  const day = `${pad(year, 4)}${pad(date.getUTCMonth() + 1, 2)}${pad(date.getUTCDate(), 2)}`;
+  const time = `${pad(date.getUTCHours(), 2)}${pad(date.getUTCMinutes(), 2)}${pad(date.getUTCSeconds(), 2)}`;
 
-  let sufixo = "";
-  for (let i = 0; i < TAMANHO_DO_SUFIXO; i++) {
-    const indice = aleatorio(ALFABETO.length);
-    if (!Number.isInteger(indice) || indice < 0 || indice >= ALFABETO.length) {
-      throw new ExecutionError(`fonte de aleatório devolveu índice fora de 0..${ALFABETO.length - 1}: ${JSON.stringify(indice)}`);
+  let suffix = "";
+  for (let i = 0; i < SUFFIX_LENGTH; i++) {
+    const index = random(ALPHABET.length);
+    if (!Number.isInteger(index) || index < 0 || index >= ALPHABET.length) {
+      throw new ExecutionError(`random source returned an index outside 0..${ALPHABET.length - 1}: ${JSON.stringify(index)}`);
     }
-    sufixo += ALFABETO[indice];
+    suffix += ALPHABET[index];
   }
 
-  return `${dia}-${hora}-${sufixo}`;
+  return `${day}-${time}-${suffix}`;
 }

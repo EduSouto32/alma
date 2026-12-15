@@ -9,7 +9,7 @@ import { readPartDiff } from "./readPartDiff.mjs";
 let repo;
 after(() => repo?.limpar());
 
-test("o diff não executa textconv nem ext-diff configurados no repositório e é gravado no arquivo", async () => {
+test("the diff does not run the textconv or ext-diff configured in the repository, and is written to the file", async () => {
   repo = await createRepositoryForTest();
   const git = (...args) => runGit(args, { cwd: repo.raiz });
   await writeFile(path.join(repo.raiz, "falha.mjs"), "process.exit(1);\n");

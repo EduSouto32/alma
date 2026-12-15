@@ -1,51 +1,51 @@
 ---
 name: backend-use-case
-description: Cria ou altera um caso de uso de backend (endpoint, comando, consulta, job) no padrão de camadas e CQRS. Use ao adicionar uma operação nova de escrita ou de leitura num backend, ou ao tirar regra de um controller e levar para o lugar certo.
+description: Creates or changes a backend use case (endpoint, command, query, job) following the layers and CQRS standard. Use when adding a new write or read operation to a backend, or when moving a rule out of a controller into its proper place.
 ---
 
-# Caso de uso de backend
+# Backend use case
 
-As regras estão no `CLAUDE.md` global, em "Backend: camadas e CQRS". Esta skill é o roteiro para aplicá-las sem esquecer nada.
+The rules are in the global `CLAUDE.md`, under "Backend: layers and CQRS". This skill is the checklist for applying them without missing anything.
 
-## 1. Antes de escrever
+## 1. Before writing
 
-- Ache o caso de uso mais recente da mesma área (`git log --format=%ad --date=short -- <pasta>`) e use-o como molde: namespace, sufixos, registro do handler, ligação do validator, transação, auditoria. Onde o projeto diverge desta skill, vale o projeto.
-- Escrita é Command, leitura é Query. Uma operação que escreve e devolve uma listagem são dois casos de uso.
-- Descreva o caso de uso numa frase. Se a frase precisar de "e", são dois.
+- Find the most recent use case in the same area (`git log --format=%ad --date=short -- <folder>`) and use it as the model: namespace, suffixes, handler registration, validator wiring, transaction, audit. Where the project diverges from this skill, the project wins.
+- Writes are Commands, reads are Queries. An operation that writes and returns a listing is two use cases.
+- Describe the use case in one sentence. If the sentence needs "and", it is two.
 
-## 2. Onde fica cada arquivo
+## 2. Where each file goes
 
 ```
-<Area>/Commands/<VerboCoisa>/   <VerboCoisa>Command, <VerboCoisa>Handler, <VerboCoisa>Validator
-<Area>/Queries/<VerboCoisa>/    <VerboCoisa>Query, <VerboCoisa>Handler, <VerboCoisa>Validator, o modelo de leitura
+<Area>/Commands/<VerbThing>/   <VerbThing>Command, <VerbThing>Handler, <VerbThing>Validator
+<Area>/Queries/<VerbThing>/    <VerbThing>Query, <VerbThing>Handler, <VerbThing>Validator, the read model
 ```
 
-Uma peça que só este caso de uso usa (um passo grande, um cálculo) fica na mesma pasta, um arquivo por peça. Ela sobe para o domínio quando um segundo caso de uso precisar dela, não antes. O endpoint vai no controller da área. Os testes espelham a pasta.
+A piece only this use case uses (a large step, a calculation) stays in the same folder, one file per piece. It moves up to the domain when a second use case needs it, not before. The endpoint goes in the area's controller. Tests mirror the folder.
 
-## 3. O papel de cada camada
+## 3. Each layer's role
 
-- **Endpoint:** recebe, manda para o handler, devolve. Traduz erro de negócio em status HTTP. Nenhuma regra.
-- **Validator:** formato da entrada (obrigatório, tamanho, faixa, formato). Banco só para unicidade, e só se o projeto já faz assim.
-- **Handler:** carrega, confere se o usuário pode agir sobre *este* recurso (dono, time, tenant), chama o domínio, grava, audita. Cálculo não fica no handler.
-- **Entidade:** guarda as invariantes. Mudanças por método com nome do negócio, não por setter público.
-- **Repositório ou consulta:** a Query projeta só os campos que a tela usa, com limite ou paginação, sem N+1 e sem carregar a entidade de escrita. Confira se existe índice para o filtro e a ordenação.
-- **Retorno:** Command devolve o id ou o resultado mínimo. Nenhum DTO leva hash, segredo ou chave.
-- Relógio e serviços externos entram por injeção (`TimeProvider`, interface), para a regra ser testável.
+- **Endpoint:** receives, passes to the handler, returns. Maps business errors to HTTP status codes. No rules.
+- **Validator:** input format (required, size, range, format). Database checks only for uniqueness, and only if the project already does that.
+- **Handler:** loads, checks whether the user may act on *this* resource (owner, team, tenant), calls the domain, saves, audits. Calculation does not live in the handler.
+- **Entity:** guards the invariants. State changes go through methods named after the business action, not public setters.
+- **Repository or query:** the Query projects only the fields the screen uses, with a limit or pagination, without N+1, and without loading the write entity. Check that an index exists for the filter and the sort.
+- **Return:** a Command returns the id or the minimum result. No DTO carries a hash, secret or key.
+- Clock and external services come in through injection (`TimeProvider`, an interface), so the rule is testable.
 
-## 4. Erros
+## 4. Errors
 
-Erro esperado de negócio usa o tipo que o projeto já tem para isso. Erro inesperado sobe com contexto. Nenhum `catch` genérico que engole a exceção, nenhum retry que esconde a causa.
+An expected business error uses the type the project already has for it. An unexpected error bubbles up with context. No generic `catch` that swallows the exception, no retry that hides the cause.
 
-## 5. Testes mínimos
+## 5. Minimum tests
 
-- **Handler:** caminho feliz; permissão negada (outro usuário ou outro tenant); recurso que não existe; cada regra de negócio violada.
-- **Validator:** cada regra no limite exato (vazio, o máximo, o máximo + 1).
-- **Entidade:** cada invariante recusa o estado inválido.
-- **Query:** devolve só o que pertence a quem pediu; não devolve campo sensível.
-- **Endpoint**, se o projeto tem teste de integração: um sucesso e um erro, com o status certo.
+- **Handler:** the happy path; permission denied (another user or another tenant); a resource that does not exist; each business rule violated.
+- **Validator:** each rule at its exact limit (empty, the maximum, the maximum + 1).
+- **Entity:** each invariant rejects the invalid state.
+- **Query:** returns only what belongs to the requester; does not return sensitive fields.
+- **Endpoint**, if the project has integration tests: one success and one error, with the right status.
 
-## 6. Pronto quando
+## 6. Done when
 
-- O build e os testes do projeto rodaram agora, do jeito que a CI roda, e a saída foi lida.
-- A migration, se houve, foi aplicada e revertida num banco de teste.
-- A árvore de arquivos criada passa na revisão: uma responsabilidade por arquivo, camada certa, nomes no idioma do domínio.
+- The project's build and tests ran now, the way CI runs them, and the output was read.
+- The migration, if there is one, was applied and reverted on a test database.
+- The file tree you created passes review: one responsibility per file, right layer, names in the domain's language.

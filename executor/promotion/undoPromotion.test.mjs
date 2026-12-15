@@ -9,9 +9,9 @@ import { undoPromotion } from "./undoPromotion.mjs";
 let repo;
 before(async () => { repo = await createRepositoryForTest(); });
 after(() => repo.limpar());
-const git = (...argumentos) => runGit(argumentos, { cwd: repo.raiz });
+const git = (...args) => runGit(args, { cwd: repo.raiz });
 
-test("com o HEAD no lugar, guarda o estado num stash e volta ao HEAD", async () => {
+test("with HEAD in place, saves the state in a stash and goes back to HEAD", async () => {
   const head = (await git("rev-parse", "HEAD")).trim();
   await writeFile(path.join(repo.raiz, "novo.txt"), "x\n");
   await git("add", "novo.txt");
@@ -22,21 +22,21 @@ test("com o HEAD no lugar, guarda o estado num stash e volta ao HEAD", async () 
   assert.equal((await git("rev-parse", "HEAD")).trim(), head);
 });
 
-test("sem nada a guardar, não cria stash e ainda assim volta ao HEAD", async () => {
+test("with nothing to save, creates no stash and still goes back to HEAD", async () => {
   const head = (await git("rev-parse", "HEAD")).trim();
   const { desfeito, stash } = await undoPromotion({ raizDoRepo: repo.raiz, headConferido: head, mensagemDoStash: "teste" });
   assert.deepEqual({ desfeito, stash }, { desfeito: true, stash: null });
 });
 
-test("se o HEAD mudou, não desfaz nada e avisa", async () => {
-  const antes = (await git("rev-parse", "HEAD")).trim();
+test("if HEAD moved, undoes nothing and warns", async () => {
+  const previous = (await git("rev-parse", "HEAD")).trim();
   await writeFile(path.join(repo.raiz, "b.txt"), "b\n");
   await git("add", "b.txt");
-  await git("commit", "-q", "-m", "mudou");
+  await git("commit", "-q", "-m", "changed");
   await writeFile(path.join(repo.raiz, "solto.txt"), "meu\n");
   await git("add", "solto.txt");
-  const { desfeito, nota } = await undoPromotion({ raizDoRepo: repo.raiz, headConferido: antes, mensagemDoStash: "teste" });
+  const { desfeito, nota } = await undoPromotion({ raizDoRepo: repo.raiz, headConferido: previous, mensagemDoStash: "teste" });
   assert.equal(desfeito, false);
-  assert.match(nota, /o HEAD mudou de/);
-  assert.match(await git("status", "--porcelain"), /A  solto\.txt/, "o trabalho do dono segue lá");
+  assert.match(nota, /HEAD moved from/);
+  assert.match(await git("status", "--porcelain"), /A  solto\.txt/, "the owner's work is still there");
 });

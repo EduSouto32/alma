@@ -1,36 +1,36 @@
-// Resume o estado e a atividade de um subagente a partir do meta.json e da transcrição .jsonl. Função pura.
+// Summarizes a subagent's state and activity from meta.json and its .jsonl transcript. Pure function.
 import { toolAction } from "./toolAction.mjs";
 
-const LIMITE_INTERROMPIDO_MS = 15 * 60 * 1000;
-const LIMITE_TEXTO = 4000;
-const ULTIMAS_ACOES = 3;
+const LIMIT_INTERRUPTED_MS = 15 * 60 * 1000;
+const LIMIT_TEXT = 4000;
+const LAST_ACTIONS = 3;
 
 /** @returns {number | null} */
-function timestampEmMs(valor) {
-  if (typeof valor === "number" && Number.isFinite(valor)) return valor;
-  if (typeof valor !== "string" || !valor) return null;
-  const ms = Date.parse(valor);
+function timestampInMs(value) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value !== "string" || !value) return null;
+  const ms = Date.parse(value);
   return Number.isFinite(ms) ? ms : null;
 }
 
 /** @returns {string | null} */
-function textoDaMensagemUser(conteudo) {
-  if (typeof conteudo === "string") return conteudo;
-  if (!Array.isArray(conteudo)) return null;
+function textOfUserMessage(content) {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return null;
 
-  const textos = conteudo
-    .filter((bloco) => bloco && bloco.type === "text" && typeof bloco.text === "string")
-    .map((bloco) => bloco.text);
+  const texts = content
+    .filter((block) => block && block.type === "text" && typeof block.text === "string")
+    .map((block) => block.text);
 
-  return textos.length > 0 ? textos.join("\n") : null;
+  return texts.length > 0 ? texts.join("\n") : null;
 }
 
-function determinarEstado({ finalizado, ultimoTimestamp, textoFinal, agora }) {
+function determineState({ finalizado, ultimoTimestamp, textoFinal, agora }) {
   if (!finalizado) {
     if (
       typeof ultimoTimestamp === "number" &&
       typeof agora === "number" &&
-      agora - ultimoTimestamp > LIMITE_INTERROMPIDO_MS
+      agora - ultimoTimestamp > LIMIT_INTERRUPTED_MS
     ) {
       return "interrompido";
     }
@@ -43,93 +43,93 @@ function determinarEstado({ finalizado, ultimoTimestamp, textoFinal, agora }) {
 }
 
 /**
- * Monta o resumo estruturado de um subagente a partir dos metadados e das linhas do `.jsonl`.
+ * Builds the structured summary of a subagent from its metadata and the lines of the `.jsonl` file.
  *
  * @param {{ meta: Record<string, any>, linhas?: string | null, agora: number }} entrada
  */
 export function agentSummary({ meta, linhas, agora }) {
-  const dadosMeta = meta && typeof meta === "object" ? meta : {};
-  const finalizado = Boolean(dadosMeta.finished);
+  const metaData = meta && typeof meta === "object" ? meta : {};
+  const finalizado = Boolean(metaData.finished);
 
   let inicio = null;
   let ultimoTimestamp = null;
   let ferramentas = 0;
-  let tarefaEncontrada = null;
-  let ultimoTextoAssistant = "";
-  const acoes = [];
+  let foundTask = null;
+  let lastAssistantText = "";
+  const actions = [];
 
   if (typeof linhas === "string" && linhas.length > 0) {
-    for (const linhaBruta of linhas.split(/\r?\n/)) {
-      const linha = linhaBruta.trim();
-      if (!linha) continue;
+    for (const rawLine of linhas.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
 
-      let evento;
+      let event;
       try {
-        evento = JSON.parse(linha);
+        event = JSON.parse(line);
       } catch {
-        // Linha JSON truncada ou malformada é ignorada conforme o contrato.
+        // A truncated or malformed JSON line is ignored, per the contract.
         continue;
       }
 
-      if (!evento || typeof evento !== "object") continue;
+      if (!event || typeof event !== "object") continue;
 
-      const instante = timestampEmMs(evento.timestamp);
-      if (instante !== null) {
-        if (inicio === null) inicio = instante;
-        ultimoTimestamp = instante;
+      const instant = timestampInMs(event.timestamp);
+      if (instant !== null) {
+        if (inicio === null) inicio = instant;
+        ultimoTimestamp = instant;
       }
 
-      if (evento.type === "user" && tarefaEncontrada === null) {
-        const textoUser = textoDaMensagemUser(evento.message?.content);
-        if (textoUser !== null) tarefaEncontrada = textoUser;
-      } else if (evento.type === "assistant") {
-        const conteudo = evento.message?.content;
-        if (Array.isArray(conteudo)) {
-          const textosDoTurno = [];
-          for (const bloco of conteudo) {
-            if (!bloco || typeof bloco !== "object") continue;
-            if (bloco.type === "tool_use") {
+      if (event.type === "user" && foundTask === null) {
+        const userText = textOfUserMessage(event.message?.content);
+        if (userText !== null) foundTask = userText;
+      } else if (event.type === "assistant") {
+        const content = event.message?.content;
+        if (Array.isArray(content)) {
+          const turnTexts = [];
+          for (const block of content) {
+            if (!block || typeof block !== "object") continue;
+            if (block.type === "tool_use") {
               ferramentas += 1;
-              const acao = toolAction(bloco);
-              if (acao) acoes.push(acao);
-            } else if (bloco.type === "text" && typeof bloco.text === "string" && bloco.text.trim()) {
-              textosDoTurno.push(bloco.text);
+              const action = toolAction(block);
+              if (action) actions.push(action);
+            } else if (block.type === "text" && typeof block.text === "string" && block.text.trim()) {
+              turnTexts.push(block.text);
             }
           }
-          if (textosDoTurno.length > 0) {
-            ultimoTextoAssistant = textosDoTurno.join("\n");
+          if (turnTexts.length > 0) {
+            lastAssistantText = turnTexts.join("\n");
           }
-        } else if (typeof conteudo === "string" && conteudo.trim()) {
-          ultimoTextoAssistant = conteudo;
+        } else if (typeof content === "string" && content.trim()) {
+          lastAssistantText = content;
         }
       }
     }
   }
 
-  const tipo = dadosMeta.agentType ?? null;
+  const tipo = metaData.agentType ?? null;
   const fim = finalizado ? ultimoTimestamp : null;
-  const tarefa = (tarefaEncontrada ?? "").slice(0, LIMITE_TEXTO);
-  const retorno = ultimoTextoAssistant.slice(0, LIMITE_TEXTO);
-  const estado = determinarEstado({
+  const tarefa = (foundTask ?? "").slice(0, LIMIT_TEXT);
+  const retorno = lastAssistantText.slice(0, LIMIT_TEXT);
+  const estado = determineState({
     finalizado,
     ultimoTimestamp,
-    textoFinal: ultimoTextoAssistant,
+    textoFinal: lastAssistantText,
     agora,
   });
 
   return {
-    id: dadosMeta.toolUseId ?? null,
+    id: metaData.toolUseId ?? null,
     tipo,
     ia: tipo === "gemini" ? "gemini" : "claude",
-    descricao: dadosMeta.description ?? "",
-    modelo: dadosMeta.model ?? null,
-    profundidade: dadosMeta.spawnDepth ?? 1,
+    descricao: metaData.description ?? "",
+    modelo: metaData.model ?? null,
+    profundidade: metaData.spawnDepth ?? 1,
     inicio,
     fim,
     estado,
     ferramentas,
     tarefa,
     retorno,
-    acoes: acoes.slice(-ULTIMAS_ACOES),
+    acoes: actions.slice(-LAST_ACTIONS),
   };
 }

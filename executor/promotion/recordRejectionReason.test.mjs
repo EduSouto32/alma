@@ -2,26 +2,26 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { recordRejectionReason } from "./recordRejectionReason.mjs";
 
-const registro = (mudancas = {}) => ({ id: "e1", situacao: "concluida", integracao: { branch: "soul-agents/e1/_integracao", sha: "abc" }, ...mudancas });
+const record = (changes = {}) => ({ id: "e1", situacao: "concluida", integracao: { branch: "soul-agents/e1/_integracao", sha: "abc" }, ...changes });
 
-test("aceita execução concluída com a integração onde o registro disse", () => {
-  assert.equal(recordRejectionReason(registro(), "abc"), null);
+test("accepts a finished execution with the integration where the record said", () => {
+  assert.equal(recordRejectionReason(record(), "abc"), null);
 });
 
-test("recusa quando a situação não é concluída, inclusive sem situação", () => {
-  assert.match(recordRejectionReason(registro({ situacao: "parou-pela-cota" }), "abc"), /parou-pela-cota/);
-  assert.match(recordRejectionReason(registro({ situacao: undefined }), "abc"), /sem situação/);
+test("refuses when the status is not finished, including with no status", () => {
+  assert.match(recordRejectionReason(record({ situacao: "parou-pela-cota" }), "abc"), /parou-pela-cota/);
+  assert.match(recordRejectionReason(record({ situacao: undefined }), "abc"), /no status/);
 });
 
-test("recusa quando a ponta da integração não é a do registro", () => {
-  assert.match(recordRejectionReason(registro(), "def"), /registro diz abc, a branch está em def/);
+test("refuses when the integration's tip is not the record's", () => {
+  assert.match(recordRejectionReason(record(), "def"), /the record says abc, the branch is at def/);
 });
 
-test("recusa execução já promovida, mesmo concluída", () => {
-  assert.match(recordRejectionReason(registro({ promocao: { branch: "main", sha: "123" } }), "abc"), /já foi promovida para main \(commit 123\)/);
+test("refuses an execution already promoted, even if finished", () => {
+  assert.match(recordRejectionReason(record({ promocao: { branch: "main", sha: "123" } }), "abc"), /was already promoted to main \(commit 123\)/);
 });
 
-test("recusa registro sem integração ou sem sha", () => {
-  assert.match(recordRejectionReason(registro({ integracao: undefined }), "abc"), /não tem a integração/);
-  assert.match(recordRejectionReason(registro({ integracao: { branch: "x", sha: null } }), "abc"), /não tem a integração/);
+test("refuses a record without an integration or without a sha", () => {
+  assert.match(recordRejectionReason(record({ integracao: undefined }), "abc"), /has no integration/);
+  assert.match(recordRejectionReason(record({ integracao: { branch: "x", sha: null } }), "abc"), /has no integration/);
 });

@@ -1,32 +1,32 @@
-// Decide se o trabalho deve continuar normal ou trocar de IA conforme a pior janela de cada uma. Função pura.
+// Decides whether the work continues normally or switches AI, according to the worst window of each one. Pure function.
 
-/** Maior uso entre as janelas conhecidas, ou null. @returns {number | null} */
-export function worstWindow(cota) {
-  if (!cota || typeof cota !== "object") return null;
-  const valores = [cota.sessao, cota.semana].filter((v) => typeof v === "number" && Number.isFinite(v));
-  return valores.length > 0 ? Math.max(...valores) : null;
+/** Highest usage among the known windows, or null. @returns {number | null} */
+export function worstWindow(quota) {
+  if (!quota || typeof quota !== "object") return null;
+  const values = [quota.sessao, quota.semana].filter((v) => typeof v === "number" && Number.isFinite(v));
+  return values.length > 0 ? Math.max(...values) : null;
 }
 
 /**
- * Avalia Claude e Gemini contra o limite percentual (padrão: 80%).
- * Cota desconhecida (null) não conta como no limite.
+ * Evaluates Claude and Gemini against the percentage limit (default: 80%).
+ * Unknown quota (null) does not count as at the limit.
  *
  * @param {{
  *   claude: { sessao: number | null, semana: number | null } | null | undefined,
  *   gemini: { sessao: number | null, semana: number | null } | null | undefined,
  *   limite?: number
- * }} entrada
+ * }} input
  * @returns {"normal" | "gemini-no-limite" | "claude-no-limite" | "os-dois-no-limite"}
  */
 export function decideByQuota({ claude, gemini, limite = 80 }) {
-  const piorClaude = worstWindow(claude);
-  const piorGemini = worstWindow(gemini);
+  const worstClaude = worstWindow(claude);
+  const worstGemini = worstWindow(gemini);
 
-  const claudeNoLimite = piorClaude !== null && piorClaude >= limite;
-  const geminiNoLimite = piorGemini !== null && piorGemini >= limite;
+  const claudeAtLimit = worstClaude !== null && worstClaude >= limite;
+  const geminiAtLimit = worstGemini !== null && worstGemini >= limite;
 
-  if (claudeNoLimite && geminiNoLimite) return "os-dois-no-limite";
-  if (claudeNoLimite) return "claude-no-limite";
-  if (geminiNoLimite) return "gemini-no-limite";
+  if (claudeAtLimit && geminiAtLimit) return "os-dois-no-limite";
+  if (claudeAtLimit) return "claude-no-limite";
+  if (geminiAtLimit) return "gemini-no-limite";
   return "normal";
 }

@@ -1,4 +1,4 @@
-// Grava num arquivo o diff entre dois commits da parte (sem cor, sem ext-diff e sem textconv) e o devolve. O arquivo é o log do passo.
+// Writes to a file the diff between two commits of the part (no color, no ext-diff and no textconv) and returns it. The file is the step's log.
 import { writeFile } from "node:fs/promises";
 import { runGit, LONG_TIMEOUT_MS } from "../worktrees/runGit.mjs";
 

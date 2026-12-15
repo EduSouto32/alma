@@ -11,52 +11,52 @@ import { PromotionRejection } from "./promotionRejection.mjs";
 let repo;
 before(async () => { repo = await createRepositoryForTest(); });
 after(() => repo.limpar());
-const git = (...argumentos) => runGit(argumentos, { cwd: repo.raiz });
+const git = (...args) => runGit(args, { cwd: repo.raiz });
 
-async function arvoreComArquivo(nome) {
+async function treeWithFile(name) {
   const head = (await git("rev-parse", "HEAD")).trim();
   await git("checkout", "-q", "--detach");
-  await writeFile(path.join(repo.raiz, nome), "x\n");
-  await git("add", nome);
-  await git("commit", "-q", "-m", nome);
-  const arvore = (await git("rev-parse", "HEAD^{tree}")).trim();
+  await writeFile(path.join(repo.raiz, name), "x\n");
+  await git("add", name);
+  await git("commit", "-q", "-m", name);
+  const tree = (await git("rev-parse", "HEAD^{tree}")).trim();
   await git("checkout", "-q", "main");
-  return { head, arvore };
+  return { head, arvore: tree };
 }
 
-test("recusa sem tocar em nada quando o HEAD já não é o conferido", async () => {
-  const { arvore } = await arvoreComArquivo("um.txt");
-  const antes = (await git("rev-parse", "HEAD")).trim();
+test("refuses without touching anything when HEAD is no longer the checked one", async () => {
+  const { arvore } = await treeWithFile("um.txt");
+  const previous = (await git("rev-parse", "HEAD")).trim();
   await assert.rejects(
     commitInOwnerTree({
       raizDoRepo: repo.raiz, branch: "main", headConferido: "0".repeat(40), arvore, arquivoDaMensagem: path.join(repo.raiz, "..", "m.txt"), log: path.join(repo.raiz, "..", "c.log"), execucao: "e",
     }),
-    (erro) => erro instanceof PromotionRejection && /mudou de/.test(erro.message),
+    (error) => error instanceof PromotionRejection && /changed from/.test(error.message),
   );
-  assert.equal((await git("rev-parse", "HEAD")).trim(), antes);
+  assert.equal((await git("rev-parse", "HEAD")).trim(), previous);
   assert.equal(await git("status", "--porcelain"), "");
 });
 
-test("falha do git commit desfaz mesmo sem hook (git que não nasceu vira falha explícita)", async () => {
-  const { head, arvore } = await arvoreComArquivo("dois.txt");
-  const runOwnerGit = async () => { throw new Error("sem git"); };
-  const erro = await commitInOwnerTree({
+test("a failed git commit is undone even without a hook (git that never started becomes an explicit failure)", async () => {
+  const { head, arvore } = await treeWithFile("dois.txt");
+  const runOwnerGit = async () => { throw new Error("no git"); };
+  const error = await commitInOwnerTree({
     raizDoRepo: repo.raiz, branch: "main", headConferido: head, arvore, arquivoDaMensagem: "m", log: "c", execucao: "e", runOwnerGit,
   }).then(() => null, (e) => e);
-  assert.ok(erro instanceof PromotionFailure);
-  assert.match(erro.message, /não pôde rodar: sem git; a árvore voltou para/);
-  assert.match(erro.stash, /^[0-9a-f]{40}$/);
+  assert.ok(error instanceof PromotionFailure);
+  assert.match(error.message, /could not run: no git; the tree went back to/);
+  assert.match(error.stash, /^[0-9a-f]{40}$/);
   assert.equal(await git("status", "--porcelain"), "");
   assert.equal((await git("rev-parse", "HEAD")).trim(), head);
 });
 
-test("passado o prazo, o commit é encerrado e desfeito", async () => {
-  const { head, arvore } = await arvoreComArquivo("tres.txt");
+test("past the deadline, the commit is stopped and undone", async () => {
+  const { head, arvore } = await treeWithFile("tres.txt");
   const runOwnerGit = async () => ({ codigo: null, prazoEsgotado: true });
-  const erro = await commitInOwnerTree({
+  const error = await commitInOwnerTree({
     raizDoRepo: repo.raiz, branch: "main", headConferido: head, arvore, arquivoDaMensagem: "m", log: "c", execucao: "e", runOwnerGit,
   }).then(() => null, (e) => e);
-  assert.ok(erro instanceof PromotionFailure);
-  assert.match(erro.message, /passou do prazo/);
+  assert.ok(error instanceof PromotionFailure);
+  assert.match(error.message, /went past the deadline/);
   assert.equal(await git("status", "--porcelain"), "");
 });

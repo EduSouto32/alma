@@ -5,22 +5,22 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { slugCwd } from "./slugCwd.mjs";
 
-const raiz = mkdtempSync(join(tmpdir(), "soul-agents-cwd-"));
-after(() => rmSync(raiz, { recursive: true, force: true }));
+const root = mkdtempSync(join(tmpdir(), "soul-agents-cwd-"));
+after(() => rmSync(root, { recursive: true, force: true }));
 
-function slugCom(nome, transcricoes) {
-  const pasta = join(raiz, nome);
-  mkdirSync(pasta);
-  for (const [arquivo, linhas] of Object.entries(transcricoes)) writeFileSync(join(pasta, arquivo), linhas.join("\n") + "\n");
-  return pasta;
+function slugWith(name, transcripts) {
+  const folder = join(root, name);
+  mkdirSync(folder);
+  for (const [file, lines] of Object.entries(transcripts)) writeFileSync(join(folder, file), lines.join("\n") + "\n");
+  return folder;
 }
 
-test("acha o cwd depois de linhas que não o trazem ou que não são JSON", () => {
-  const pasta = slugCom("a", { "s.jsonl": ['{"type":"summary"}', "lixo", '{"cwd":"/projetos/x"}'] });
-  assert.equal(slugCwd(pasta), "/projetos/x");
+test("finds the cwd after lines that do not carry it or that are not JSON", () => {
+  const folder = slugWith("a", { "s.jsonl": ['{"type":"summary"}', "lixo", '{"cwd":"/projetos/x"}'] });
+  assert.equal(slugCwd(folder), "/projetos/x");
 });
 
-test("slug sem transcrição ou sem cwd: null", () => {
-  assert.equal(slugCwd(slugCom("b", {})), null);
-  assert.equal(slugCwd(slugCom("c", { "s.jsonl": ['{"type":"summary"}'] })), null);
+test("a slug without a transcript or without a cwd: null", () => {
+  assert.equal(slugCwd(slugWith("b", {})), null);
+  assert.equal(slugCwd(slugWith("c", { "s.jsonl": ['{"type":"summary"}'] })), null);
 });

@@ -1,30 +1,30 @@
-// Adaptador puro: o agente neutro vira o arquivo de agente do Claude Code (frontmatter name/description/tools/model).
+// Pure adapter: the neutral agent becomes the Claude Code agent file (frontmatter name/description/tools/model).
 
-const FERRAMENTAS = Object.freeze({
+const TOOLS = Object.freeze({
   ler: ["Read"],
   buscar: ["Grep", "Glob"],
   editar: ["Edit", "Write"],
   terminal: ["Bash"],
 });
-const MODELOS = Object.freeze({ leve: "haiku", medio: "sonnet" });
+const MODELS = Object.freeze({ leve: "haiku", medio: "sonnet" });
 
-/** @param {import("./validateAgent.mjs").Agente} agente @returns {string[]} as ferramentas do Claude, na ordem da fonte */
-export function claudeTools(agente) {
-  return agente.ferramentas.flatMap((capacidade) => FERRAMENTAS[capacidade]);
+/** @param {import("./validateAgent.mjs").Agente} agent @returns {string[]} the Claude tools, in the order of the source */
+export function claudeTools(agent) {
+  return agent.ferramentas.flatMap((capability) => TOOLS[capability]);
 }
 
-/** @param {import("./validateAgent.mjs").Agente} agente @returns {string} */
-export function claudeModel(agente) {
-  return MODELOS[agente.porte];
+/** @param {import("./validateAgent.mjs").Agente} agent @returns {string} */
+export function claudeModel(agent) {
+  return MODELS[agent.porte];
 }
 
 /**
- * A ordem das ferramentas segue a da fonte; cada capacidade se expande no lugar dela.
- * @param {import("./validateAgent.mjs").Agente} agente
+ * The order of the tools follows the source; each capability expands in its place.
+ * @param {import("./validateAgent.mjs").Agente} agent
  * @returns {string}
  */
-export function forClaude(agente) {
-  const tools = claudeTools(agente).join(", ");
-  const aviso = `<!-- Gerado de agents/${agente.nome}.md por executor/generateAgents.mjs. Edite lá, não aqui. -->`;
-  return `---\nname: ${agente.nome}\ndescription: ${agente.descricao}\ntools: ${tools}\nmodel: ${claudeModel(agente)}\n---\n${aviso}\n${agente.corpo.startsWith("\n") ? "" : "\n"}${agente.corpo}`;
+export function forClaude(agent) {
+  const tools = claudeTools(agent).join(", ");
+  const notice = `<!-- Gerado de agents/${agent.nome}.md por executor/generateAgents.mjs. Edite lá, não aqui. -->`;
+  return `---\nname: ${agent.nome}\ndescription: ${agent.descricao}\ntools: ${tools}\nmodel: ${claudeModel(agent)}\n---\n${notice}\n${agent.corpo.startsWith("\n") ? "" : "\n"}${agent.corpo}`;
 }

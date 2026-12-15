@@ -1,14 +1,14 @@
-// A soulAgents só se instala e sincroniza da pasta principal do repositório. Rodando de um worktree, toda conta passaria a
-// apontar para ele, e tudo quebraria quando o worktree fosse apagado (inclusive o gancho que conserta o resto).
+// soul-agents is only installed and synced from the main folder of the repository. Running from a worktree, every account would start
+// pointing to it, and everything would break when the worktree was deleted (including the hook that fixes the rest).
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
 
-/** Num worktree, o `.git` é um arquivo que aponta para o repositório principal; na pasta principal, é uma pasta. */
-export function isWorktree(pasta) {
+/** In a worktree, `.git` is a file that points to the main repository; in the main folder, it is a folder. */
+export function isWorktree(folder) {
   try {
-    return lstatSync(join(pasta, ".git")).isFile();
-  } catch (erro) {
-    if (erro.code === "ENOENT") return false;
-    throw erro;
+    return lstatSync(join(folder, ".git")).isFile();
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    throw error;
   }
 }

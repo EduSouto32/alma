@@ -1,4 +1,4 @@
-// O modelo do Gemini de cada modo, sempre dito ao agy: sem --model ele usa o padrão dele, que muda sem a soulAgents saber.
-// Leitura é volume e vai no Hydrogen, leve e rápido; escrever código vai no Neon, o forte dele em programação com agentes.
+// The Gemini model for each mode, always told to agy: without --model it uses its default, which changes without soulAgents knowing.
+// Reading is volume and goes to Hydrogen, light and fast; writing code goes to Neon, its strength in agent programming.
 
 export const AGY_MODEL = Object.freeze({ leitura: "gemini-4-hydrogen-high", implementacao: "gemini-4-neon-high" });

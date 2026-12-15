@@ -1,6 +1,6 @@
-// Continua uma execução que parou (falha, bloqueio, cota, interrupção ou processo morto) com o plano que ela guardou.
-// Trava a execução antes de ler o registro e só a solta no fim. Primeiro reconcilia o registro com o git (ver
-// reconcileWithIntegration); depois falhou e bloqueada voltam a pendente, e só as pendentes rodam: prontas nunca rodam de novo.
+// Continues an execution that stopped (failure, block, quota, interruption or dead process) with the plan it stored.
+// Locks the execution before reading the record and only releases it at the end. First reconciles the record with git (see
+// reconcileWithIntegration); then falhou and bloqueada go back to pendente, and only the pendentes run: prontas never run again.
 import { createIntegrationBranch } from "../worktrees/createIntegrationBranch.mjs";
 import { integrationBranchName } from "../worktrees/integrationBranchName.mjs";
 import { localBranchExists } from "./localBranchExists.mjs";
@@ -22,12 +22,12 @@ import { prepareRecordForResume } from "./prepareRecordForResume.mjs";
  *   id: string, refazer?: string[], seguirNoLimite?: boolean,
  *   raizDoRepo: string, pastaTemporaria: string, executionsFolder: string,
  *   montar: (plano: import("../plan/validatePlan.mjs").Plano) => Promise<{ adaptadores: Record<string, Function>, reviewer?: Function }>,
- *   sinal?: AbortSignal, lerCota?: () => Promise<string>, agora?: () => Date, avisar?: (linha: string) => void,
+ *   sinal?: AbortSignal, lerCota?: () => Promise<string>, agora?: () => Date, avisar?: (line: string) => void,
  *   gravar?: Function, maximoSimultaneo?: number, prazoDoAdaptadorEmMs?: number, prazoDoCheckEmMs?: number, runCheck?: Function, prazoDoRevisorEmMs?: number
- * }} dados montar recebe o plano guardado (já validado) e devolve os adaptadores dele
+ * }} dados montar receives the stored plan (already validated) and returns its adapters
  * @returns {Promise<{ id: string, pastaDaExecucao: string, branchDaIntegracao: string | null, situacao: string, codigo: number, motivo: string | null, notas: string[] }>}
- * @throws {ExecutionError} nada a retomar, execução sem plano ou fora do plano, uso errado de refazer, integração perdida: antes de mudar o registro (código 2)
- * @throws {Error} o registro não pôde ser gravado nem fechado (código 1)
+ * @throws {ExecutionError} nothing to resume, execution without a plan or part outside the plan, wrong use of refazer, lost integration: before changing the record (code 2)
+ * @throws {Error} the record could not be written or closed (code 1)
  */
 export async function resumeExecution({
   id, refazer = [], seguirNoLimite = false, raizDoRepo, pastaTemporaria, executionsFolder, montar, sinal,
@@ -37,26 +37,26 @@ export async function resumeExecution({
   const pastaDaExecucao = executionLocation(executionsFolder, id);
   return withLockedExecution(pastaDaExecucao, async () => {
     const registro = await readRecord(pastaDaExecucao);
-    if (registro.situacao === "concluida") throw new ExecutionError(`a execução ${id} já está concluída: não há o que retomar`);
+    if (registro.situacao === "concluida") throw new ExecutionError(`execution ${id} is already concluida: there is nothing to resume`);
     const { plano, ondas } = await readStoredPlan(pastaDaExecucao, registro);
-    const idsParaRefazer = [...new Set(refazer)];
-    const foraDoPlano = idsParaRefazer.filter((parte) => !plano.partes.some((item) => item.id === parte));
-    if (foraDoPlano.length > 0) throw new ExecutionError(`--refazer com parte que não está no plano: ${foraDoPlano.join(", ")}`);
+    const idsToRedo = [...new Set(refazer)];
+    const outsidePlan = idsToRedo.filter((parte) => !plano.partes.some((item) => item.id === parte));
+    if (outsidePlan.length > 0) throw new ExecutionError(`--refazer with a part that is not in the plan: ${outsidePlan.join(", ")}`);
 
     const branch = integrationBranchName(id);
-    const integracaoExiste = await localBranchExists({ raizDoRepo, branch });
-    const juntadas = integracaoExiste
+    const integrationExists = await localBranchExists({ raizDoRepo, branch });
+    const merges = integrationExists
       ? await readMergesInIntegration({ raizDoRepo, base: registro.base, branchDaIntegracao: branch, idsDasPartes: plano.partes.map((parte) => parte.id) })
       : new Set();
-    const reconciliacao = planReconciliation(registro.partes, juntadas);
-    const estadoDepois = (parte) => reconciliacao.get(parte.id) ?? parte.estado;
-    const prontas = registro.partes.filter((parte) => estadoDepois(parte) === "pronta").map((parte) => parte.id);
-    if (!integracaoExiste && prontas.length > 0) {
-      throw new ExecutionError(`a branch de integração ${branch} não existe mais, mas há partes prontas (${prontas.join(", ")}): recriá-la as perderia`);
+    const reconciliacao = planReconciliation(registro.partes, merges);
+    const stateAfter = (parte) => reconciliacao.get(parte.id) ?? parte.estado;
+    const ready = registro.partes.filter((parte) => stateAfter(parte) === "pronta").map((parte) => parte.id);
+    if (!integrationExists && ready.length > 0) {
+      throw new ExecutionError(`the integration branch ${branch} no longer exists, but there are ready parts (${ready.join(", ")}): recreating it would lose them`);
     }
-    const naoAguardam = registro.partes.filter((parte) => idsParaRefazer.includes(parte.id) && estadoDepois(parte) !== "aguardando-revisao");
-    if (naoAguardam.length > 0) {
-      throw new ExecutionError(`--refazer só vale para parte aguardando-revisao: ${naoAguardam.map((parte) => `${parte.id} (${estadoDepois(parte)})`).join(", ")}`);
+    const notAwaiting = registro.partes.filter((parte) => idsToRedo.includes(parte.id) && stateAfter(parte) !== "aguardando-revisao");
+    if (notAwaiting.length > 0) {
+      throw new ExecutionError(`--refazer only applies to a part in aguardando-revisao: ${notAwaiting.map((parte) => `${parte.id} (${stateAfter(parte)})`).join(", ")}`);
     }
 
     const { adaptadores, reviewer } = await montar(plano);
@@ -66,14 +66,14 @@ export async function resumeExecution({
     const inicio = agora();
     return conductExecution({
       id, plano, ondas, shaDaBase: registro.base, raizDoRepo, pastaTemporaria, pastaDaExecucao, escritor, adaptadores, seguirNoLimite, sinal,
-      lerCota, agora, avisar, branchDaIntegracao: integracaoExiste ? branch : null, notas: [...new Set(registro.notas ?? [])],
+      lerCota, agora, avisar, branchDaIntegracao: integrationExists ? branch : null, notas: [...new Set(registro.notas ?? [])],
       prepararIntegracao: async () => {
-        await prepareRecordForResume({ escritor, registro, reconciliacao, idsParaRefazer, seguirNoLimite, inicio });
-        avisar(`execução ${id}: retomada; prontas: ${prontas.length}/${plano.partes.length}`);
-        if (!integracaoExiste) {
+        await prepareRecordForResume({ escritor, registro, reconciliacao, idsParaRefazer: idsToRedo, seguirNoLimite, inicio });
+        avisar(`execution ${id}: resumed; ready: ${ready.length}/${plano.partes.length}`);
+        if (!integrationExists) {
           await createIntegrationBranch({ raizDoRepo, execucao: id, base: registro.base });
           await escritor.acrescentar({ integracao: { branch, base: registro.base } });
-          avisar(`execução ${id}: integração recriada em ${branch}`);
+          avisar(`execution ${id}: integration recreated on ${branch}`);
         }
         return branch;
       },

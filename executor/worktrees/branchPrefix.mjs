@@ -1,3 +1,3 @@
-// O prefixo das branches do executor: quem cria e quem lista usam este valor.
+// The prefix of the executor's branches: whoever creates and whoever lists uses this value.
 
 export const BRANCH_PREFIX = "soul-agents/";

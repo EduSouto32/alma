@@ -1,49 +1,49 @@
-// Interpreta o stdout do OpenCode (--format json, uma linha JSON por evento): lê o part.text do último evento
-// type "text" (aceitando JSON dentro de cerca ```), valida com invalidResponseReason e devolve a resposta. Função pura.
+// Reads OpenCode's stdout (--format json, one JSON line per event): reads the part.text of the last
+// type "text" event (accepting JSON inside a ``` fence), validates it with invalidResponseReason and returns the response. Pure function.
 import { AdapterTimeoutError, AdapterResponseError, AdapterOutputError } from "../shared/adapterErrors.mjs";
 import { invalidResponseReason } from "../shared/responseSchema.mjs";
 
-function removerCerca(texto) {
-  const limpo = texto.trim();
-  const casado = /^```[^\r\n]*\r?\n([\s\S]*)\r?\n[ \t]*```$/.exec(limpo);
-  return casado ? casado[1].trim() : limpo;
+function removeFence(text) {
+  const clean = text.trim();
+  const matched = /^```[^\r\n]*\r?\n([\s\S]*)\r?\n[ \t]*```$/.exec(clean);
+  return matched ? matched[1].trim() : clean;
 }
 
 /**
- * @param {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} saida
- * @param {{ registro: string, prazoEmMs: number }} contexto
+ * @param {{ codigo: number | null, stdout: string, prazoEsgotado: boolean }} output
+ * @param {{ registro: string, prazoEmMs: number }} context
  * @returns {{ status: string, resumo: string, pendente: string }}
  */
-export function parseOutput(saida, { registro, prazoEmMs }) {
-  if (saida.prazoEsgotado) throw new AdapterTimeoutError("opencode", prazoEmMs, registro);
-  if (saida.codigo !== 0) throw new AdapterOutputError("opencode", saida.codigo, registro);
+export function parseOutput(output, { registro, prazoEmMs }) {
+  if (output.prazoEsgotado) throw new AdapterTimeoutError("opencode", prazoEmMs, registro);
+  if (output.codigo !== 0) throw new AdapterOutputError("opencode", output.codigo, registro);
 
-  let ultimoTexto = null;
-  for (const linha of saida.stdout.split(/\r?\n/)) {
-    const limpa = linha.trim();
-    if (!limpa) continue;
-    let evento;
+  let lastText = null;
+  for (const line of output.stdout.split(/\r?\n/)) {
+    const clean = line.trim();
+    if (!clean) continue;
+    let event;
     try {
-      evento = JSON.parse(limpa);
-    } catch (erro) {
-      throw new AdapterResponseError("opencode", `a saída tem linha que não é JSON (${erro.message})`, registro);
+      event = JSON.parse(clean);
+    } catch (error) {
+      throw new AdapterResponseError("opencode", `the output has a line that is not JSON (${error.message})`, registro);
     }
-    if (evento !== null && typeof evento === "object" && evento.type === "text") {
-      ultimoTexto = typeof evento.part?.text === "string" ? evento.part.text : null;
+    if (event !== null && typeof event === "object" && event.type === "text") {
+      lastText = typeof event.part?.text === "string" ? event.part.text : null;
     }
   }
 
-  if (ultimoTexto === null || ultimoTexto.trim() === "") {
-    throw new AdapterResponseError("opencode", "a saída não trouxe texto de resposta", registro);
+  if (lastText === null || lastText.trim() === "") {
+    throw new AdapterResponseError("opencode", "the output had no response text", registro);
   }
 
-  let resposta;
+  let response;
   try {
-    resposta = JSON.parse(removerCerca(ultimoTexto));
-  } catch (erro) {
-    throw new AdapterResponseError("opencode", `o texto da resposta não é JSON (${erro.message})`, registro);
+    response = JSON.parse(removeFence(lastText));
+  } catch (error) {
+    throw new AdapterResponseError("opencode", `the response text is not JSON (${error.message})`, registro);
   }
-  const motivo = invalidResponseReason(resposta);
-  if (motivo) throw new AdapterResponseError("opencode", motivo, registro);
-  return { status: resposta.status, resumo: resposta.resumo, pendente: resposta.pendente };
+  const reason = invalidResponseReason(response);
+  if (reason) throw new AdapterResponseError("opencode", reason, registro);
+  return { status: response.status, resumo: response.resumo, pendente: response.pendente };
 }

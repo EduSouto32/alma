@@ -5,21 +5,21 @@ import { test } from "node:test";
 import { readAgents } from "./readAgents.mjs";
 import { forClaude } from "./forClaude.mjs";
 
-const raiz = fileURLToPath(new URL("../../", import.meta.url));
+const root = fileURLToPath(new URL("../../", import.meta.url));
 
-test("a fonte em agents/ é válida", async () => {
-  const { erros, agentes } = await readAgents(`${raiz}agents`);
+test("the source in agents/ is valid", async () => {
+  const { erros, agentes } = await readAgents(`${root}agents`);
   assert.deepEqual(erros, []);
   assert.ok(agentes.length > 0);
 });
 
-test("claude/agents/ é exatamente o que o gerador produz (nenhuma cópia desatualizada ou sobrando)", async () => {
-  const { agentes } = await readAgents(`${raiz}agents`);
-  for (const agente of agentes) {
-    const mensagem = `claude/agents/${agente.nome}.md está ausente ou desatualizado: rode node executor/generateAgents.mjs`;
-    const gravado = await readFile(`${raiz}claude/agents/${agente.nome}.md`, "utf8").catch(() => null);
-    assert.equal(gravado, forClaude(agente), mensagem);
+test("claude/agents/ is exactly what the generator produces (no outdated or leftover copy)", async () => {
+  const { agentes } = await readAgents(`${root}agents`);
+  for (const agent of agentes) {
+    const message = `claude/agents/${agent.nome}.md is missing or outdated: run node executor/generateAgents.mjs`;
+    const written = await readFile(`${root}claude/agents/${agent.nome}.md`, "utf8").catch(() => null);
+    assert.equal(written, forClaude(agent), message);
   }
-  const gravados = (await readdir(`${raiz}claude/agents`)).sort();
-  assert.deepEqual(gravados, agentes.map((a) => `${a.nome}.md`).sort());
+  const written = (await readdir(`${root}claude/agents`)).sort();
+  assert.deepEqual(written, agentes.map((a) => `${a.nome}.md`).sort());
 });

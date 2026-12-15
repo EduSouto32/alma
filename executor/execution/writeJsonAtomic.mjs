@@ -1,22 +1,22 @@
-// Grava um JSON da execução em <pasta>/<arquivo> de forma atômica (temporário na mesma pasta com fsync + rename).
-// Quem chama serializa as gravações (um escritor por execução).
+// Writes a JSON of the execution to <folder>/<fileName> atomically (temporary in the same folder with fsync + rename).
+// The caller serializes the writes (one writer per execution).
 
 import { randomBytes } from "node:crypto";
 import { mkdir, open, rename, rm } from "node:fs/promises";
 import path from "node:path";
-import { setTimeout as esperarPadrao } from "node:timers/promises";
+import { setTimeout as waitDefault } from "node:timers/promises";
 import { ExecutionError } from "./executionError.mjs";
 
-const MAXIMO_DE_TENTATIVAS_DE_RENAME = 5;
-const ESPERA_DO_RENAME_MS = 20;
-const CODIGOS_TRANSITORIOS_DE_RENAME = new Set(["EPERM", "EBUSY", "EACCES"]);
+const MAX_RENAME_ATTEMPTS = 5;
+const RENAME_WAIT_MS = 20;
+const TRANSIENT_RENAME_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
 
-const FS_PADRAO = Object.freeze({
+const DEFAULT_FS = Object.freeze({
   mkdir,
   open,
   rename,
   rm,
-  esperar: esperarPadrao,
+  esperar: waitDefault,
 });
 
 /**
@@ -30,71 +30,71 @@ const FS_PADRAO = Object.freeze({
  */
 
 /**
- * Grava o objeto em `<pasta>/<arquivo>` com fsync no temporário e troca atômica por rename; na falha, remove o temporário.
- * @param {string} pasta
- * @param {string} arquivo nome do arquivo final dentro da pasta
- * @param {string} rotulo o que está sendo gravado ("registro", "plano"), para a mensagem de erro
- * @param {object} objeto
+ * Writes the object to `<folder>/<fileName>` with fsync on the temporary file and an atomic swap by rename; on failure, removes the temporary file.
+ * @param {string} folder
+ * @param {string} fileName name of the final file inside the folder
+ * @param {string} label what is being written ("record", "plan"), for the error message
+ * @param {object} object
  * @param {OperacoesDeFs} [fs]
- * @returns {Promise<string>} caminho final gravado
+ * @returns {Promise<string>} final path written
  */
-export async function writeJsonAtomic(pasta, arquivo, rotulo, objeto, fs = {}) {
-  if (typeof pasta !== "string" || pasta.trim() === "") {
-    throw new ExecutionError("pasta inválida: informe o caminho da pasta da execução");
+export async function writeJsonAtomic(folder, fileName, label, object, fs = {}) {
+  if (typeof folder !== "string" || folder.trim() === "") {
+    throw new ExecutionError("invalid folder: provide the path of the execution folder");
   }
-  if (typeof objeto !== "object" || objeto === null || Array.isArray(objeto)) {
-    throw new ExecutionError(`${rotulo} inválido: informe um objeto de ${rotulo} da execução`);
+  if (typeof object !== "object" || object === null || Array.isArray(object)) {
+    throw new ExecutionError(`invalid ${label}: provide an object of the execution's ${label}`);
   }
 
-  const operacoes = { ...FS_PADRAO, ...fs };
-  const conteudo = `${JSON.stringify(objeto, null, 2)}\n`;
-  await operacoes.mkdir(pasta, { recursive: true });
+  const operations = { ...DEFAULT_FS, ...fs };
+  const content = `${JSON.stringify(object, null, 2)}\n`;
+  await operations.mkdir(folder, { recursive: true });
 
-  const destino = path.join(pasta, arquivo);
-  const temporario = path.join(pasta, `.${arquivo}.${process.pid}-${randomBytes(4).toString("hex")}.tmp`);
+  const destination = path.join(folder, fileName);
+  const temporary = path.join(folder, `.${fileName}.${process.pid}-${randomBytes(4).toString("hex")}.tmp`);
 
   try {
-    await escreverComFsync(temporario, conteudo, operacoes.open);
-    await renomearComRetentativa(temporario, destino, operacoes.rename, operacoes.esperar);
-  } catch (erro) {
+    await writeWithFsync(temporary, content, operations.open);
+    await renameWithRetries(temporary, destination, operations.rename, operations.esperar);
+  } catch (error) {
     try {
-      await operacoes.rm(temporario, { force: true });
+      await operations.rm(temporary, { force: true });
     } catch {
-      // Não esconde o erro original da gravação ou do rename.
+      // Does not hide the original error of the write or the rename.
     }
-    throw erro;
+    throw error;
   }
 
-  return destino;
+  return destination;
 }
 
-async function escreverComFsync(temporario, conteudo, abrir) {
-  const arquivo = await abrir(temporario, "w");
-  let erroDaEscrita = null;
+async function writeWithFsync(temporary, content, openFile) {
+  const handle = await openFile(temporary, "w");
+  let writeError = null;
   try {
-    await arquivo.writeFile(conteudo, "utf8");
-    await arquivo.sync();
-  } catch (erro) {
-    erroDaEscrita = erro;
-    throw erro;
+    await handle.writeFile(content, "utf8");
+    await handle.sync();
+  } catch (error) {
+    writeError = error;
+    throw error;
   } finally {
     try {
-      await arquivo.close();
-    } catch (erroAoFechar) {
-      if (!erroDaEscrita) throw erroAoFechar;
+      await handle.close();
+    } catch (closeError) {
+      if (!writeError) throw closeError;
     }
   }
 }
 
-async function renomearComRetentativa(temporario, destino, renomear, esperar) {
-  for (let tentativa = 1; tentativa <= MAXIMO_DE_TENTATIVAS_DE_RENAME; tentativa++) {
+async function renameWithRetries(temporary, destination, renameFile, wait) {
+  for (let attempt = 1; attempt <= MAX_RENAME_ATTEMPTS; attempt++) {
     try {
-      await renomear(temporario, destino);
+      await renameFile(temporary, destination);
       return;
-    } catch (erro) {
-      const transitorio = CODIGOS_TRANSITORIOS_DE_RENAME.has(erro?.code);
-      if (!transitorio || tentativa === MAXIMO_DE_TENTATIVAS_DE_RENAME) throw erro;
-      await esperar(ESPERA_DO_RENAME_MS * tentativa);
+    } catch (error) {
+      const transient = TRANSIENT_RENAME_CODES.has(error?.code);
+      if (!transient || attempt === MAX_RENAME_ATTEMPTS) throw error;
+      await wait(RENAME_WAIT_MS * attempt);
     }
   }
 }

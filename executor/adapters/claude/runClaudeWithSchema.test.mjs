@@ -5,54 +5,54 @@ import { AdapterRecordInsideFolderError, AdapterOutputError } from "../shared/ad
 import { withTerminal } from "./claudeAgentForTest.mjs";
 import { runClaudeWithSchema } from "./runClaudeWithSchema.mjs";
 
-const raiz = path.resolve("raiz");
-const pasta = path.join(raiz, "parte");
-const registro = path.join(raiz, "registro.log");
-const esquema = { type: "object" };
-const pedido = { agente: withTerminal(), prompt: "Revise isto.", esquema, check: "npm test", caminhoDoPadrao: "C:/soul-agents/CLAUDE.md" };
-const sucesso = { codigo: 0, prazoEsgotado: false, stdout: JSON.stringify({ structured_output: { veredito: "ok" }, total_cost_usd: 0.5 }) };
+const root = path.resolve("raiz");
+const folder = path.join(root, "parte");
+const registro = path.join(root, "registro.log");
+const schema = { type: "object" };
+const request = { agente: withTerminal(), prompt: "Review this.", esquema: schema, check: "npm test", caminhoDoPadrao: "C:/soul-agents/CLAUDE.md" };
+const success = { codigo: 0, prazoEsgotado: false, stdout: JSON.stringify({ structured_output: { veredito: "ok" }, total_cost_usd: 0.5 }) };
 
-function executorFalso(saida) {
+function fakeExecutor(output) {
   const chamadas = [];
-  return { chamadas, executar: async (p) => { chamadas.push(p); return saida; } };
+  return { chamadas, executar: async (p) => { chamadas.push(p); return output; } };
 }
 
-test("manda o prompt pelo stdin, roda na pasta e devolve o structured_output sem validá-lo", async () => {
-  const { executar, chamadas } = executorFalso(sucesso);
-  const resultado = await runClaudeWithSchema(pedido, { pasta, registro, prazoEmMs: 77, executarProcesso: executar });
-  assert.deepEqual(resultado, { structuredOutput: { veredito: "ok" }, permissionDenials: [], custoEmUsd: 0.5 });
-  const [chamada] = chamadas;
-  assert.equal(chamada.comando, "claude");
-  assert.equal(chamada.entrada, "Revise isto.");
-  assert.equal(chamada.cwd, pasta);
-  assert.equal(chamada.registro, registro);
-  assert.equal(chamada.prazoEmMs, 77);
-  assert.ok(!chamada.argumentos.includes("Revise isto."));
-  assert.deepEqual(JSON.parse(chamada.argumentos[chamada.argumentos.indexOf("--json-schema") + 1]), esquema);
+test("sends the prompt through stdin, runs in the folder and returns the structured_output without validating it", async () => {
+  const { executar, chamadas } = fakeExecutor(success);
+  const result = await runClaudeWithSchema(request, { pasta: folder, registro, prazoEmMs: 77, executarProcesso: executar });
+  assert.deepEqual(result, { structuredOutput: { veredito: "ok" }, permissionDenials: [], custoEmUsd: 0.5 });
+  const [call] = chamadas;
+  assert.equal(call.comando, "claude");
+  assert.equal(call.entrada, "Review this.");
+  assert.equal(call.cwd, folder);
+  assert.equal(call.registro, registro);
+  assert.equal(call.prazoEmMs, 77);
+  assert.ok(!call.argumentos.includes("Review this."));
+  assert.deepEqual(JSON.parse(call.argumentos[call.argumentos.indexOf("--json-schema") + 1]), schema);
 });
 
-test("prompt enorme não conta na linha de comando: vai pelo stdin inteiro", async () => {
-  const { executar, chamadas } = executorFalso(sucesso);
+test("a huge prompt does not count on the command line: it goes through stdin whole", async () => {
+  const { executar, chamadas } = fakeExecutor(success);
   const prompt = "x".repeat(500_000);
-  await runClaudeWithSchema({ ...pedido, prompt }, { pasta, registro, executarProcesso: executar });
+  await runClaudeWithSchema({ ...request, prompt }, { pasta: folder, registro, executarProcesso: executar });
   assert.equal(chamadas[0].entrada.length, 500_000);
 });
 
-test("passa o sinal e o comando dados", async () => {
-  const { executar, chamadas } = executorFalso(sucesso);
+test("passes the given signal and command", async () => {
+  const { executar, chamadas } = fakeExecutor(success);
   const sinal = new AbortController().signal;
-  await runClaudeWithSchema(pedido, { pasta, registro, comando: "claude.exe", sinal, executarProcesso: executar });
+  await runClaudeWithSchema(request, { pasta: folder, registro, comando: "claude.exe", sinal, executarProcesso: executar });
   assert.equal(chamadas[0].comando, "claude.exe");
   assert.equal(chamadas[0].sinal, sinal);
 });
 
-test("registro dentro da pasta é erro, sem rodar o processo", async () => {
-  const { executar, chamadas } = executorFalso(sucesso);
-  await assert.rejects(runClaudeWithSchema(pedido, { pasta, registro: path.join(pasta, "r.log"), executarProcesso: executar }), AdapterRecordInsideFolderError);
+test("a log inside the folder is an error, without running the process", async () => {
+  const { executar, chamadas } = fakeExecutor(success);
+  await assert.rejects(runClaudeWithSchema(request, { pasta: folder, registro: path.join(folder, "r.log"), executarProcesso: executar }), AdapterRecordInsideFolderError);
   assert.equal(chamadas.length, 0);
 });
 
-test("erro da saída sobe tipado", async () => {
-  const { executar } = executorFalso({ codigo: 2, prazoEsgotado: false, stdout: "" });
-  await assert.rejects(runClaudeWithSchema(pedido, { pasta, registro, executarProcesso: executar }), AdapterOutputError);
+test("an output error surfaces typed", async () => {
+  const { executar } = fakeExecutor({ codigo: 2, prazoEsgotado: false, stdout: "" });
+  await assert.rejects(runClaudeWithSchema(request, { pasta: folder, registro, executarProcesso: executar }), AdapterOutputError);
 });

@@ -6,21 +6,21 @@ import { test } from "node:test";
 import { openRepository } from "./openRepository.mjs";
 import { RepositoryError } from "./repositoryError.mjs";
 
-test("acha a raiz do repositório a partir de uma subpasta e devolve a pasta temporária real", async () => {
-  const raiz = await openRepository(path.join(import.meta.dirname, "execution"));
-  assert.equal(raiz.raizDoRepo, await realpath(path.resolve(import.meta.dirname, "..")));
-  assert.equal(raiz.pastaTemporaria, await realpath(tmpdir()));
+test("finds the repository root from a subfolder and returns the real temporary folder", async () => {
+  const root = await openRepository(path.join(import.meta.dirname, "execution"));
+  assert.equal(root.raizDoRepo, await realpath(path.resolve(import.meta.dirname, "..")));
+  assert.equal(root.pastaTemporaria, await realpath(tmpdir()));
 });
 
-test("recusa com RepositoryError fora de um repositório", async () => {
-  const fora = await mkdtemp(path.join(tmpdir(), "fora-do-repo-"));
+test("refuses with RepositoryError outside a repository", async () => {
+  const outside = await mkdtemp(path.join(tmpdir(), "fora-do-repo-"));
   try {
-    await assert.rejects(openRepository(fora), (erro) => {
-      assert.ok(erro instanceof RepositoryError);
-      assert.match(erro.message, /Não é um repositório git utilizável aqui/);
+    await assert.rejects(openRepository(outside), (error) => {
+      assert.ok(error instanceof RepositoryError);
+      assert.match(error.message, /Not a usable git repository here/);
       return true;
     });
   } finally {
-    await rm(fora, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
   }
 });

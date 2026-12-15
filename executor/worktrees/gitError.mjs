@@ -1,8 +1,8 @@
-// Erro inesperado de uma chamada ao git, com o comando, a pasta e o stderr na mensagem.
+// Unexpected error from a git call, with the command, the folder and the stderr in the message.
 
 export class GitError extends Error {
-  constructor(mensagem, opcoes) {
-    super(mensagem, opcoes);
+  constructor(message, options) {
+    super(message, options);
     this.name = "GitError";
   }
 }

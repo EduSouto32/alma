@@ -1,14 +1,14 @@
-# Troca de texto: rótulo que muda no lugar
+# Text swap: a label that changes in place
 
-## Quando usar
+## When to use
 
-Quando o texto de um controle muda no mesmo lugar para representar um estado: "Salvar" vira "Salvando" e depois "Salvo", ou o valor de um seletor troca sem sair do lugar. O elemento continua o mesmo; só o conteúdo interno muda, e a troca precisa ser lida como uma passagem de estado, não como um salto seco.
+When a control's text changes in place to represent a state: "Save" becomes "Saving" and then "Saved", or a selector's value changes without leaving its spot. The element stays the same; only the inner content changes, and the swap must read as a state passing, not as an abrupt jump.
 
-Não use para navegação entre telas nem para itens que entram e saem de uma lista — isso é entrada/saída, não troca de rótulo. Também não use quando os dois textos dizem coisas diferentes e a pessoa precisa reler o controle: aí a mudança deve ser explícita, sem disfarçar a troca. O gatilho é sempre um estado conhecido, nunca uma digitação contínua.
+Do not use it for navigation between screens, nor for items that enter and leave a list — that is enter/exit, not a label swap. Also avoid it when the two texts say different things and the person needs to reread the control: then the change must be explicit, not disguised as a swap. The trigger is always a known state, never continuous typing.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-O controle carrega o estado atual em `data-estado`; cada texto visível é um filho com `data-fase="saindo|entrando"`. O controle mantém a largura do maior rótulo, para não pular.
+The control carries the current state in `data-estado`; each visible text is a child with `data-fase="saindo|entrando"` (leaving|entering). The control keeps the width of the longest label, so it does not jump.
 
 ```html
 <button class="controle" type="button" data-estado="salvando" aria-live="polite">
@@ -17,15 +17,15 @@ O controle carrega o estado atual em `data-estado`; cada texto visível é um fi
 </button>
 ```
 
-- `data-estado` identifica a transição (`salvar` → `salvando` → `salvo`).
-- O texto que sai recebe `data-fase="saindo"` e `aria-hidden`; o que entra recebe `data-fase="entrando"`.
-- `aria-live="polite"` só entra quando o estado precisa ser anunciado. Um rótulo puramente visual dispensa.
-- Em repouso há um texto só, sem `data-fase`: o primeiro render não anima.
-- A largura estável vem do container, com `min-inline-size` ou um sizer invisível de mesma métrica.
+- `data-estado` identifies the transition (`salvar` → `salvando` → `salvo`, i.e. save → saving → saved).
+- The outgoing text gets `data-fase="saindo"` and `aria-hidden`; the incoming one gets `data-fase="entrando"`.
+- `aria-live="polite"` is added only when the state must be announced. A purely visual label does not need it.
+- At rest there is a single text, with no `data-fase`: the first render does not animate.
+- The stable width comes from the container, with `min-inline-size` or an invisible sizer with the same metrics.
 
-## Como (com os tokens)
+## How (with the tokens)
 
-O texto que sai sobe e desfoca; o que entra vem de baixo. Os dois ocupam a mesma célula do grid, e o antigo é removido ao fim da animação.
+The outgoing text rises and blurs; the incoming one comes from below. Both occupy the same grid cell, and the old one is removed when its animation ends.
 
 ```css
 .controle {
@@ -54,22 +54,22 @@ O texto que sai sobe e desfoca; o que entra vem de baixo. Os dois ocupam a mesma
 }
 ```
 
-O JS troca `data-estado`, marca o texto antigo como `saindo` e monta o novo como `entrando` no mesmo quadro; no `animationend`, remove o antigo e tira o `data-fase` do novo. A troca é curta porque o controle precisa responder ao toque.
+The JS switches `data-estado`, marks the old text as `saindo`, and mounts the new one as `entrando` in the same frame; on `animationend`, it removes the old one and strips `data-fase` from the new one. The swap is short because the control must respond to a touch.
 
-## Não faça
+## Don't
 
-- Deixar a largura do botão seguir o texto. A cada troca o controle pula e o layout vizinho se mexe.
-- Usar transição longa (`--mov-duracao-base` ou mais) num controle que precisa responder de imediato.
-- Trocar o texto dentro de `aria-live` a cada tecla; isso transforma um seletor em metralhadora de anúncios.
-- Sobrepor os dois textos parados, sem um saindo enquanto o outro entra: vira borrão ilegível.
-- Animar com deslocamento grande; a troca é micro e o olho não deve perseguir o rótulo.
+- Let the button's width follow the text. On each swap the control jumps and the neighboring layout moves.
+- Use a long transition (`--mov-duracao-base` or more) on a control that must respond immediately.
+- Change the text inside `aria-live` on every keystroke; that turns a selector into a machine gun of announcements.
+- Overlap the two still texts, with no outgoing one while the other enters: it becomes an illegible blur.
+- Animate with a large displacement; the swap is micro and the eye should not chase the label.
 
-## Acessibilidade
+## Accessibility
 
-- Preserve o foco no próprio controle, trocando só o texto interno; nunca recrie o botão inteiro.
-- Anuncie o estado relevante uma vez por transição, com `aria-live="polite"`; o texto que sai fica `aria-hidden`.
-- O nome acessível acompanha o texto visível; se o rótulo muda, o anúncio muda junto e na mesma hora.
-- Com `prefers-reduced-motion`, troque o deslocamento e o blur por cross-fade curto, mantendo a largura estável:
+- Keep focus on the control itself, swapping only the inner text; never recreate the whole button.
+- Announce the relevant state once per transition, with `aria-live="polite"`; the outgoing text stays `aria-hidden`.
+- The accessible name follows the visible text; if the label changes, the announcement changes with it at the same moment.
+- With `prefers-reduced-motion`, replace the displacement and blur with a short cross-fade, keeping the width stable:
 
 ```css
 @media (prefers-reduced-motion: reduce) {

@@ -1,12 +1,12 @@
-# Transição de página (irmã)
+# Page transition (sibling screens)
 
-## Quando usar
+## When to use
 
-Na navegação entre duas telas **irmãs e relacionadas**, em que a direção do movimento comunica o fluxo: lista → detalhe, passo 1 → passo 2, categoria → subcategoria. A pergunta que a animação responde é "de onde vim e para onde fui dentro da mesma jornada". Não é para toda navegação: troca entre áreas não relacionadas (conta → relatórios), entrada pela primeira vez, ou qualquer clique que precisa ser instantâneo. Se o usuário não consegue dizer qual era a tela anterior, a transição mente e vira enfeite. Uma transição por par de telas relacionadas, não um efeito global de rota.
+For navigation between two **sibling and related** screens, where the direction of the motion communicates the flow: list → detail, step 1 → step 2, category → subcategory. The question the animation answers is "where did I come from and where did I go within the same journey". It is not for every navigation: switching between unrelated areas (account → reports), a first entry, or any click that must be instant. If the person cannot tell which screen came before, the transition lies and becomes decoration. One transition per pair of related screens, not a global route effect.
 
-## Gatilhos (HTML e estado)
+## Triggers (HTML and state)
 
-A direção do movimento, derivada do histórico e não do gosto, fica no `<html>`: os pseudo-elementos da View Transition nascem dele, então o mesmo atributo dirige a API e o fallback.
+The direction of motion, derived from the history and not from taste, lives on `<html>`: the View Transition pseudo-elements originate from it, so the same attribute drives the API and the fallback.
 
 ```html
 <html data-direcao="frente">
@@ -14,10 +14,10 @@ A direção do movimento, derivada do histórico e não do gosto, fica no `<html
   <main id="conteudo">...</main>
 ```
 
-- `data-direcao="frente"` quando o usuário avança no fluxo (lista → detalhe, passo → passo); `data-direcao="volta"` quando recua (botão voltar, breadcrumb, gesto de voltar).
-- A direção é **estado**, não classe solta: calcule-a comparando a profundidade/posição da rota nova com a atual antes de renderizar. Rota mais profunda = frente; mais rasa = volta; mesma profundidade = `data-direcao="nenhuma"`, só cross-fade.
-- Se o framework tiver a **View Transitions API** (`document.startViewTransition`), use-a: ela preserva o snapshot das duas telas e você só define as animações por `::view-transition-old`/`::view-transition-new`. `#conteudo` precisa de `view-transition-name`, senão a página inteira vira um snapshot só. Sem suporte, `data-entrando` em `#conteudo` anima a tela nova.
-- O atributo precisa sair e voltar para a animação recomeçar; sem isso, a segunda navegação na mesma direção não se move:
+- `data-direcao="frente"` (forward) when the user advances in the flow (list → detail, step → step); `data-direcao="volta"` (back) when they go back (back button, breadcrumb, back gesture).
+- The direction is **state**, not a loose class: compute it by comparing the depth/position of the new route with the current one before rendering. Deeper route = forward; shallower = back; same depth = `data-direcao="nenhuma"` (none), a cross-fade only.
+- If the framework has the **View Transitions API** (`document.startViewTransition`), use it: it preserves the snapshot of both screens and you only define the animations through `::view-transition-old`/`::view-transition-new`. `#conteudo` needs a `view-transition-name`, otherwise the whole page becomes a single snapshot. Without support, `data-entrando` (entering) on `#conteudo` animates the new screen.
+- The attribute must be removed and set back for the animation to restart; without that, the second navigation in the same direction does not move:
 
 ```js
 function trocarTela(direcao, renderizar) {
@@ -31,21 +31,21 @@ function trocarTela(direcao, renderizar) {
 }
 ```
 
-- O container fixo (cabeçalho, navegação persistente) fica **fora** de `#conteudo`; só a região que troca anima.
+- The fixed container (header, persistent navigation) stays **outside** `#conteudo`; only the region that swaps animates.
 
-## Como (com os tokens)
+## How (with the tokens)
 
-Deslize lateral **curto** com fade: a tela nova entra da lateral coerente com a direção, a antiga sai para o lado oposto, ambas no mesmo eixo e distância pequena.
+A **short** lateral slide with a fade: the new screen enters from the side consistent with the direction, the old one leaves to the opposite side, both on the same axis and at a small distance.
 
 ```css
 html { --sentido: 1; }
 html[data-direcao="volta"] { --sentido: -1; }
 html[data-direcao="nenhuma"] { --sentido: 0; }
 
-:root { view-transition-name: none; } /* só #conteudo é capturado */
+:root { view-transition-name: none; } /* only #conteudo is captured */
 #conteudo { view-transition-name: conteudo; }
 
-/* Fallback, quando não há View Transitions */
+/* Fallback, when there are no View Transitions */
 #conteudo[data-entrando] {
   animation: tela-entra var(--mov-duracao-base) var(--mov-ease-suave);
 }
@@ -60,10 +60,10 @@ html[data-direcao="nenhuma"] { --sentido: 0; }
 }
 ```
 
-- `--mov-ease-suave` e `--mov-duracao-base`: a tela assenta, não quica. Nada de `--mov-duracao-lenta` aqui — atrasa a leitura do conteúdo novo.
-- `--mov-distancia-media` é o teto do deslocamento; deslocar uma tela inteira na largura do viewport parece um carrossel e cansa. O eixo x é suficiente para dizer a direção.
-- `--sentido` inverte o eixo na volta e zera o deslize quando não há direção: as duas animações servem aos três casos.
-- Com View Transitions, os pseudo-elementos usam as mesmas animações. O grupo não anima, para o snapshot não esticar entre telas de alturas diferentes, e o ponteiro atravessa a camada da transição. Com a raiz fora da captura, o cabeçalho e a navegação ficam parados e clicáveis:
+- `--mov-ease-suave` and `--mov-duracao-base`: the screen settles, it does not bounce. No `--mov-duracao-lenta` here — it delays reading the new content.
+- `--mov-distancia-media` is the ceiling of the displacement; sliding a whole screen across the viewport width looks like a carousel and tires people. The x axis is enough to convey direction.
+- `--sentido` inverts the axis on going back and zeroes the slide when there is no direction: both animations serve all three cases.
+- With View Transitions, the pseudo-elements use the same animations. The group does not animate, so the snapshot does not stretch between screens of different heights, and the pointer passes through the transition layer. With the root outside the capture, the header and navigation stay still and clickable:
 
 ```css
 ::view-transition { pointer-events: none; }
@@ -72,24 +72,24 @@ html[data-direcao="nenhuma"] { --sentido: 0; }
 ::view-transition-new(conteudo) { animation: tela-entra var(--mov-duracao-base) var(--mov-ease-suave) both; }
 ```
 
-- Enquanto a API anima, a tela nova já aceita foco e teclado, mas não clique: o navegador não entrega o ponteiro a um elemento capturado. São 250ms; se o clique imediato importa ali, use só o fallback.
-- Se o deslize não couber (telas largas lado a lado, conteúdo sem relação direcional), use `data-direcao="nenhuma"`.
-- A tela antiga e a nova nunca animam **por cima** do conteúdo fixo: o cabeçalho e a navegação ficam parados; por isso a raiz fica com `view-transition-name: none` e só `#conteudo` tem nome.
+- While the API animates, the new screen already accepts focus and keyboard, but not clicks: the browser does not deliver the pointer to a captured element. It lasts 250ms; if an immediate click matters there, use only the fallback.
+- If the slide does not fit (wide screens side by side, content with no directional relation), use `data-direcao="nenhuma"`.
+- The old and new screens never animate **over** the fixed content: the header and navigation stay still; that is why the root has `view-transition-name: none` and only `#conteudo` has a name.
 
-## Não faça
+## Don't
 
-- Deslizar em **toda** navegação: quando tudo se move, nada comunica; o movimento perde o valor de sinalizar fluxo e o produto fica lento e cansativo.
-- Animar sem distinguir frente e voltar: mesma direção para os dois sentidos quebra o modelo mental do histórico — o usuário não sabe se avançou ou recuou.
-- Bloquear a interação durante a animação: foco e teclado valem assim que a tela nova aparece, e nada de `pointer-events: none` em `#conteudo` nem de espera no JS.
-- Animar a tela toda com zoom, escala ou rotação: distorce o layout, some com a hierarquia e dá enjoo. Escala só em superfície pequena (modal), nunca em página.
-- Animar duas telas independentes ao mesmo tempo, ou animar a troca com o usuário já interagindo na nova.
+- Slide on **every** navigation: when everything moves, nothing communicates; the motion loses its value of signaling flow, and the product becomes slow and tiring.
+- Animate without distinguishing forward and back: the same direction for both breaks the mental model of the history — the user cannot tell whether they advanced or went back.
+- Block interaction during the animation: focus and keyboard are valid as soon as the new screen appears, and there is no `pointer-events: none` on `#conteudo` nor any JS wait.
+- Animate the whole screen with zoom, scale or rotation: it distorts the layout, loses hierarchy and causes motion sickness. Scale only a small surface (modal), never a page.
+- Animate two independent screens at the same time, or animate the swap while the user is already interacting with the new one.
 
-## Acessibilidade
+## Accessibility
 
-- Ao trocar de tela, **mova o foco** para o título principal (`h1`) ou o primeiro elemento focável da nova tela, com `tabindex="-1"` no título para recebê-lo. O foco não pode ficar no link/botão que sumiu.
-- Anuncie a mudança de contexto: um `aria-live="polite"` com o nome da tela nova, ou deixe o `h1` receber o foco — leitor de tela lê o cabeçalho e confirma onde está.
-- Gerencie o histórico de verdade (`pushState`/`popstate`); a direção da animação é consequência do histórico, não um parâmetro inventado na tela. Voltar pelo navegador tem que ser igual ao gesto de voltar.
-- Em `prefers-reduced-motion: reduce`, o deslize vira **cross-fade rápido** — sem `transform`, sem deslocamento:
+- On a screen change, **move focus** to the main title (`h1`) or the first focusable element of the new screen, with `tabindex="-1"` on the title so it can receive focus. Focus must not stay on the link/button that disappeared.
+- Announce the context change: an `aria-live="polite"` with the new screen's name, or let the `h1` receive focus — the screen reader reads the heading and confirms where it is.
+- Manage the history properly (`pushState`/`popstate`); the animation direction is a consequence of the history, not a parameter invented in the screen. Browser back must match the back gesture.
+- Under `prefers-reduced-motion: reduce`, the slide becomes a **quick cross-fade** — no `transform`, no displacement:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
@@ -100,4 +100,4 @@ html[data-direcao="nenhuma"] { --sentido: 0; }
 }
 ```
 
-- O foco e o anúncio acontecem **independentemente** do movimento: mesmo sem animação, a nova tela recebe foco e é anunciada.
+- Focus and announcement happen **independently** of the motion: even without animation, the new screen receives focus and is announced.

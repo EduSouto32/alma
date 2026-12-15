@@ -1,4 +1,4 @@
-// Lê as sessões recentes do Claude Code e seus subagentes a partir de ~/.claude/projects.
+// Reads the recent Claude Code sessions and their subagents from ~/.claude/projects.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { sessionHeader } from "./sessionHeader.mjs";
@@ -6,81 +6,81 @@ import { buildSession } from "./buildSession.mjs";
 import { readSessionTips } from "./sessionTips.mjs";
 import { agentSummary } from "./agentSummary.mjs";
 
-const SEIS_HORAS_MS = 6 * 60 * 60 * 1000;
-const MAXIMO_PADRAO = 8;
-const SUFIXO_JSONL = ".jsonl";
-const SUFIXO_META = ".meta.json";
+const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+const DEFAULT_MAX = 8;
+const JSONL_SUFFIX = ".jsonl";
+const META_SUFFIX = ".meta.json";
 
-const cachePadrao = new Map();
+const defaultCache = new Map();
 
-function reportarErroPadrao(mensagem, erro) {
-  console.error(`[arvore-de-agentes] ${mensagem}`, erro);
+function reportDefaultError(message, error) {
+  console.error(`[agent-tree] ${message}`, error);
 }
 
-function chaveDoArquivo(stats) {
+function fileKey(stats) {
   return `${stats.mtimeMs}:${stats.size}`;
 }
 
-function lerArquivoComCache(cache, caminho, ativos, ler, statsJaLidos = null) {
-  const stats = statsJaLidos ?? statSync(caminho);
-  const chave = chaveDoArquivo(stats);
-  ativos.add(caminho);
+function readFileWithCache(cache, path, ativos, read, alreadyReadStats = null) {
+  const stats = alreadyReadStats ?? statSync(path);
+  const chave = fileKey(stats);
+  ativos.add(path);
 
-  const salvo = cache.get(caminho);
-  if (salvo && salvo.chave === chave) return salvo.valor;
+  const saved = cache.get(path);
+  if (saved && saved.chave === chave) return saved.valor;
 
-  const valor = ler(caminho);
-  cache.set(caminho, { chave, valor });
+  const valor = read(path);
+  cache.set(path, { chave, valor });
   return valor;
 }
 
-function lerCabecalho(caminho) {
-  return sessionHeader(readSessionTips(caminho));
+function readHeader(path) {
+  return sessionHeader(readSessionTips(path));
 }
 
-function listarSessoesCandidatas({ pastaDosProjetos, agora, janelaMs, aoFalhar }) {
-  let pastasDeProjetos;
+function listCandidateSessions({ pastaDosProjetos, agora, janelaMs, aoFalhar }) {
+  let projectFolders;
   try {
-    pastasDeProjetos = readdirSync(pastaDosProjetos, { withFileTypes: true });
-  } catch (erro) {
-    if (erro?.code === "ENOENT" || erro?.code === "ENOTDIR") return [];
-    aoFalhar(`Falha ao listar pasta de projetos "${pastaDosProjetos}": ${erro.message}`, erro);
+    projectFolders = readdirSync(pastaDosProjetos, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return [];
+    aoFalhar(`Failed to list projects folder "${pastaDosProjetos}": ${error.message}`, error);
     return [];
   }
 
-  const candidatas = [];
+  const candidates = [];
 
-  for (const entradaProjeto of pastasDeProjetos) {
-    if (!entradaProjeto.isDirectory()) continue;
-    const pastaDoProjeto = join(pastaDosProjetos, entradaProjeto.name);
+  for (const projectEntry of projectFolders) {
+    if (!projectEntry.isDirectory()) continue;
+    const pastaDoProjeto = join(pastaDosProjetos, projectEntry.name);
 
-    let arquivos;
+    let files;
     try {
-      arquivos = readdirSync(pastaDoProjeto, { withFileTypes: true });
-    } catch (erro) {
-      if (erro?.code === "ENOENT") continue;
-      aoFalhar(`Falha ao listar projeto "${pastaDoProjeto}": ${erro.message}`, erro);
+      files = readdirSync(pastaDoProjeto, { withFileTypes: true });
+    } catch (error) {
+      if (error?.code === "ENOENT") continue;
+      aoFalhar(`Failed to list project "${pastaDoProjeto}": ${error.message}`, error);
       continue;
     }
 
-    for (const entrada of arquivos) {
-      if (!entrada.isFile() || !entrada.name.endsWith(SUFIXO_JSONL)) continue;
-      const caminhoJsonl = join(pastaDoProjeto, entrada.name);
+    for (const entry of files) {
+      if (!entry.isFile() || !entry.name.endsWith(JSONL_SUFFIX)) continue;
+      const caminhoJsonl = join(pastaDoProjeto, entry.name);
 
       let stats;
       try {
         stats = statSync(caminhoJsonl);
-      } catch (erro) {
-        if (erro?.code === "ENOENT") continue;
-        aoFalhar(`Falha ao ler metadados de "${caminhoJsonl}": ${erro.message}`, erro);
+      } catch (error) {
+        if (error?.code === "ENOENT") continue;
+        aoFalhar(`Failed to read metadata of "${caminhoJsonl}": ${error.message}`, error);
         continue;
       }
 
       const ultimaAtividade = Math.round(stats.mtimeMs);
       if (agora - ultimaAtividade > janelaMs) continue;
 
-      candidatas.push({
-        id: entrada.name.slice(0, -SUFIXO_JSONL.length),
+      candidates.push({
+        id: entry.name.slice(0, -JSONL_SUFFIX.length),
         pastaDoProjeto,
         caminhoJsonl,
         stats,
@@ -89,70 +89,70 @@ function listarSessoesCandidatas({ pastaDosProjetos, agora, janelaMs, aoFalhar }
     }
   }
 
-  candidatas.sort((a, b) => b.ultimaAtividade - a.ultimaAtividade);
-  return candidatas;
+  candidates.sort((a, b) => b.ultimaAtividade - a.ultimaAtividade);
+  return candidates;
 }
 
-function lerMetaDoAgente({ caminhoMeta, cache, ativos, aoFalhar }) {
+function readAgentMeta({ caminhoMeta, cache, ativos, aoFalhar }) {
   try {
-    const meta = lerArquivoComCache(cache, caminhoMeta, ativos, (caminho) =>
-      JSON.parse(readFileSync(caminho, "utf8")),
+    const meta = readFileWithCache(cache, caminhoMeta, ativos, (path) =>
+      JSON.parse(readFileSync(path, "utf8")),
     );
     if (!meta || typeof meta !== "object" || Array.isArray(meta)) {
-      throw new Error("conteúdo do meta.json não é um objeto");
+      throw new Error("meta.json content is not an object");
     }
     return meta;
-  } catch (erro) {
-    if (erro?.code === "ENOENT") return null;
-    aoFalhar(`Falha ao ler metadados do agente "${caminhoMeta}": ${erro.message}`, erro);
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    aoFalhar(`Failed to read agent metadata "${caminhoMeta}": ${error.message}`, error);
     return null;
   }
 }
 
-function lerTranscricaoDoAgente({ caminhoJsonl, cache, ativos, aoFalhar }) {
+function readAgentTranscript({ caminhoJsonl, cache, ativos, aoFalhar }) {
   try {
-    return lerArquivoComCache(cache, caminhoJsonl, ativos, (caminho) => readFileSync(caminho, "utf8"));
-  } catch (erro) {
-    if (erro?.code === "ENOENT") return "";
-    aoFalhar(`Falha ao ler transcrição do agente "${caminhoJsonl}": ${erro.message}`, erro);
+    return readFileWithCache(cache, caminhoJsonl, ativos, (path) => readFileSync(path, "utf8"));
+  } catch (error) {
+    if (error?.code === "ENOENT") return "";
+    aoFalhar(`Failed to read agent transcript "${caminhoJsonl}": ${error.message}`, error);
     return "";
   }
 }
 
-function lerAgentesDaSessao({ pastaDoProjeto, sessionId, agora, cache, ativos, aoFalhar }) {
-  const pastaSubagentes = join(pastaDoProjeto, sessionId, "subagents");
+function readSessionAgents({ pastaDoProjeto, sessionId, agora, cache, ativos, aoFalhar }) {
+  const subagentsFolder = join(pastaDoProjeto, sessionId, "subagents");
 
-  let entradas;
+  let entries;
   try {
-    entradas = readdirSync(pastaSubagentes, { withFileTypes: true });
-  } catch (erro) {
-    if (erro?.code === "ENOENT" || erro?.code === "ENOTDIR") return [];
-    aoFalhar(`Falha ao listar subagentes em "${pastaSubagentes}": ${erro.message}`, erro);
+    entries = readdirSync(subagentsFolder, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return [];
+    aoFalhar(`Failed to list subagents in "${subagentsFolder}": ${error.message}`, error);
     return [];
   }
 
-  const agentes = [];
+  const agents = [];
 
-  for (const entrada of entradas) {
-    if (!entrada.isFile() || !entrada.name.endsWith(SUFIXO_META)) continue;
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(META_SUFFIX)) continue;
 
-    const caminhoMeta = join(pastaSubagentes, entrada.name);
-    const meta = lerMetaDoAgente({ caminhoMeta, cache, ativos, aoFalhar });
+    const caminhoMeta = join(subagentsFolder, entry.name);
+    const meta = readAgentMeta({ caminhoMeta, cache, ativos, aoFalhar });
     if (!meta) continue;
 
-    const nomeBase = entrada.name.slice(0, -SUFIXO_META.length);
-    const caminhoJsonl = join(pastaSubagentes, `${nomeBase}${SUFIXO_JSONL}`);
-    const linhas = lerTranscricaoDoAgente({ caminhoJsonl, cache, ativos, aoFalhar });
+    const baseName = entry.name.slice(0, -META_SUFFIX.length);
+    const caminhoJsonl = join(subagentsFolder, `${baseName}${JSONL_SUFFIX}`);
+    const linhas = readAgentTranscript({ caminhoJsonl, cache, ativos, aoFalhar });
 
-    agentes.push(agentSummary({ meta, linhas, agora }));
+    agents.push(agentSummary({ meta, linhas, agora }));
   }
 
-  return agentes;
+  return agents;
 }
 
 /**
- * Lê as sessões que abriram ao menos um agente e cujo `.jsonl` mudou dentro da janela, mais recentes primeiro, até `maximo`.
- * Mantém cache por arquivo (mtime + tamanho) para evitar releituras desnecessárias.
+ * Reads the sessions that opened at least one agent and whose `.jsonl` changed within the window, most recent first, up to `maximo`.
+ * Keeps a per-file cache (mtime + size) to avoid unnecessary re-reads.
  *
  * @param {{
  *   pastaDosProjetos: string,
@@ -166,30 +166,30 @@ function lerAgentesDaSessao({ pastaDoProjeto, sessionId, agora, cache, ativos, a
 export function readRecentSessions({
   pastaDosProjetos,
   agora = Date.now(),
-  janelaMs = SEIS_HORAS_MS,
-  maximo = MAXIMO_PADRAO,
-  aoFalhar = reportarErroPadrao,
-  cache = cachePadrao,
+  janelaMs = SIX_HOURS_MS,
+  maximo = DEFAULT_MAX,
+  aoFalhar = reportDefaultError,
+  cache = defaultCache,
 }) {
-  const limite = Math.max(0, maximo);
-  if (limite === 0 || !pastaDosProjetos) return [];
+  const limit = Math.max(0, maximo);
+  if (limit === 0 || !pastaDosProjetos) return [];
 
   const ativos = new Set();
-  const candidatas = listarSessoesCandidatas({ pastaDosProjetos, agora, janelaMs, aoFalhar });
+  const candidates = listCandidateSessions({ pastaDosProjetos, agora, janelaMs, aoFalhar });
 
-  const sessoes = candidatas.map((candidata) => {
-    let cabecalho = { cwd: null, titulo: "" };
+  const sessions = candidates.map((candidate) => {
+    let header = { cwd: null, titulo: "" };
     try {
-      cabecalho = lerArquivoComCache(cache, candidata.caminhoJsonl, ativos, lerCabecalho, candidata.stats);
-    } catch (erro) {
-      if (erro?.code !== "ENOENT") {
-        aoFalhar(`Falha ao ler o cabeçalho da sessão "${candidata.caminhoJsonl}": ${erro.message}`, erro);
+      header = readFileWithCache(cache, candidate.caminhoJsonl, ativos, readHeader, candidate.stats);
+    } catch (error) {
+      if (error?.code !== "ENOENT") {
+        aoFalhar(`Failed to read session header "${candidate.caminhoJsonl}": ${error.message}`, error);
       }
     }
 
-    const agentes = lerAgentesDaSessao({
-      pastaDoProjeto: candidata.pastaDoProjeto,
-      sessionId: candidata.id,
+    const agentes = readSessionAgents({
+      pastaDoProjeto: candidate.pastaDoProjeto,
+      sessionId: candidate.id,
       agora,
       cache,
       ativos,
@@ -197,20 +197,20 @@ export function readRecentSessions({
     });
 
     return buildSession({
-      id: candidata.id,
-      cwd: cabecalho.cwd,
-      titulo: cabecalho.titulo,
-      ultimaAtividade: candidata.ultimaAtividade,
+      id: candidate.id,
+      cwd: header.cwd,
+      titulo: header.titulo,
+      ultimaAtividade: candidate.ultimaAtividade,
       agentes,
       agora,
     });
   });
 
-  const comAgentes = sessoes.filter((sessao) => sessao.agentes.length > 0).slice(0, limite);
+  const withAgents = sessions.filter((session) => session.agentes.length > 0).slice(0, limit);
 
-  for (const caminho of cache.keys()) {
-    if (!ativos.has(caminho)) cache.delete(caminho);
+  for (const path of cache.keys()) {
+    if (!ativos.has(path)) cache.delete(path);
   }
 
-  return comAgentes;
+  return withAgents;
 }

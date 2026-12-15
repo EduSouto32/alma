@@ -8,7 +8,7 @@ import { localBranchExists } from "./localBranchExists.mjs";
 const repos = [];
 after(() => Promise.all(repos.map((repo) => repo.limpar())));
 
-test("diz que a branch existe e que não existe, com um repositório real", async () => {
+test("says the branch exists and that it does not, with a real repository", async () => {
   const repo = await createRepositoryForTest();
   repos.push(repo);
   await runGit(["branch", "soul-agents/x/_integracao"], { cwd: repo.raiz });
@@ -16,9 +16,9 @@ test("diz que a branch existe e que não existe, com um repositório real", asyn
   assert.equal(await localBranchExists({ raizDoRepo: repo.raiz, branch: "soul-agents/y/_integracao" }), false);
 });
 
-test("só a saída 1 do git é 'não existe'; outra falha sobe", async () => {
-  const falhaCom = (code) => async () => { throw new GitError("falhou", { cause: { code } }); };
-  assert.equal(await localBranchExists({ raizDoRepo: "x", branch: "b", git: falhaCom(1) }), false);
-  await assert.rejects(localBranchExists({ raizDoRepo: "x", branch: "b", git: falhaCom(128) }), GitError);
+test("only git exit 1 is 'does not exist'; any other failure propagates", async () => {
+  const failingWith = (code) => async () => { throw new GitError("falhou", { cause: { code } }); };
+  assert.equal(await localBranchExists({ raizDoRepo: "x", branch: "b", git: failingWith(1) }), false);
+  await assert.rejects(localBranchExists({ raizDoRepo: "x", branch: "b", git: failingWith(128) }), GitError);
   await assert.rejects(localBranchExists({ raizDoRepo: "x", branch: "b", git: async () => { throw new TypeError("outro"); } }), TypeError);
 });

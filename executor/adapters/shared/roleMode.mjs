@@ -1,8 +1,8 @@
-// O modo de uma parte pelo papel: quem escreve é implementação, o resto é leitura.
+// A part's mode by its role: whoever writes is implementation, the rest is read mode.
 import { ROLES } from "../../plan/roles.mjs";
 
-/** @param {string} papel um papel de executor/plan/roles.mjs @returns {"leitura" | "implementacao"} */
-export function roleMode(papel) {
-  if (!Object.hasOwn(ROLES, papel)) throw new Error(`papel desconhecido: ${papel}`);
-  return ROLES[papel].escreve ? "implementacao" : "leitura";
+/** @param {string} role a role from executor/plan/roles.mjs @returns {"leitura" | "implementacao"} */
+export function roleMode(role) {
+  if (!Object.hasOwn(ROLES, role)) throw new Error(`unknown role: ${role}`);
+  return ROLES[role].escreve ? "implementacao" : "leitura";
 }
