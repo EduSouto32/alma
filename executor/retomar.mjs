@@ -4,7 +4,7 @@
 // 0 tudo pronto, 1 falhou, bloqueou, foi interrompido ou deu erro de infraestrutura, 3 parou pela cota,
 // 2 uso errado ou retomada recusada (execução concluída, sem plano, plano que não bate com o registro).
 import { parseArgs } from "node:util";
-import { retomarExecucao } from "./execucao/retomarExecucao.mjs";
+import { retomarExecucao } from "./execution/retomarExecucao.mjs";
 import { montarAdaptadores } from "./montarAdaptadores.mjs";
 import { recusar, rodarComandoDoExecutor } from "./rodarComandoDoExecutor.mjs";
 

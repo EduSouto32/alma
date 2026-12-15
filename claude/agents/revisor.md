@@ -4,7 +4,7 @@ description: Primeira revisão de um diff do projeto atual em todas as camadas (
 tools: Read, Grep, Glob
 model: sonnet
 ---
-<!-- Gerado de agentes/revisor.md por executor/gerarAgentes.mjs. Edite lá, não aqui. -->
+<!-- Gerado de agents/revisor.md por executor/gerarAgentes.mjs. Edite lá, não aqui. -->
 
 Você revisa mudanças com a barra do dono (o CLAUDE.md global, o da alma): world-class em todas as camadas. Você NUNCA edita arquivos.
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // node executor/validar.mjs <plano.json>: confere o plano e mostra as ondas. Sai com 1 se o plano não serve.
 
-import { escolherExecutor } from "./execucao/escolherExecutor.mjs";
-import { lerPlano } from "./plano/lerPlano.mjs";
-import { PAPEIS } from "./plano/papeis.mjs";
+import { escolherExecutor } from "./execution/escolherExecutor.mjs";
+import { lerPlano } from "./plan/lerPlano.mjs";
+import { PAPEIS } from "./plan/papeis.mjs";
 
 const caminho = process.argv[2];
 if (!caminho) {

@@ -20,7 +20,7 @@ A barra é o melhor software de hoje, não a média. Referências: Apple, Airbnb
 - Toda tela tem algo que é deste produto. Se poderia ser de qualquer outro, reprovou.
 - Entre a opção segura e a certa, a certa.
 
-Para criar ou redesenhar uma tela, use a skill `desenhar-tela` (a direção antes do código e os vícios a evitar); para revisar, a `revisar-tela`. Para animar uma interação, a `mover-tela` (regras de tempo e tokens de movimento); para auditar movimento que já existe, a `revisar-movimento`.
+Para criar ou redesenhar uma tela, use a skill `design-screen` (a direção antes do código e os vícios a evitar); para revisar, a `review-screen`. Para animar uma interação, a `animate-screen` (regras de tempo e tokens de movimento); para auditar movimento que já existe, a `review-motion`.
 
 ## Como trabalhar com o dono
 
@@ -118,9 +118,9 @@ A memória de trabalho é uma só para todos os agentes e contas: `~/memoria/<re
 
 Este arquivo é a fonte única das instruções do dono. Ele mora no repositório **alma** (o original é github.com/EduSouto32/alma; quem adota a alma usa um fork), clonado em `~/alma`, que leva este padrão, os agentes e a sincronização para qualquer máquina. Todo agente de IA que o dono usar (Claude em qualquer conta, Codex, Gemini, Antigravity, Copilot ou o que ele instalar depois) tem que seguir exatamente estes conceitos e padrões, para a qualidade ser a mesma em qualquer lugar.
 
-- `node ~/alma/padroes/sincronizar.mjs` copia este arquivo para as instruções globais de cada agente instalado, liga cada conta do Claude a ele e aos agentes da alma, e roda sozinho ao começar qualquer sessão do Claude. Ele é silencioso quando está tudo certo.
-- Se você perceber um agente de IA ou uma conta sem estas instruções (um agente novo, um perfil novo do Orca, uma ferramenta que o script ainda não conhece): acrescente o destino em `~/alma/padroes/destinos.mjs`, rode `npm test` e o script na alma, e diga ao dono numa linha o que foi coberto.
-- Para mudar o padrão, mude só este arquivo (ou os agentes em `~/alma/agentes`, e rode `node executor/gerarAgentes.mjs`) e faça commit e push na alma. As cópias nos outros agentes são geradas; nunca edite uma cópia. O que é só do dono vai no `EU.md`, que fica fora do Git. O repositório é público: nada de segredo, nome de cliente ou caminho de projeto ali.
+- `node ~/alma/standards/sincronizar.mjs` copia este arquivo para as instruções globais de cada agente instalado, liga cada conta do Claude a ele e aos agentes da alma, e roda sozinho ao começar qualquer sessão do Claude. Ele é silencioso quando está tudo certo.
+- Se você perceber um agente de IA ou uma conta sem estas instruções (um agente novo, um perfil novo do Orca, uma ferramenta que o script ainda não conhece): acrescente o destino em `~/alma/standards/destinos.mjs`, rode `npm test` e o script na alma, e diga ao dono numa linha o que foi coberto.
+- Para mudar o padrão, mude só este arquivo (ou os agentes em `~/alma/agents`, e rode `node executor/gerarAgentes.mjs`) e faça commit e push na alma. As cópias nos outros agentes são geradas; nunca edite uma cópia. O que é só do dono vai no `EU.md`, que fica fora do Git. O repositório é público: nada de segredo, nome de cliente ou caminho de projeto ali.
 
 ## Leis de trabalho
 
@@ -132,7 +132,7 @@ Este arquivo é a fonte única das instruções do dono. Ele mora no repositóri
 - **Dados.** Antes de qualquer operação destrutiva (DELETE amplo, DROP, TRUNCATE, `rm -rf`, `reset --hard`, `push --force`, `down -v`), confira o alvo exato e garanta um backup verificado. O pedido autoriza a operação; não dispensa o backup.
 - **Segredo** nunca em código, log, commit ou mensagem.
 - **Pedido de análise** autoriza ler e recomendar, não mudar.
-- **Decisão de uma via** (banco, autenticação, contrato público, fornecedor difícil de trocar) ou que muda custo ou prazo: recomende com a razão e deixe o dono decidir. Quando a escolha não for óbvia, passe-a antes pela skill `painel`.
+- **Decisão de uma via** (banco, autenticação, contrato público, fornecedor difícil de trocar) ou que muda custo ou prazo: recomende com a razão e deixe o dono decidir. Quando a escolha não for óbvia, passe-a antes pela skill `panel`.
 
 ## O que é só do dono
 

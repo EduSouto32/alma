@@ -4,11 +4,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { ErroDoAdaptador } from "./adaptadores/comum/errosDoAdaptador.mjs";
-import { chamarIa } from "./chamada/chamarIa.mjs";
-import { ErroDeChamada } from "./chamada/erroDeChamada.mjs";
-import { textoDaResposta } from "./chamada/textoDaResposta.mjs";
-import { ligarInterrupcao } from "./execucao/ligarInterrupcao.mjs";
+import { ErroDoAdaptador } from "./adapters/shared/errosDoAdaptador.mjs";
+import { chamarIa } from "./call/chamarIa.mjs";
+import { ErroDeChamada } from "./call/erroDeChamada.mjs";
+import { textoDaResposta } from "./call/textoDaResposta.mjs";
+import { ligarInterrupcao } from "./execution/ligarInterrupcao.mjs";
 
 const USO = "Uso: node executor/chamar.mjs <gemini|opencode> --modo <leitura|implementacao|publico> --tarefa <arquivo> [--pasta <pasta>]";
 

@@ -7,7 +7,7 @@ import { abrirRepositorio } from "./abrirRepositorio.mjs";
 import { ErroDeRepositorio } from "./erroDeRepositorio.mjs";
 
 test("acha a raiz do repositório a partir de uma subpasta e devolve a pasta temporária real", async () => {
-  const raiz = await abrirRepositorio(path.join(import.meta.dirname, "execucao"));
+  const raiz = await abrirRepositorio(path.join(import.meta.dirname, "execution"));
   assert.equal(raiz.raizDoRepo, await realpath(path.resolve(import.meta.dirname, "..")));
   assert.equal(raiz.pastaTemporaria, await realpath(tmpdir()));
 });

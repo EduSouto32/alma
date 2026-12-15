@@ -4,8 +4,8 @@
 //
 // O que já existia no lugar não é apagado: vai para <nome>.antes-da-alma-<data>-<hora>. Depois disso, a
 // sincronização roda sozinha a cada sessão do Claude.
-import { locaisDaMaquina } from "./padroes/destinos.mjs";
-import { instalar } from "./padroes/instalacao.mjs";
+import { locaisDaMaquina } from "./standards/destinos.mjs";
+import { instalar } from "./standards/instalacao.mjs";
 
 try {
   const argumentos = process.argv.slice(2);

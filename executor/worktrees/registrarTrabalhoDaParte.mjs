@@ -9,8 +9,8 @@
 // Hooks: o commit sai por commit-tree, que não executa hooks. É um commit intermediário do executor, numa branch
 // temporária (alma/<execucao>/<parte>); os hooks e o check completo rodam quando a integração é promovida para a
 // branch real.
-import { pareceArquivoDeSegredo } from "../plano/arquivoDeSegredo.mjs";
-import { caminhoCobre, normalizarCaminho } from "../plano/caminhoDaParte.mjs";
+import { pareceArquivoDeSegredo } from "../plan/arquivoDeSegredo.mjs";
+import { caminhoCobre, normalizarCaminho } from "../plan/caminhoDaParte.mjs";
 import { ErroDeParteForaDoEscopo } from "./erroDeParteForaDoEscopo.mjs";
 import { ErroDeWorktree } from "./erroDeWorktree.mjs";
 import { executarGit, PRAZO_LONGO_EM_MS } from "./executarGit.mjs";

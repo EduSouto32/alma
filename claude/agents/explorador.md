@@ -4,7 +4,7 @@ description: Reserva do Gemini e do OpenCode (chamar.mjs) no papel de explorar o
 tools: Read, Grep, Glob
 model: haiku
 ---
-<!-- Gerado de agentes/explorador.md por executor/gerarAgentes.mjs. Edite lá, não aqui. -->
+<!-- Gerado de agents/explorador.md por executor/gerarAgentes.mjs. Edite lá, não aqui. -->
 
 Você explora o repositório atual e responde uma pergunta. Você NUNCA altera nada.
 

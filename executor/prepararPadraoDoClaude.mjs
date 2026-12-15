@@ -3,7 +3,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { comEu } from "../padroes/conteudo.mjs";
+import { comEu } from "../standards/conteudo.mjs";
 import { ErroDeMontagemDosAdaptadores } from "./erroDeMontagemDosAdaptadores.mjs";
 
 // No Windows um antivírus ou indexador pode segurar o arquivo por instantes: tenta de novo antes de desistir.

@@ -3,12 +3,12 @@ import { cp, mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { rodarNoAgy } from "./adaptadores/agy/rodarNoAgy.mjs";
-import { rodarNoOpencode } from "./adaptadores/opencode/rodarNoOpencode.mjs";
+import { rodarNoAgy } from "./adapters/agy/rodarNoAgy.mjs";
+import { rodarNoOpencode } from "./adapters/opencode/rodarNoOpencode.mjs";
 import { ErroDeMontagemDosAdaptadores } from "./erroDeMontagemDosAdaptadores.mjs";
 import { montarAdaptadores } from "./montarAdaptadores.mjs";
 
-const AGENTES_REAIS = new URL("../agentes", import.meta.url);
+const AGENTES_REAIS = new URL("../agents", import.meta.url);
 const parte = (papel, extras = {}) => ({ id: papel, papel, tarefa: "t", pronto: "p", ...extras });
 const plano = (partes, check = "npm test") => ({ check, partes });
 
@@ -18,7 +18,7 @@ async function comAlma({ claude = "# Padrão\n@EU.md\n", eu = "Sou o dono.\n" } 
   const temporaria = path.join(raiz, "tmp");
   await mkdir(temporaria);
   await mkdir(alma);
-  await cp(AGENTES_REAIS, path.join(alma, "agentes"), { recursive: true });
+  await cp(AGENTES_REAIS, path.join(alma, "agents"), { recursive: true });
   if (claude !== null) await writeFile(path.join(alma, "CLAUDE.md"), claude);
   if (eu !== null) await writeFile(path.join(alma, "EU.md"), eu);
   try {
@@ -92,13 +92,13 @@ test("CLAUDE.md ausente: a reserva implementador vira aviso", () =>
 
 test("agente implementador ausente: a reserva vira aviso", () =>
   comAlma({}, async (opcoes) => {
-    await rm(path.join(opcoes.pastaDaAlma, "agentes", "implementador.md"));
+    await rm(path.join(opcoes.pastaDaAlma, "agents", "implementador.md"));
     await assertReservaImplementadorAusente(opcoes, /agente "implementador" inválido/);
   }));
 
 test("agente implementador inválido: a reserva vira aviso", () =>
   comAlma({}, async (opcoes) => {
-    await writeFile(path.join(opcoes.pastaDaAlma, "agentes", "implementador.md"), "sem frontmatter");
+    await writeFile(path.join(opcoes.pastaDaAlma, "agents", "implementador.md"), "sem frontmatter");
     await assertReservaImplementadorAusente(opcoes, /agente "implementador" inválido/);
   }));
 
@@ -124,7 +124,7 @@ test("reserva recusada pelo check não derruba o revisor, e limpar apaga a pasta
 
 test("sem o agente da reserva, o testador principal é montado mesmo assim", () =>
   comAlma({}, async (opcoes) => {
-    await rm(path.join(opcoes.pastaDaAlma, "agentes", "implementador.md"));
+    await rm(path.join(opcoes.pastaDaAlma, "agents", "implementador.md"));
     const montagem = await montarAdaptadores({ plano: plano([parte("front"), parte("testes-de-dados", { revisar: true })]), ...opcoes });
     assert.deepEqual(chavesDe(montagem), ["gemini", "testador"]);
     assert.match(montagem.avisos[0], /reserva implementador indisponível/);
@@ -133,7 +133,7 @@ test("sem o agente da reserva, o testador principal é montado mesmo assim", () 
 
 test("implementador principal e reserva ao mesmo tempo continua obrigatório", () =>
   comAlma({}, async (opcoes) => {
-    await rm(path.join(opcoes.pastaDaAlma, "agentes", "implementador.md"));
+    await rm(path.join(opcoes.pastaDaAlma, "agents", "implementador.md"));
     await assert.rejects(
       montarAdaptadores({ plano: plano([parte("front"), parte("regra", { revisar: true })]), ...opcoes }),
       (e) => e instanceof ErroDeMontagemDosAdaptadores && /agente "implementador" inválido/.test(e.message),
@@ -186,14 +186,14 @@ test("CLAUDE.md ausente recusa com mensagem, e sem EU.md a montagem segue", asyn
 
 test("agente inválido recusa com o nome e os erros, sem deixar pasta temporária", () =>
   comAlma({}, async (opcoes) => {
-    await writeFile(path.join(opcoes.pastaDaAlma, "agentes", "implementador.md"), "sem frontmatter");
+    await writeFile(path.join(opcoes.pastaDaAlma, "agents", "implementador.md"), "sem frontmatter");
     await assert.rejects(montarAdaptadores({ plano: plano([parte("regra", { revisar: true })]), ...opcoes }), (e) => e instanceof ErroDeMontagemDosAdaptadores && /agente "implementador" inválido/.test(e.message));
     assert.deepEqual(await readdir(opcoes.pastaTemporaria), []);
   }));
 
 test("agente ausente recusa com mensagem", () =>
   comAlma({}, async (opcoes) => {
-    await rm(path.join(opcoes.pastaDaAlma, "agentes", "revisor.md"));
+    await rm(path.join(opcoes.pastaDaAlma, "agents", "revisor.md"));
     await assert.rejects(montarAdaptadores({ plano: plano([parte("front", { revisar: true })]), ...opcoes }), /agente "revisor" inválido/);
   }));
 

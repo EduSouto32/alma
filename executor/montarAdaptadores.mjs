@@ -3,16 +3,16 @@
 // Só prepara o que o plano usa: um plano só de leitura no Gemini não exige CLAUDE.md nem agente do Claude válido.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { rodarNoAgy } from "./adaptadores/agy/rodarNoAgy.mjs";
-import { criarAdaptadorDoClaude } from "./adaptadores/claude/criarAdaptadorDoClaude.mjs";
-import { criarRevisorDoClaude } from "./adaptadores/claude/criarRevisorDoClaude.mjs";
-import { ErroDeCheckInvalidoDoClaude } from "./adaptadores/claude/errosDoClaude.mjs";
-import { ErroDeOpencodeNaoEncontrado } from "./adaptadores/opencode/errosDoOpencode.mjs";
-import { localizarOpencode } from "./adaptadores/opencode/localizarOpencode.mjs";
-import { rodarNoOpencode } from "./adaptadores/opencode/rodarNoOpencode.mjs";
-import { lerAgente } from "./agentes/lerAgente.mjs";
+import { rodarNoAgy } from "./adapters/agy/rodarNoAgy.mjs";
+import { criarAdaptadorDoClaude } from "./adapters/claude/criarAdaptadorDoClaude.mjs";
+import { criarRevisorDoClaude } from "./adapters/claude/criarRevisorDoClaude.mjs";
+import { ErroDeCheckInvalidoDoClaude } from "./adapters/claude/errosDoClaude.mjs";
+import { ErroDeOpencodeNaoEncontrado } from "./adapters/opencode/errosDoOpencode.mjs";
+import { localizarOpencode } from "./adapters/opencode/localizarOpencode.mjs";
+import { rodarNoOpencode } from "./adapters/opencode/rodarNoOpencode.mjs";
+import { lerAgente } from "./agents/lerAgente.mjs";
 import { ErroDeMontagemDosAdaptadores } from "./erroDeMontagemDosAdaptadores.mjs";
-import { PAPEIS } from "./plano/papeis.mjs";
+import { PAPEIS } from "./plan/papeis.mjs";
 import { prepararPadraoDoClaude } from "./prepararPadraoDoClaude.mjs";
 
 const PASTA_DA_ALMA = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -57,7 +57,7 @@ export async function montarAdaptadores({ plano, pastaDaAlma = PASTA_DA_ALMA, pa
 
   const doClaude = EXECUTORES_DO_CLAUDE.filter((nome) => principais.has(nome));
   const obrigatorios = [...doClaude, ...(comRevisao ? ["revisor"] : [])];
-  const pastaDosAgentes = path.join(pastaDaAlma, "agentes");
+  const pastaDosAgentes = path.join(pastaDaAlma, "agents");
   const agentes = {};
   for (const nome of obrigatorios) agentes[nome] = await carregarAgente(pastaDosAgentes, nome);
   if (reservas.has("implementador")) {

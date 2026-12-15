@@ -3,9 +3,9 @@
 // Roda o plano. Saída: 0 tudo pronto, 1 falhou, bloqueou, foi interrompido ou deu erro de infraestrutura,
 // 3 parou pela cota, 2 uso errado ou plano recusado.
 import { parseArgs } from "node:util";
-import { executarPlano } from "./execucao/executarPlano.mjs";
+import { executarPlano } from "./execution/executarPlano.mjs";
 import { montarAdaptadores } from "./montarAdaptadores.mjs";
-import { lerPlano } from "./plano/lerPlano.mjs";
+import { lerPlano } from "./plan/lerPlano.mjs";
 import { recusar, rodarComandoDoExecutor } from "./rodarComandoDoExecutor.mjs";
 
 const USO = "Uso: node executor/executar.mjs <plano.json> [--base <ref>] [--seguir-no-limite]";

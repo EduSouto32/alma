@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { criarCenarioDePromocao } from "./promocao/promocaoParaTeste.mjs";
+import { criarCenarioDePromocao } from "./promotion/promocaoParaTeste.mjs";
 
 const executar = promisify(execFile);
 const CLI = fileURLToPath(new URL("./promover.mjs", import.meta.url));

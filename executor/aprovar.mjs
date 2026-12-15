@@ -4,9 +4,9 @@
 // Saída: 0 aprovada, 1 não deu para juntar ou erro de infraestrutura, 2 uso errado ou recusa.
 import { abrirRepositorio } from "./abrirRepositorio.mjs";
 import { ErroDeRepositorio } from "./erroDeRepositorio.mjs";
-import { aprovarParte } from "./execucao/aprovarParte.mjs";
-import { ErroDeExecucao } from "./execucao/erroDeExecucao.mjs";
-import { pastaDasExecucoes } from "./execucao/pastaDasExecucoes.mjs";
+import { aprovarParte } from "./execution/aprovarParte.mjs";
+import { ErroDeExecucao } from "./execution/erroDeExecucao.mjs";
+import { pastaDasExecucoes } from "./execution/pastaDasExecucoes.mjs";
 
 const CODIGO_DE_USO_ERRADO = 2;
 const CODIGO_DE_FALHA = 1;

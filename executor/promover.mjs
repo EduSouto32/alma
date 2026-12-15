@@ -6,12 +6,12 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { abrirRepositorio } from "./abrirRepositorio.mjs";
 import { ErroDeRepositorio } from "./erroDeRepositorio.mjs";
-import { ErroDeExecucao } from "./execucao/erroDeExecucao.mjs";
-import { ligarInterrupcao } from "./execucao/ligarInterrupcao.mjs";
-import { pastaDasExecucoes } from "./execucao/pastaDasExecucoes.mjs";
-import { FalhaDaPromocao } from "./promocao/falhaDaPromocao.mjs";
-import { promoverExecucao } from "./promocao/promoverExecucao.mjs";
-import { RecusaDaPromocao } from "./promocao/recusaDaPromocao.mjs";
+import { ErroDeExecucao } from "./execution/erroDeExecucao.mjs";
+import { ligarInterrupcao } from "./execution/ligarInterrupcao.mjs";
+import { pastaDasExecucoes } from "./execution/pastaDasExecucoes.mjs";
+import { FalhaDaPromocao } from "./promotion/falhaDaPromocao.mjs";
+import { promoverExecucao } from "./promotion/promoverExecucao.mjs";
+import { RecusaDaPromocao } from "./promotion/recusaDaPromocao.mjs";
 
 const CODIGO_DE_FALHA = 1;
 const CODIGO_DE_RECUSA = 2;

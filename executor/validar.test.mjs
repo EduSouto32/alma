@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 const cli = fileURLToPath(new URL("./validar.mjs", import.meta.url));
-const exemplo = fileURLToPath(new URL("./plano/exemplo.json", import.meta.url));
+const exemplo = fileURLToPath(new URL("./plan/exemplo.json", import.meta.url));
 const rodar = (...args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
 
 test("plano válido sai com 0 e mostra as ondas com quem executa", () => {

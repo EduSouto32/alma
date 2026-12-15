@@ -3,9 +3,9 @@
 import { abrirRepositorio } from "./abrirRepositorio.mjs";
 import { ErroDeMontagemDosAdaptadores } from "./erroDeMontagemDosAdaptadores.mjs";
 import { ErroDeRepositorio } from "./erroDeRepositorio.mjs";
-import { ErroDeExecucao } from "./execucao/erroDeExecucao.mjs";
-import { ligarInterrupcao } from "./execucao/ligarInterrupcao.mjs";
-import { pastaDasExecucoes } from "./execucao/pastaDasExecucoes.mjs";
+import { ErroDeExecucao } from "./execution/erroDeExecucao.mjs";
+import { ligarInterrupcao } from "./execution/ligarInterrupcao.mjs";
+import { pastaDasExecucoes } from "./execution/pastaDasExecucoes.mjs";
 import { limparComAviso } from "./limparComAviso.mjs";
 
 export const CODIGO_DE_USO_ERRADO = 2;
