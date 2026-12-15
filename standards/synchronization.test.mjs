@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { OWNER_MODEL, machineForTest } from "./machineForTest.mjs";
+import { machineForTest } from "./machineForTest.mjs";
 import { synchronize } from "./synchronization.mjs";
 
 const created = [];
@@ -13,46 +13,30 @@ function machine(name) {
   return locations;
 }
 
-test("first run on a new clone: creates the OWNER.md from the template and links Claude; the second time, silence", () => {
+test("first run on a new clone: links Claude; the second time, silence", () => {
   const locations = machine("first");
   mkdirSync(locations.claudeOutsideOrca);
   const { refusal, warnings } = synchronize(locations);
   assert.equal(refusal, null);
-  assert.equal(readFileSync(locations.ownerFile, "utf8"), OWNER_MODEL);
-  assert.ok(warnings.some((a) => a.includes("OWNER.md")));
+  assert.ok(warnings.length > 0);
   assert.match(readFileSync(join(locations.claudeOutsideOrca, "CLAUDE.md"), "utf8"), /^@~\/.+\/CLAUDE\.md\n$|^@.+soul-agents\/CLAUDE\.md\n$/);
   assert.deepEqual(synchronize(locations), { refusal: null, warnings: [] });
 });
 
-test("the OWNER.md the person wrote is never touched", () => {
-  const locations = machine("owner-written");
-  writeFileSync(locations.ownerFile, "# Who I am\n\nI am a backend dev.\n");
-  synchronize(locations);
-  assert.equal(readFileSync(locations.ownerFile, "utf8"), "# Who I am\n\nI am a backend dev.\n");
-});
-
-test("an agent's copy carries the OWNER.md in place of the line that imports it", () => {
-  const locations = machine("copy-with-owner");
-  writeFileSync(locations.ownerFile, "# Who I am\n\nI am a backend dev.\n");
+test("an agent's copy carries the CLAUDE.md", () => {
+  const locations = machine("copy");
   mkdirSync(join(locations.home, ".codex"));
   synchronize(locations);
-  const copy = readFileSync(join(locations.home, ".codex", "AGENTS.md"), "utf8");
-  assert.ok(copy.includes("I am a backend dev."));
-  assert.ok(!copy.includes("@OWNER.md"));
+  assert.ok(readFileSync(join(locations.home, ".codex", "AGENTS.md"), "utf8").includes("world-class in every layer"));
 });
 
-test("a clone from before the rename: EU.md becomes OWNER.md instead of a new one from the template, and ~/memoria becomes ~/memory", () => {
+test("a machine from before the rename: ~/memoria becomes ~/memory", () => {
   const locations = machine("legacy-names");
-  writeFileSync(locations.legacyOwnerFile, "# Who I am\n\nI am a backend dev.\n");
   mkdirSync(join(locations.legacySharedMemory, "repo"), { recursive: true });
   writeFileSync(join(locations.legacySharedMemory, "repo", "MEMORY.md"), "- [A](a.md)\n");
-  mkdirSync(join(locations.home, ".codex"));
   const { warnings } = synchronize(locations);
-  assert.equal(readFileSync(locations.ownerFile, "utf8"), "# Who I am\n\nI am a backend dev.\n");
   assert.equal(readFileSync(join(locations.sharedMemory, "repo", "MEMORY.md"), "utf8"), "- [A](a.md)\n");
-  assert.ok(readFileSync(join(locations.home, ".codex", "AGENTS.md"), "utf8").includes("I am a backend dev."));
-  assert.equal(warnings.filter((w) => w.startsWith("renamed ")).length, 2);
-  assert.ok(!warnings.some((w) => w.startsWith("created ")), "the template does not overwrite the owner's file");
+  assert.equal(warnings.filter((w) => w.startsWith("renamed ")).length, 1);
 });
 
 test("without Claude installed, does not create its folder", () => {

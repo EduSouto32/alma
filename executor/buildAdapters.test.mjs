@@ -12,7 +12,7 @@ const REAL_AGENTS = new URL("../agents", import.meta.url);
 const part = (role, extras = {}) => ({ id: role, role, task: "t", done: "p", ...extras });
 const plan = (parts, check = "npm test") => ({ check, parts });
 
-async function withSoulAgents({ claude = "# Standard\n@OWNER.md\n", ownerFile = "I am the owner.\n" } = {}, body) {
+async function withSoulAgents({ claude = "# Standard\nThe owner's standard.\n" } = {}, body) {
   const root = await mkdtemp(path.join(tmpdir(), "soul-agents-test-"));
   const soulAgents = path.join(root, "soul-agents");
   const temporary = path.join(root, "tmp");
@@ -20,7 +20,6 @@ async function withSoulAgents({ claude = "# Standard\n@OWNER.md\n", ownerFile = 
   await mkdir(soulAgents);
   await cp(REAL_AGENTS, path.join(soulAgents, "agents"), { recursive: true });
   if (claude !== null) await writeFile(path.join(soulAgents, "CLAUDE.md"), claude);
-  if (ownerFile !== null) await writeFile(path.join(soulAgents, "OWNER.md"), ownerFile);
   try {
     await body({ soulAgentsFolder: soulAgents, tempFolder: temporary });
   } finally {
@@ -141,7 +140,7 @@ test("main implementer and backup at the same time: the implementer stays requir
     assert.deepEqual(await readdir(options.tempFolder), []);
   }));
 
-test("rule and data-tests get implementer and tester; the standard passed to Claude includes OWNER.md", () =>
+test("rule and data-tests get implementer and tester; the standard passed to Claude is the CLAUDE.md", () =>
   withSoulAgents({}, async (options) => {
     const assembly = await buildAdapters({ plan: plan([part("front"), part("rule", { review: true }), part("data-tests", { review: true })]), ...options });
     assert.deepEqual(Object.keys(assembly.adapters).sort(), ["gemini", "implementer", "tester"]);
@@ -153,7 +152,7 @@ test("rule and data-tests get implementer and tester; the standard passed to Cla
     const args = calls[0].args;
     const standardFile = args[args.indexOf("--append-system-prompt-file") + 1];
     assert.ok(standardFile.startsWith(options.tempFolder));
-    assert.match(await readFile(standardFile, "utf8"), /I am the owner\./);
+    assert.match(await readFile(standardFile, "utf8"), /The owner's standard\./);
     assert.ok(args.includes("Bash(npm test)"));
 
     await assembly.clean();
@@ -174,13 +173,9 @@ test("Gemini part with review: true also gets the reviewer, and the reviewer doe
     await assembly.clean();
   }));
 
-test("missing CLAUDE.md is refused with a message, and without OWNER.md the assembly goes on", async () => {
+test("missing CLAUDE.md is refused with a message", async () => {
   await withSoulAgents({ claude: null }, async (options) => {
     await assert.rejects(buildAdapters({ plan: plan([part("rule", { review: true })]), ...options }), (e) => e instanceof AdapterBuildError && /CLAUDE\.md/.test(e.message));
-  });
-  await withSoulAgents({ ownerFile: null }, async (options) => {
-    const assembly = await buildAdapters({ plan: plan([part("rule", { review: true })]), ...options });
-    await assembly.clean();
   });
 });
 

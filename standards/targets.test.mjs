@@ -23,7 +23,6 @@ test("the Orca profiles live in the apps data folder; the rest, in soul-agents a
   const locations = locationsOf({ soulAgents: "/soul-agents", home: HOME, appData: "/data" });
   assert.equal(locations.orcaProfiles, join("/data", "orca", "claude-profiles"));
   assert.equal(locations.source, join("/soul-agents", "CLAUDE.md"));
-  assert.equal(locations.ownerFile, join("/soul-agents", "OWNER.md"));
   assert.equal(locations.claudeOutsideOrca, join(HOME, ".claude"));
   assert.ok(locations.destinations.every((d) => d.folder.startsWith(HOME)));
 });

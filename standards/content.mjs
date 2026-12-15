@@ -26,18 +26,6 @@ export function buildCopy(source, agent) {
   return `${BRAND} ${signatureOf(body)} -->\n${body}`;
 }
 
-/** The CLAUDE.md line that imports what belongs only to the person. Claude resolves it itself; in the copies, it becomes the text. */
-export const OWNER_IMPORT = "@OWNER.md";
-
-/**
- * The CLAUDE.md with the OWNER.md in place of the line that imports it, for the agents that cannot import.
- * @param {string} source  @param {string | null} owner the OWNER.md, or null when it does not exist (the line disappears)
- */
-export function withOwner(source, owner) {
-  const line = new RegExp(`^${OWNER_IMPORT.replace(".", "\\.")}[ \\t]*\\r?$`, "m");
-  return source.replace(line, () => (owner === null ? "" : withoutBom(owner).trim()));
-}
-
 /**
  * Can it overwrite? Only a file that does not exist, that this script generated, or that is an old copy of the
  * CLAUDE.md itself. A file written by hand with other content is kept. Whoever overwrites an old copy without the

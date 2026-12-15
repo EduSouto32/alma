@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-The engineering and design standard every AI agent of this soul-agents owner follows, in any account and machine. Who the owner is and what is only theirs lives in `OWNER.md`, imported at the end; on conflict, `OWNER.md` wins.
+The engineering and design standard every AI agent of this soul-agents owner follows, in any account and machine.
 
 Reply to the owner in Brazilian Portuguese; code, identifiers and these files stay in English.
 
@@ -116,7 +116,7 @@ This file is the single source of the owner's instructions. It lives in the **so
 
 - `node ~/soul-agents/standards/sync.mjs` copies this file into each installed agent's global instructions, links every Claude account to it and to the soul-agents agents, and runs by itself at the start of every Claude session. It is silent when all is in order.
 - An agent or account without these instructions (new agent, new Orca profile, unknown tool): add the target to `~/soul-agents/standards/targets.mjs`, run `npm test` and the script, and tell the owner in one line what was covered.
-- To change the standard, change only this file (or `~/soul-agents/agents`, then run `node executor/generateAgents.mjs`), then commit and push. Copies are generated; never edit one. What is only the owner's goes in `OWNER.md`, outside Git. The repository is public: no secrets, client names or project paths.
+- To change the standard, change only this file (or `~/soul-agents/agents`, then run `node executor/generateAgents.mjs`), then commit and push. Copies are generated; never edit one. The repository is public: no secrets, client names or project paths.
 
 ## Working laws
 
@@ -129,7 +129,3 @@ This file is the single source of the owner's instructions. It lives in the **so
 - **Secrets** never go in code, logs, commits or messages.
 - **Analysis requests** authorize reading and recommending, not changing.
 - **One-way decisions** (database, authentication, public contract, hard-to-switch vendor) or ones that change cost or schedule: recommend with the reason and let the owner decide. When the choice is not obvious, run it through the `panel` skill first.
-
-## What is only the owner's
-
-@OWNER.md

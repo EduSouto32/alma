@@ -6,14 +6,13 @@ import { test } from "node:test";
 import { AdapterBuildError } from "./adapterBuildError.mjs";
 import { prepareClaudeStandard } from "./prepareClaudeStandard.mjs";
 
-async function withSoulAgents({ claude = "# Standard\n@OWNER.md\nEnd\n", ownerFile }, body) {
+async function withSoulAgents({ claude = "# Standard\nEnd\n" }, body) {
   const root = await mkdtemp(path.join(tmpdir(), "soul-agents-test-"));
   const soulAgents = path.join(root, "soul-agents");
   const temporary = path.join(root, "tmp");
   await mkdir(soulAgents);
   await mkdir(temporary);
   if (claude !== null) await writeFile(path.join(soulAgents, "CLAUDE.md"), claude);
-  if (ownerFile !== undefined) await writeFile(path.join(soulAgents, "OWNER.md"), ownerFile);
   try {
     await body(soulAgents, temporary);
   } finally {
@@ -21,18 +20,12 @@ async function withSoulAgents({ claude = "# Standard\n@OWNER.md\nEnd\n", ownerFi
   }
 }
 
-test("writes CLAUDE.md with OWNER.md in place of the import, in a temporary folder outside soul-agents", () =>
-  withSoulAgents({ ownerFile: "I am the owner.\n" }, async (soulAgents, temporary) => {
-    const { filePath } = await prepareClaudeStandard({ soulAgentsFolder: soulAgents, tempFolder: temporary });
-    assert.equal(await readFile(filePath, "utf8"), "# Standard\nI am the owner.\nEnd\n");
-    assert.ok(filePath.startsWith(temporary));
-    assert.deepEqual((await readdir(soulAgents)).sort(), ["CLAUDE.md", "OWNER.md"]);
-  }));
-
-test("without OWNER.md the import line disappears and the rest stays", () =>
+test("writes a copy of CLAUDE.md in a temporary folder outside soul-agents", () =>
   withSoulAgents({}, async (soulAgents, temporary) => {
     const { filePath } = await prepareClaudeStandard({ soulAgentsFolder: soulAgents, tempFolder: temporary });
-    assert.equal(await readFile(filePath, "utf8"), "# Standard\n\nEnd\n");
+    assert.equal(await readFile(filePath, "utf8"), "# Standard\nEnd\n");
+    assert.ok(filePath.startsWith(temporary));
+    assert.deepEqual((await readdir(soulAgents)).sort(), ["CLAUDE.md"]);
   }));
 
 test("remove deletes the whole temporary folder, and can be called again", () =>

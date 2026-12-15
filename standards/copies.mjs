@@ -6,7 +6,7 @@ import { buildCopy, canOverwrite, isGenerated } from "./content.mjs";
 import { writeFile } from "./writeFile.mjs";
 import { backupName } from "./backupName.mjs";
 
-export const readOrNothing = (path) => (existsSync(path) ? readFileSync(path, "utf8") : null);
+const readOrNothing = (path) => (existsSync(path) ? readFileSync(path, "utf8") : null);
 
 /**
  * A failure in one agent (read-only file, antivirus) becomes a warning and does not stop the others.
@@ -45,6 +45,6 @@ function syncCopy({ agent, folder, file }, source, now) {
 
   writeFile(path, wanted);
   if (current === null) return `${agent}: created ${path}`;
-  const reason = edited ? "; the copy had been edited by hand (edit the CLAUDE.md or the OWNER.md of soul-agents, never the copy)" : "";
+  const reason = edited ? "; the copy had been edited by hand (edit the CLAUDE.md of soul-agents, never the copy)" : "";
   return `${agent}: updated ${path}${reason}${backup ? `; what was there went to ${backup}` : ""}`;
 }

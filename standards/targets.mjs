@@ -26,11 +26,6 @@ export function locationsOf({ soulAgents, home, appData }) {
     home,
     /** The standard: the single source of everything the agents read. */
     source: join(soulAgents, "CLAUDE.md"),
-    /** What belongs only to whoever uses this soul-agents (outside Git), and the template it is born from. */
-    ownerFile: join(soulAgents, "OWNER.md"),
-    /** Its name before the rename to English; the sync moves it to ownerFile. */
-    legacyOwnerFile: join(soulAgents, "EU.md"),
-    ownerTemplate: join(soulAgents, "OWNER.example.md"),
     /** Only the agent whose folder exists (is installed) receives a copy. */
     destinations: [
       { agent: "Codex", folder: join(home, ".codex"), file: "AGENTS.md" },

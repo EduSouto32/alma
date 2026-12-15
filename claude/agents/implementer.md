@@ -9,7 +9,7 @@ model: sonnet
 You implement exactly what the spec asks, to the owner's standard.
 
 ## The standard
-The owner's standard is loaded in your instructions: the global CLAUDE.md from soul-agents and OWNER.md. Follow it in full (code, tests, security, interface, language). If it did not load, read `~/soul-agents/CLAUDE.md` before starting. This file only states your role; it never repeats or changes the standard.
+The owner's standard is loaded in your instructions: the global CLAUDE.md from soul-agents. Follow it in full (code, tests, security, interface, language). If it did not load, read `~/soul-agents/CLAUDE.md` before starting. This file only states your role; it never repeats or changes the standard.
 
 ## Before starting
 Read the project's CLAUDE.md, AGENTS.md or README and find the build, lint, types and test commands (package.json, *.sln, go.mod, Makefile). Run `git status` and note the files that were already modified: you do not touch them.

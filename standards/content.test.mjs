@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BRAND, withOwner, sufficientSource, buildCopy, canOverwrite, isGenerated } from "./content.mjs";
+import { BRAND, sufficientSource, buildCopy, canOverwrite, isGenerated } from "./content.mjs";
 
 const SOURCE = "# CLAUDE.md\n\n## Who I am\n\nI am a backend dev and I want code, not long explanations.\n";
 
@@ -48,20 +48,3 @@ test("a source with fewer than 200 characters of text is not fit; with 200, it i
   assert.equal(sufficientSource(`# CLAUDE.md\n${"a".repeat(200)}`), true);
 });
 
-test("in the copies, the line that imports the OWNER.md becomes its text, without BOM", () => {
-  const source = "# Standard\n\nRules.\n\n@OWNER.md\n";
-  assert.equal(withOwner(source, "﻿# Who I am\n\nI am a dev.\n\n"), "# Standard\n\nRules.\n\n# Who I am\n\nI am a dev.\n");
-});
-
-test("without an OWNER.md, the import line disappears from the copies", () => {
-  assert.equal(withOwner("# Standard\n\n@OWNER.md\n", null), "# Standard\n\n\n");
-});
-
-test("only the whole line counts: a mention of @OWNER.md in the middle of the text stays", () => {
-  const source = "The `@OWNER.md` at the end imports what is yours.\n";
-  assert.equal(withOwner(source, "x"), source);
-});
-
-test("the import line with CRLF is also replaced", () => {
-  assert.equal(withOwner("# Standard\r\n@OWNER.md\r\n", "I am a dev."), "# Standard\r\nI am a dev.\n");
-});

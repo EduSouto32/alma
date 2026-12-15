@@ -2,5 +2,4 @@ node_modules/
 *.before-soul-agents-*
 *.antes-da-alma-*
 __pycache__/
-OWNER.md
 EU.md

@@ -15,11 +15,11 @@ const folder = (name) => {
 
 test("only the old name exists: the file moves to the new name with its content, and it says so", () => {
   const base = folder("file");
-  writeFileSync(join(base, "EU.md"), "# Who I am\n");
-  const message = renameLegacy(join(base, "EU.md"), join(base, "OWNER.md"));
-  assert.match(message, /^renamed .*EU\.md to .*OWNER\.md$/);
-  assert.equal(existsSync(join(base, "EU.md")), false);
-  assert.equal(readFileSync(join(base, "OWNER.md"), "utf8"), "# Who I am\n");
+  writeFileSync(join(base, "old.md"), "# Who I am\n");
+  const message = renameLegacy(join(base, "old.md"), join(base, "new.md"));
+  assert.match(message, /^renamed .*old\.md to .*new\.md$/);
+  assert.equal(existsSync(join(base, "old.md")), false);
+  assert.equal(readFileSync(join(base, "new.md"), "utf8"), "# Who I am\n");
 });
 
 test("a folder moves whole, with what is inside it", () => {
@@ -32,15 +32,15 @@ test("a folder moves whole, with what is inside it", () => {
 
 test("both names exist: nothing is touched and the message says what to do", () => {
   const base = folder("both");
-  writeFileSync(join(base, "EU.md"), "old\n");
-  writeFileSync(join(base, "OWNER.md"), "new\n");
-  assert.match(renameLegacy(join(base, "EU.md"), join(base, "OWNER.md")), /both exist/);
-  assert.equal(readFileSync(join(base, "EU.md"), "utf8"), "old\n");
-  assert.equal(readFileSync(join(base, "OWNER.md"), "utf8"), "new\n");
+  writeFileSync(join(base, "old.md"), "old\n");
+  writeFileSync(join(base, "new.md"), "new\n");
+  assert.match(renameLegacy(join(base, "old.md"), join(base, "new.md")), /both exist/);
+  assert.equal(readFileSync(join(base, "old.md"), "utf8"), "old\n");
+  assert.equal(readFileSync(join(base, "new.md"), "utf8"), "new\n");
 });
 
 test("without the old name there is nothing to do, even on a first run with nothing on disk", () => {
   const base = folder("none");
-  assert.equal(renameLegacy(join(base, "EU.md"), join(base, "OWNER.md")), null);
-  assert.equal(existsSync(join(base, "OWNER.md")), false);
+  assert.equal(renameLegacy(join(base, "old.md"), join(base, "new.md")), null);
+  assert.equal(existsSync(join(base, "new.md")), false);
 });

@@ -1,8 +1,8 @@
 // The whole synchronization over a set of locations: takes the soul-agents standard to every agent and every Claude account.
 // The locations come in as parameters (the real machine, or a temporary folder in the tests).
-import { copyFileSync, existsSync, readFileSync } from "node:fs";
-import { withOwner, sufficientSource } from "./content.mjs";
-import { readOrNothing, syncCopies } from "./copies.mjs";
+import { readFileSync } from "node:fs";
+import { sufficientSource } from "./content.mjs";
+import { syncCopies } from "./copies.mjs";
 import { importLineOf } from "./importLine.mjs";
 import { syncMemory } from "./sharedMemory.mjs";
 import { claudeFolders, syncProfiles } from "./claudeProfiles.mjs";
@@ -22,16 +22,10 @@ export function synchronize(locations) {
     return { refusal: `${locations.source} is empty or too short; nothing was synced. Check the file.`, warnings: [] };
   }
 
-  const renamed = [
-    renameLegacy(locations.legacyOwnerFile, locations.ownerFile),
-    renameLegacy(locations.legacySharedMemory, locations.sharedMemory),
-  ].filter((message) => message !== null);
-  const owner = ensureOwner(locations);
-  const standard = withOwner(source, readOrNothing(locations.ownerFile));
+  const renamed = renameLegacy(locations.legacySharedMemory, locations.sharedMemory);
   const warnings = [
-    ...renamed,
-    ...(owner ? [owner] : []),
-    ...syncCopies(locations.destinations, standard),
+    ...(renamed ? [renamed] : []),
+    ...syncCopies(locations.destinations, source),
     ...syncSkills(locations.skills),
     ...syncProfiles({
       outsideOrca: locations.claudeOutsideOrca,
@@ -46,9 +40,3 @@ export function synchronize(locations) {
   return { refusal: null, warnings };
 }
 
-/** Whoever has just cloned gets an OWNER.md from the template. An OWNER.md that already exists belongs to the person: it is never touched. */
-function ensureOwner({ ownerFile, ownerTemplate }) {
-  if (existsSync(ownerFile) || !existsSync(ownerTemplate)) return null;
-  copyFileSync(ownerTemplate, ownerFile);
-  return `created ${ownerFile} from the template: write in it who you are and how you work`;
-}

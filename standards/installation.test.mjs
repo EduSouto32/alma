@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { install } from "./installation.mjs";
@@ -34,7 +34,6 @@ test("first install: keeps the CLAUDE.md and agents from before, imports soul-ag
   assert.ok(lstatSync(join(claude, "agents")).isSymbolicLink());
   assert.ok(done.length >= 3);
   assert.equal(synchronization.refusal, null);
-  assert.ok(existsSync(locations.ownerFile), "the sync created the OWNER.md");
 });
 
 test("again, in the same second: no new backup, and what the person wrote in the account is preserved", () => {
